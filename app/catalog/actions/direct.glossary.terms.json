@@ -1,0 +1,106 @@
+{
+  "action_id": "direct.glossary.terms",
+  "source": "direct",
+  "version": "1",
+  "title": "Yandex Direct: понятные названия и ключи API",
+  "summary": "Получить привычные названия терминов и точные ключи API.",
+  "aliases": [
+    "глоссарий",
+    "словарь",
+    "термины",
+    "названия полей"
+  ],
+  "tags": [
+    "glossary",
+    "read"
+  ],
+  "description": "Статический словарь из справки интерфейса и опубликованных схем; пробелы явно отмечены.",
+  "when_to_use": [
+    "Объяснить поля и статусы человеку"
+  ],
+  "when_not_to_use": [
+    "Не переводить ключи в запросах API"
+  ],
+  "limits": [
+    "Русские подписи используются только для ответа человеку. В API передавайте исходные ключи, регистр и api_value без замены и пересчёта единиц.",
+    "origin=interface_help подтверждён справкой интерфейса; provider_docs — пояснение из документации API (label_ui сохраняет оригинальную подпись, если проверена); legacy взят из старого словаря; catalog — термин Atlas, а не подпись провайдера.",
+    "origin=unverified означает пробел: показывайте исходный ключ, не придумывайте перевод. Произвольные пользовательские поля используйте с их названием из API или исходным ключом.",
+    "Это один словарь на источник. objects добавляется только для неоднозначных ключей: выберите название для нужного объекта. Словарь не выдаёт доступ и не подтверждает изменения.",
+    "Словарь источника возвращается целиком, пока помещается в ограничения размера. Если есть next_offset, продолжайте с offset=next_offset; kind — необязательный фильтр."
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Весь словарь источника",
+      "input": {}
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Некорректный фильтр или размер страницы",
+      "retryable": false
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.glossary.terms"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "enum": [
+          "operation",
+          "field",
+          "enum",
+          "object_type"
+        ]
+      },
+      "limit": {
+        "maximum": 2000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "maximum": 100000,
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.glossary.terms)"
+  }
+}

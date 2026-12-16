@@ -1,0 +1,11 @@
+[Unit]
+Description=MAIS MCP listening socket (seamless restarts)
+Documentation=file:///srv/README.md
+
+[Socket]
+ListenStream=127.0.0.1:18773
+Backlog=1024
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

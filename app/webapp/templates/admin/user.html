@@ -1,0 +1,41 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header(user.login, "Карточка пользователя. Администратор может войти в кабинет этого пользователя для поддержки.", "ADMIN · ПОЛЬЗОВАТЕЛЬ") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/users">К списку</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/system">Администраторы</a>
+{% if can_impersonate %}
+<form method="post" action="/admin/users/{{ user.login }}/impersonate">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn mais-btn" type="submit">Войти как пользователь</button>
+</form>
+{% endif %}
+{% endcall %}
+<div class="data-cards">
+<div class="data-card"><span>Почта</span><b>{{ user.email or '—' }}</b><small>{{ 'Администратор' if is_admin else 'Пользователь' }}</small></div>
+<div class="data-card"><span>Статус</span><b>{{ user.status }}</b><small>Создан {{ user.created_at or '—' }}</small></div>
+<div class="data-card"><span>Подключения</span><b>{{ connections|length }}</b><small>Интеграции без секретов</small></div>
+<div class="data-card"><span>Последняя активность</span><b>{{ last_activity }}</b><small>По usage_events</small></div>
+</div>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Интеграции</h2><p class="data-sub">Источник, название и тип доступа. Connection ID, token_ref и токены не показываются.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Источник</th><th>Подключение</th><th>Доступ</th><th>Создано</th><th>Проверено</th></tr></thead>
+<tbody>{% for c in connections %}<tr><td>{{ c.source_label }}</td><td>{{ c.label }}</td><td>{{ c.auth_label }}</td><td>{{ c.created_at }}</td><td>{{ c.checked_at }}</td></tr>{% else %}<tr><td colspan="5" class="data-empty">Подключений нет.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Подписка</h2><p class="data-sub">Текущий тариф и оплаченный период владельца.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Тариф</th><th>Статус</th><th>Начало периода</th><th>Период до</th></tr></thead>
+<tbody><tr><td>{{ subscription.plan_name }}</td><td>{{ badge(subscription.status_label, subscription.status_tone) }}</td><td>{{ subscription.period_start or '—' }}</td><td>{{ subscription.period_end_label }}</td></tr></tbody></table></div>
+</section>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Использование за 30 дней</h2><p class="data-sub">Units и вызовы по usage_events. Без owner, токенов и текстов запросов.</p></div></div>
+<div class="data-cards">
+<div class="data-card"><span>Units</span><b>{{ usage.totals.units }}</b><small>Сумма за 30 дней</small></div>
+<div class="data-card"><span>Вызовы</span><b>{{ usage.totals.calls }}</b><small>Успешные и ошибочные</small></div>
+<div class="data-card"><span>Активные дни</span><b>{{ usage.totals.active_days }}</b><small>Из 30 дней</small></div>
+<div class="data-card"><span>Тариф</span><b>{{ usage.plan.name }}</b><small>Действует сейчас</small></div>
+</div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Источник</th><th class="data-num">Вызовы</th><th class="data-num">Units</th><th class="data-num">Доля</th></tr></thead>
+<tbody>{% for row in usage.by_source %}<tr><td>{{ row.label }}</td><td class="data-num">{{ row.calls }}</td><td class="data-num">{{ row.units }}</td><td class="data-num">{{ row.share }}%</td></tr>{% else %}<tr><td colspan="4" class="data-empty">Нет данных за 30 дней.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

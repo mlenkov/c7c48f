@@ -1,0 +1,157 @@
+{
+  "action_id": "wordstat.semantics.submit",
+  "source": "wordstat",
+  "version": "2",
+  "title": "Поставить Wordstat-семантику в очередь",
+  "summary": "Wordstat semantics submit",
+  "aliases": [
+    "wordstat",
+    "семантика",
+    "вордстат"
+  ],
+  "tags": [
+    "wordstat",
+    "semantics",
+    "submit"
+  ],
+  "description": "Очередь, статус и артефакты статистики поисковых фраз Wordstat.",
+  "when_to_use": [
+    "Для получения статистики поисковых фраз"
+  ],
+  "when_not_to_use": [
+    "Не использовать для дерева регионов"
+  ],
+  "limits": [
+    "Ссылка на скачивание временная"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Запустить сбор",
+      "input": {
+        "phrases": [
+          "контекстная реклама"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "not_found",
+      "summary": "Запрос не найден",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Wordstat временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "audit_only",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": false,
+  "connection_id": null,
+  "provider": {
+    "adapter": "fixture",
+    "method": "semantics_submit"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "devices": {
+        "items": {
+          "enum": [
+            "all",
+            "desktop",
+            "phone",
+            "tablet"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "direct_region_ids": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "include_associations": {
+        "type": "boolean"
+      },
+      "include_top_requests": {
+        "type": "boolean"
+      },
+      "max_inline_rows": {
+        "maximum": 5000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "num_phrases": {
+        "maximum": 2000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page_offset": {
+        "maximum": 10000000,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "phrases": {
+        "items": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 500,
+        "minItems": 1,
+        "type": "array"
+      },
+      "regions": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "required": [
+      "phrases"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:00:00Z",
+    "locator": "get_action_knowledge(wordstat.semantics.submit)"
+  }
+}

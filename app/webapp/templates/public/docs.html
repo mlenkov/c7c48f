@@ -1,0 +1,13 @@
+{% extends "layouts/base_public.html" %}
+{% block title %}Документация — MAIS MCP{% endblock %}
+{% block meta %}<meta name="description" content="Подключение агентов к MAIS MCP: инструменты, порядок вызовов, evidence.">{% endblock %}
+{% block content %}
+<div class="docs-page">
+<aside class="docs-nav" aria-label="Содержание">
+<p class="docs-nav-title">Документация</p>
+{% for item in toc %}<a class="docs-nav-link docs-level-{{ item.level }}" href="#{{ item.id }}">{{ item.title }}</a>{% endfor %}
+<a class="docs-nav-link" href="/design">Дизайн-система →</a>
+</aside>
+<article class="prose">{{ body|safe }}</article>
+</div>
+{% endblock %}

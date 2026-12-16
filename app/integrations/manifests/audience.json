@@ -1,0 +1,24 @@
+{
+  "code": "audience",
+  "title": "Яндекс Аудитории",
+  "label": "Яндекс Аудитории",
+  "summary": "Сегменты и аккаунты Аудиторий",
+  "cabinet_summary": "Сегменты и аккаунты Аудиторий",
+  "category": "Реклама и аудитории",
+  "letter": "A",
+  "cols": 6,
+  "requires_connection": true,
+  "oauth": true,
+  "default_scopes": [
+    "audience:read",
+    "login:info"
+  ],
+  "default_units": 1,
+  "available": true,
+  "auth": {
+    "kind": "oauth",
+    "connect_flow": "form",
+    "identity": "login",
+    "fields": []
+  }
+}

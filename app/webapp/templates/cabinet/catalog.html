@@ -1,0 +1,19 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{{ page_header("Каталог действий", "Read-only обзор: каталог объясняет возможности и ничего не выполняет.", "MAIS MCP") }}
+<section class="catalog-hero"><h2>Найдите действие MAIS MCP для своей задачи</h2>
+<p>Здесь собраны доступные действия и их назначение. Каталог не запрашивает ключи доступа и не выполняет вызовы.</p></section>
+<section class="sources-section"><div class="section-head"><div><p class="eyebrow mais-eyebrow">Источники</p><h2>Выберите источник</h2></div>
+<span class="sources-count">{{ sources|length }} доступно</span></div>
+<div class="source-cards">{% for s in sources %}<div class="source-card"><h3>{{ s.label }}</h3><p>{{ s.summary }}</p>
+<div class="source-meta">{{ badge("Подключено" if s.connected else "Без подключения", "success" if s.connected else "neutral") }}<span>{{ s.count }} подключений</span></div></div>{% endfor %}</div></section>
+<section class="actions-section"><h2>Действия</h2>
+<div class="filters"><input type="search" class="form-input mais-input" placeholder="Поиск по названию и описанию" data-filter="action-text">
+<select class="form-select" data-filter="action-source"><option value="">Все источники</option>{% for s in sources %}<option value="{{ s.code }}">{{ s.label }}</option>{% endfor %}</select>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-reset-filters>Сбросить</button></div>
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Действие</th><th>Описание</th><th>Метки</th></tr></thead>
+<tbody id="actions-body">{% for a in actions %}<tr data-action-row data-source="{{ a.source }}" data-text="{{ a.id }} {{ a.description }}">
+<td><code>{{ a.id }}</code></td><td>{{ a.description }}</td><td>{% for tag in a.tags %}{{ badge(tag) }} {% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="form-hint mais-help" id="actions-count">Всего действий: {{ actions|length }}</p></section>
+{% endblock %}

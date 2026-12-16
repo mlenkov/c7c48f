@@ -1,0 +1,127 @@
+{
+  "action_id": "wordstat.semantics.rows.get",
+  "source": "wordstat",
+  "version": "2",
+  "title": "Получить строки Wordstat-семантики",
+  "summary": "Wordstat semantics get",
+  "aliases": [
+    "wordstat",
+    "семантика",
+    "вордстат"
+  ],
+  "tags": [
+    "wordstat",
+    "semantics",
+    "get"
+  ],
+  "description": "Очередь, статус и артефакты статистики поисковых фраз Wordstat.",
+  "when_to_use": [
+    "Для получения статистики поисковых фраз"
+  ],
+  "when_not_to_use": [
+    "Не использовать для дерева регионов"
+  ],
+  "limits": [
+    "Ссылка на скачивание временная"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Прочитать страницу готового результата",
+      "input": {
+        "request_id": "00000000-0000-4000-8000-000000000001",
+        "offset": 0,
+        "limit": 100
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "not_found",
+      "summary": "Запрос не найден",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Wordstat временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "audit_only",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": false,
+  "connection_id": null,
+  "provider": {
+    "adapter": "fixture",
+    "method": "semantics_rows_get"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "enum": [
+          "all",
+          "top_request",
+          "association"
+        ],
+        "type": "string"
+      },
+      "limit": {
+        "description": "Верхняя граница числа строк. Для продолжения используйте next_offset ответа.",
+        "maximum": 5000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "maximum": 10000000,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "request_id": {
+        "maxLength": 36,
+        "minLength": 36,
+        "type": "string"
+      },
+      "source_phrase": {
+        "maxLength": 2000,
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "request_id"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:00:00Z",
+    "locator": "get_action_knowledge(wordstat.semantics.rows.get)"
+  }
+}

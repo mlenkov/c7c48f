@@ -1,0 +1,16 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, empty_state with context %}
+{% block body %}
+{% call page_header("Журнал действий агентов", "Все команды MCP показаны по московскому времени. Журнал загружается автоматически.") %}
+<button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" onclick="location.reload()">Обновить</button>
+{% endcall %}
+<div class="filters-panel"><input class="form-input mais-input" placeholder="Инструмент" data-filter="activity-text">
+<select class="form-select" data-filter="activity-outcome"><option value="">Все результаты</option><option value="ok">Успешно</option><option value="error">Ошибка</option><option value="denied">Отклонено</option></select></div>
+{% if events %}
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Дата/время</th><th>Инструмент</th><th>Событие</th><th>Действие</th><th>Режим</th><th>Результат</th></tr></thead>
+<tbody>{% for e in events %}<tr data-activity-row data-outcome="{{ e.outcome }}" data-text="{{ e.event }} {{ e.tool }} {{ e.action_id }}">
+<td>{{ e.at }}</td><td>{{ e.tool }}</td><td>{{ e.event }}</td><td>{{ e.action_id }}</td><td>{{ e.mode }}</td><td>{{ e.outcome }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}
+{% call empty_state("Журнал пуст", "Здесь появятся записи, когда агент начнёт обращаться к MAIS MCP.", "icon-activity.svg") %}{% endcall %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,196 @@
+{
+  "action_id": "wordstat.dynamics.get",
+  "source": "wordstat",
+  "version": "1",
+  "title": "История частотности Wordstat",
+  "summary": "Wordstat query history over time (GetDynamics)",
+  "aliases": [
+    "динамика вордстат",
+    "динамика запросов",
+    "история запросов",
+    "история частотности",
+    "частотность по месяцам",
+    "частотность по неделям",
+    "сезонность",
+    "сезонность спроса",
+    "тренд спроса",
+    "wordstat dynamics",
+    "query history",
+    "demand trend",
+    "seasonality",
+    "monthly history",
+    "weekly history",
+    "daily history"
+  ],
+  "tags": [
+    "wordstat",
+    "dynamics",
+    "history",
+    "seasonality",
+    "demand",
+    "read"
+  ],
+  "description": "Помесячная, понедельная или подневная история частотности фразы: сезонность и тренд спроса. This reads HISTORIC frequency (GetDynamics). Atlas accepts dates inside a 12 complete months product window (not an official provider limit). Current 30-day top queries are a different method: use wordstat.top_requests.get (GetTop). Regional popularity is wordstat.regions.distribution.get; the region tree itself is wordstat.regions.tree.get.",
+  "when_to_use": [
+    "Узнать историю спроса и частотности фразы по месяцам, неделям или дням",
+    "Оценить сезонность (seasonality) и тренд спроса перед запуском рекламы",
+    "Get historic query frequency for a phrase (monthly, weekly or daily)"
+  ],
+  "when_not_to_use": [
+    "Не для топ-запросов за последние 30 дней — это wordstat.top_requests.get (GetTop)",
+    "Не для региональной популярности — это wordstat.regions.distribution.get (GetRegionsDistribution)",
+    "Не для структуры регионов — это wordstat.regions.tree.get (GetRegionsTree)",
+    "Do not use for current 30-day top queries or regional share"
+  ],
+  "limits": [
+    "Динамика: на Про и Агентстве 0.02 ₽, на Бесплатном 0,07 ₽ за новый результат; сначала 20 бесплатных единиц за московские сутки, затем включённый объём тарифа, затем баланс",
+    "Повтор уже приобретённого результата (фраза, период, даты, регионы, устройства) бесплатен, пока исходные данные присутствуют и не истекли",
+    "Atlas принимает до 500 точек и 2 MiB на ответ (продуктовые границы); ошибки провайдера автоматически возвращают оплату"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "12 complete months of demand",
+      "input": {
+        "phrase": "контекстная реклама",
+        "period": "monthly",
+        "from_date": "2025-11-01",
+        "to_date": "2026-10-31"
+      }
+    },
+    {
+      "title": "Two complete weeks",
+      "input": {
+        "phrase": "wordstat api",
+        "period": "weekly",
+        "from_date": "2026-11-09",
+        "to_date": "2026-11-22"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Фраза, период, даты, операторы, регионы или устройства не прошли проверку",
+      "retryable": false
+    },
+    {
+      "code": "quota_exceeded",
+      "summary": "Недостаточно средств на балансе для платного unit",
+      "retryable": false
+    },
+    {
+      "code": "conflict",
+      "summary": "Тот же unit уже обрабатывается; повторить позже",
+      "retryable": true
+    },
+    {
+      "code": "provider_error",
+      "summary": "Провайдер временно недоступен или вернул некорректный ответ; оплата возвращена",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "audit_only",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": false,
+  "connection_id": null,
+  "provider": {
+    "adapter": "fixture",
+    "method": "dynamics_get"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "devices": {
+        "items": {
+          "enum": [
+            "all",
+            "desktop",
+            "phone",
+            "tablet"
+          ],
+          "type": "string"
+        },
+        "maxItems": 3,
+        "type": "array"
+      },
+      "direct_region_ids": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "from_date": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+      },
+      "period": {
+        "enum": [
+          "monthly",
+          "weekly",
+          "daily"
+        ],
+        "type": "string"
+      },
+      "phrase": {
+        "maxLength": 400,
+        "minLength": 1,
+        "type": "string"
+      },
+      "regions": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "to_date": {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "phrase",
+      "period",
+      "from_date"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:00:00Z",
+    "locator": "get_action_knowledge(wordstat.dynamics.get)"
+  }
+}

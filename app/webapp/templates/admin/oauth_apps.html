@@ -1,0 +1,252 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% from "components/forms.html" import csrf with context %}
+{% block body %}
+{% call page_header("Яндекс: OAuth-приложения", "Единый контур для API-интеграций Яндекса. Нажмите на карточку, чтобы настроить приложение.", "ADMIN · YANDEX") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/setup/yandex">Вход Яндекс ID</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/integrations">Интеграции</a>
+{% endcall %}
+{% include "partials/flash.html" %}
+
+<section class="panel mais-card setup-section">
+  <div class="setup-section-head">
+    <p class="setup-section-kicker">Сводка</p>
+    <h2 class="section-subtitle">Готовность Яндекс-интеграций</h2>
+  </div>
+  <div class="setup-progress" aria-label="Готовность">
+    <div class="setup-progress-step {{ 'is-done' if configured_count == total_count else 'is-current' }}">
+      <span class="setup-progress-dot" aria-hidden="true">{{ configured_count }}</span>
+      <span>Готово {{ configured_count }} из {{ total_count }}</span>
+    </div>
+  </div>
+  <div class="panel mais-note" data-tone="neutral">
+    <div class="setup-note-title">Как устроено</div>
+    <ul class="setup-scope-list">
+      <li><b>Яндекс ID (вход в MAIS)</b> — настраивается отдельно в <a href="/setup/yandex">/setup/yandex</a> (callback <code>/auth/yandex/callback</code>).</li>
+      <li><b>API-приложения ниже</b> — общий callback:</li>
+    </ul>
+    <div class="copy-field copy-field-mt">
+      <code id="yandex-callback">{{ callback }}</code>
+      <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-copy="#yandex-callback" aria-label="Скопировать Callback URI">Скопировать</button>
+    </div>
+    <p class="form-hint copy-field-mt">Wordstat (API-ключ), Callibri и MAX настраиваются отдельно в карточках интеграций.</p>
+  </div>
+</section>
+
+<div class="oauth-cards-grid">
+{% for app in apps %}
+<section class="panel mais-card oauth-app-card" data-oauth-source="{{ app.source }}">
+  <button class="oauth-app-card-hit" type="button" data-mais-modal-open="oauth-modal-{{ app.source }}" aria-label="Настроить {{ app.display_name }}">
+    <div class="oauth-app-card-top">
+      <div class="oauth-app-card-icon">
+        <svg class="oauth-app-card-svg" aria-hidden="true"><use href="{{ url_for('static', filename='icons/atlas.svg') }}#service-{{ app.source }}"></use></svg>
+      </div>
+      {{ badge(app.status_label, app.status_tone) }}
+    </div>
+    <div class="oauth-app-card-body">
+      <div class="oauth-app-card-name">{{ app.display_name }}</div>
+      <div class="oauth-app-card-sub">{{ app.source_label }}</div>
+    </div>
+    <div class="oauth-app-card-foot">
+      <span class="oauth-app-card-action">Настроить</span>
+      <span class="oauth-app-card-meta">{{ app.scope_list|length }} scope</span>
+    </div>
+  </button>
+
+  <dialog class="mais-modal oauth-modal" id="oauth-modal-{{ app.source }}" aria-labelledby="oauth-modal-title-{{ app.source }}">
+    <div class="oauth-modal-inner">
+      <div class="oauth-modal-head">
+        <div>
+          <p class="setup-section-kicker">Яндекс API</p>
+          <h2 class="section-subtitle oauth-app-title" id="oauth-modal-title-{{ app.source }}">{{ app.display_name }}</h2>
+          <p class="form-hint">{{ app.source_label }} · Тип в Яндекс OAuth: <b>{{ app.app_type }}</b>{% if app.docs_url %} · <a href="{{ app.docs_url }}" target="_blank" rel="noopener noreferrer">Документация</a>{% endif %}</p>
+        </div>
+        <div class="oauth-modal-head-actions">
+          {{ badge(app.status_label, app.status_tone) }}
+          <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-modal-close aria-label="Закрыть">Закрыть</button>
+        </div>
+      </div>
+
+      <div class="oauth-app-grid">
+        <div class="panel mais-note" data-tone="neutral">
+          <div class="setup-note-title">Что указать в Яндекс OAuth</div>
+          <ol class="setup-steps">
+            <li>Создайте/откройте приложение <b>{{ app.display_name }}</b> (тип: «Доступ к API сервисов Яндекса»).
+              <a class="help-link" href="https://yandex.ru/dev/id/doc/ru/register-client" target="_blank" rel="noopener noreferrer" aria-label="Инструкция Яндекса по созданию приложения" title="Инструкция Яндекса">?</a>
+            </li>
+            <li>Redirect URI:
+              <div class="copy-field"><code>{{ callback }}</code><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-copy="{{ callback }}" aria-label="Скопировать Redirect URI для {{ app.display_name }}">Скопировать</button></div>
+            </li>
+            <li>
+              <div class="setup-scope-head">
+                <span>Scopes (рекомендуемые)</span>
+                <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-copy="{{ app.recommended_scopes|join(' ') }}" aria-label="Скопировать все scopes для {{ app.display_name }}">Скопировать все</button>
+              </div>
+              <div class="scope-list" aria-label="Рекомендуемые scopes">
+                {% for scope in app.recommended_scopes %}
+                <button type="button" class="copy-scope" data-mais-copy="{{ scope }}" aria-label="Скопировать scope {{ scope }}">{{ scope }}</button>
+                {% endfor %}
+              </div>
+              <p class="form-hint setup-scope-hint">
+                {% for scope in app.recommended_scopes %}
+                  <code>{{ scope }}</code> — {{ app.scope_hints.get(scope, 'scope') }}{% if not loop.last %} · {% endif %}
+                {% endfor %}
+              </p>
+            </li>
+          </ol>
+        </div>
+
+        <div>
+          <form method="post" action="/admin/oauth-apps/{{ app.source }}" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore class="oauth-app-form" id="oauth-form-{{ app.source }}">
+            {{ csrf() }}
+            <div class="form-group mais-field">
+              <label class="form-label mais-label" for="cid-{{ app.source }}">Client ID</label>
+              <input class="form-input mais-input" id="cid-{{ app.source }}" name="client_id" value="{{ app.client_id }}" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="32 символа из Яндекс OAuth" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-describedby="cid-hint-{{ app.source }} cid-status-{{ app.source }}">
+              <p class="form-hint mais-help" id="cid-hint-{{ app.source }}">Идентификатор приложения Яндекс OAuth.</p>
+              <p class="field-status" id="cid-status-{{ app.source }}" data-state="idle" aria-live="polite"></p>
+            </div>
+            <div class="form-group mais-field">
+              <label class="form-label mais-label" for="secret-{{ app.source }}">Client secret</label>
+              <div class="secret-input-wrap">
+                <input class="form-input mais-input" id="secret-{{ app.source }}" name="secret" type="password" value="" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="{% if app.configured %}Оставьте пустым, чтобы не менять{% else %}Секрет из Яндекс OAuth{% endif %}" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-describedby="secret-hint-{{ app.source }} secret-status-{{ app.source }}">
+                <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-toggle-secret="secret-{{ app.source }}" aria-controls="secret-{{ app.source }}" aria-pressed="false">Показать</button>
+              </div>
+              <p class="form-hint mais-help" id="secret-hint-{{ app.source }}">{% if app.configured %}Секрет сохранён в зашифрованном хранилище. Введите новый только для замены.{% else %}Секрет сохранится в зашифрованном хранилище и не будет показан повторно.{% endif %}</p>
+              <p class="field-status" id="secret-status-{{ app.source }}" data-state="idle" aria-live="polite"></p>
+            </div>
+
+            <div class="form-group mais-field">
+              <span class="form-label mais-label">Scopes приложения (в MAIS)</span>
+              {% if allowed[app.source] is none %}
+                <input class="form-input mais-input" name="extra_scopes" value="{{ app.scopes }}" placeholder="audience:read audience:write">
+                <p class="form-hint mais-help">Для Audience scopes свободные. Рекомендуется: <code>audience:read login:info</code>.</p>
+              {% else %}
+                <div class="scope-checkboxes">
+                  {% for scope in allowed[app.source] %}
+                  <label class="scope-check"><input type="checkbox" name="scopes" value="{{ scope }}" {% if scope in app.scope_list %}checked{% endif %}> <code>{{ scope }}</code></label>
+                  {% endfor %}
+                </div>
+                <p class="form-hint mais-help">Для web-callback нужен <code>login:info</code> (проверка владельца при подключении).</p>
+              {% endif %}
+            </div>
+
+            <div class="form-group mais-field">
+              <label class="scope-check"><input type="checkbox" name="enabled" value="1" {% if app.enabled or app.origin == 'none' %}checked{% endif %}> Приложение включено</label>
+            </div>
+
+            <div class="setup-check panel mais-note" data-tone="neutral">
+              <div class="setup-check-row">
+                <div>
+                  <div class="setup-note-title">Проверка перед сохранением</div>
+                  <p class="form-hint">Проверим Client ID и secret через Яндекс OAuth. Scopes/доступы подтвердятся при первом подключении.</p>
+                </div>
+                <button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-test-source="{{ app.source }}">Проверить</button>
+              </div>
+              <p class="field-status" id="check-status-{{ app.source }}" data-state="idle" aria-live="polite"></p>
+            </div>
+
+            <div class="form-actions oauth-modal-actions">
+              <button class="btn btn-primary mais-btn mais-btn-primary" type="submit">Сохранить</button>
+              <button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-mais-modal-close>Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</section>
+{% endfor %}
+</div>
+
+<script>
+(() => {
+  // modal fallback (in case vendor ui.js is unavailable)
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-mais-modal-open]');
+    if (open) {
+      const id = open.getAttribute('data-mais-modal-open');
+      const dlg = document.getElementById(id);
+      if (dlg && typeof dlg.showModal === 'function') { e.preventDefault(); if (!dlg.open) dlg.showModal(); }
+      return;
+    }
+    const close = e.target.closest('[data-mais-modal-close]');
+    if (close) {
+      const dlg = close.closest('dialog');
+      if (dlg) dlg.close();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const dlg = e.target;
+    if (dlg instanceof HTMLDialogElement && dlg.classList.contains('mais-modal')) {
+      const r = dlg.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) dlg.close();
+    }
+  });
+  function setStatus(el, state, msg) {
+    if (!el) return;
+    el.dataset.state = state;
+    el.textContent = msg || '';
+  }
+  document.querySelectorAll('[data-toggle-secret]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.getAttribute('data-toggle-secret'));
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Скрыть' : 'Показать';
+      btn.setAttribute('aria-pressed', String(show));
+    });
+  });
+  document.querySelectorAll('[data-test-source]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const source = btn.getAttribute('data-test-source');
+      const form = document.getElementById('oauth-form-' + source);
+      const idInput = document.getElementById('cid-' + source);
+      const secretInput = document.getElementById('secret-' + source);
+      const idStatus = document.getElementById('cid-status-' + source);
+      const secretStatus = document.getElementById('secret-status-' + source);
+      const checkStatus = document.getElementById('check-status-' + source);
+      const csrf = form.querySelector('input[name="csrf_token"]')?.value || '';
+      const clientId = (idInput.value || '').trim();
+      const clientSecret = (secretInput.value || '').trim();
+      if (!/^[a-f0-9]{32}$/i.test(clientId)) {
+        setStatus(idStatus, 'error', 'Формат: 32 символа (hex).');
+        setStatus(checkStatus, 'error', 'Исправьте Client ID перед проверкой.');
+        return;
+      }
+      setStatus(idStatus, 'ok', 'Формат Client ID корректный.');
+      if (!clientSecret) {
+        setStatus(secretStatus, 'warn', 'Введите secret для проверки (или сохраните его заранее).');
+      } else {
+        setStatus(secretStatus, 'idle', '');
+      }
+      setStatus(checkStatus, 'loading', 'Проверяем credentials в Яндекс OAuth...');
+      btn.disabled = true;
+      try {
+        const resp = await fetch(`/admin/oauth-apps/${source}/test`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+          body: JSON.stringify({client_id: clientId, client_secret: clientSecret})
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.ok) {
+          setStatus(checkStatus, 'ok', data.message || 'Проверка пройдена.');
+          setStatus(idStatus, 'ok', 'Client ID принят.');
+          setStatus(secretStatus, 'ok', clientSecret ? 'Client secret принят (пара корректна).' : 'Использован сохранённый secret: пара корректна.');
+        } else {
+          const msg = data.message || 'Проверка не пройдена.';
+          setStatus(checkStatus, 'error', msg);
+          if (data.stage === 'client_id') setStatus(idStatus, 'error', msg);
+          if (data.stage === 'client_secret' || data.stage === 'credentials') setStatus(secretStatus, 'error', msg);
+        }
+      } catch (e) {
+        setStatus(checkStatus, 'error', 'Ошибка сети при проверке.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

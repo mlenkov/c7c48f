@@ -1,0 +1,8 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, empty_state with context %}
+{% block body %}
+{{ page_header("Системные логи", "Раздел в разработке.") }}
+{% call empty_state("Логи пока недоступны", "Аудит MCP-вызовов доступен в журнале активности.") %}
+<a class="btn mais-btn" href="/activity">Открыть журнал</a>
+{% endcall %}
+{% endblock %}

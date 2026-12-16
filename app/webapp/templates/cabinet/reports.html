@@ -1,0 +1,49 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header("Недельный отчёт", "Живые данные источников и честный статус доступа. Демо-режим и блокеры отмечены отдельно.", "REPORT") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/status">Статус источников</a>
+{% endcall %}
+<header class="data-hero">
+<div class="data-hero-top"><p class="data-updated">Обновлено {{ generated }} UTC</p><span class="data-badge">LIVE / BLOCKED</span></div>
+<p class="data-summary">{{ report.period['from'] }} — {{ report.period['to'] }}{% if report.period_label %} · {{ report.period_label }}{% endif %}. Визиты и лиды Метрики, расход Директа, звонки и лиды Callibri. Источник без подтверждённого доступа показывается как «Ожидает доступ», а готовящийся отчёт — как «Готовится»; ни то, ни другое не является успехом.</p>
+</header>
+<div class="data-cards">
+{% for card in cards %}<div class="data-card"><span>{{ card.title }}</span><b>{{ card.value }}</b><small>{{ card.hint }}</small></div>{% endfor %}
+</div>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Источники</h2><p class="data-sub">Состояние каждого источника и ключевые значения за период.</p></div>
+<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/status">Открыть /status</a></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Источник</th><th>Состояние</th><th>Значение</th><th>Комментарий</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td><b>{{ row.label }}</b></td>
+<td>{{ badge(row.state_label, row.tone) }}</td><td>{{ row.value }}</td><td>{{ row.note }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% if has_series %}
+<section class="data-block" data-chart-scope>
+<div class="data-block-head"><div><h2>Лиды по дням</h2><p class="data-sub">Метрика — достижения цели, Callibri — обращения с признаком лида.</p></div>
+<div class="data-tabs" data-tabs="leads">
+<button class="active" data-tab="daily">По дням</button>
+<button data-tab="share">Доля</button></div></div>
+<div class="data-chart">
+<div class="chart-cursor" hidden><b></b><span></span></div>
+<div class="chart-cursor-line" hidden></div>
+<div class="data-panel" data-panel="daily"><div class="data-axis">{{ axis_leads|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_leads|safe }}</svg></div>
+<div class="data-panel" data-panel="share" hidden><div class="data-axis">{{ axis_leads|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_share|safe }}</svg></div>
+</div>
+<div class="data-legend">{% for code, label in series_labels.items() %}<span><i class="seg seg-{{ code }}"></i>{{ label }}</span>{% endfor %}</div>
+<div class="chart-cards">{% for card in series_cards %}<button class="chart-card" type="button" data-chart-card="{{ card.code }}" aria-pressed="false"><span class="chart-card-dot seg-{{ card.code }}"></span><span class="chart-card-name">{{ card.label }}</span><b class="chart-card-total">{{ card.total }}</b><span class="chart-card-share">{{ card.share }}%</span></button>{% endfor %}</div>
+</section>
+{% else %}
+<section class="data-block"><div class="data-block-head"><div><h2>Лиды по дням</h2><p class="data-sub">Нет дневных строк за период — график появится после успешного live-вызова.</p></div></div></section>
+{% endif %}
+<section class="data-block">
+<div class="data-block-head"><div><h2>Ограничения</h2><p class="data-sub">Что важно знать перед интерпретацией цифр.</p></div></div>
+<ul class="report-limits">{% for item in report.limitations %}<li>{{ item }}</li>{% else %}<li>Ограничений не зафиксировано.</li>{% endfor %}</ul>
+</section>
+<section class="data-method"><h2>Методика</h2>
+<div class="data-method-grid">
+<div><h3>Live</h3><p>Данные получены от провайдера за указанный период. Без credential или при внешнем блокере источник получает <code>blocked</code>, а не фикстуру. Пока провайдер готовит отчёт, источник получает <code>pending</code> с подсказкой, когда повторить.</p></div>
+<div><h3>Демо</h3><p>Фикстура возвращается только при <code>MAIS_MCP_PROVIDER_BACKEND=fixture</code> и всегда помечена как демо-данные.</p></div>
+<div><h3>Ошибка</h3><p>Если провайдер ответил ошибкой после подтверждённого доступа, отчёт показывает <code>error</code> с кодом и признаком retryable.</p></div>
+</div></section>
+{% endblock %}

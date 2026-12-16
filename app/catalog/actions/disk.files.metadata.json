@@ -1,0 +1,26 @@
+{
+  "action_id": "disk.files.metadata",
+  "source": "disk",
+  "summary": "Метаданные файла или папки Яндекс Диска",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "generic_read"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "path": {"type": "string", "minLength": 1}
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Возвращаются только name/path/type/size/modified/mime_type",
+    "Служебные поля провайдера (resource_id, created и другие) не раскрываются"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {"path": "/docs/report.txt"}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ежедневный retention устаревших строк MAIS MCP
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+AccuracySec=5m
+Unit=mais-mcp-retention.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,17 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro field(label, name, type='text', value='', required=false, placeholder='', hint='', autocomplete='', inputmode='', autofocus=false, id='', min='', max='', step='', pattern='', disabled=false) %}
+<div class="form-group mais-field"><label class="form-label mais-label"{% if id %} for="{{ id }}"{% endif %}>{{ label }}</label>
+<input class="form-input mais-input" name="{{ name }}" type="{{ type }}"{% if id %} id="{{ id }}"{% endif %}{% if value %} value="{{ value }}"{% endif %}{% if required %} required{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if autofocus %} autofocus{% endif %}{% if min %} min="{{ min }}"{% endif %}{% if max %} max="{{ max }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}{% if pattern %} pattern="{{ pattern }}"{% endif %}{% if disabled %} disabled{% endif %}>
+{% if hint %}<p class="form-hint mais-help">{{ hint }}</p>{% endif %}</div>
+{% endmacro %}
+
+{% macro textarea(label, name, rows=4, value='', required=false, hint='', placeholder='', id='') %}
+<div class="form-group mais-field"><label class="form-label mais-label"{% if id %} for="{{ id }}"{% endif %}>{{ label }}</label>
+<textarea class="form-textarea mais-textarea" name="{{ name }}"{% if id %} id="{{ id }}"{% endif %} rows="{{ rows }}"{% if required %} required{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>{{ value }}</textarea>
+{% if hint %}<p class="form-hint mais-help">{{ hint }}</p>{% endif %}</div>
+{% endmacro %}
+
+{% macro checkbox(label, name, checked=false, id='') %}
+<label class="checkbox-label mais-check"><input type="checkbox" name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if checked %} checked{% endif %}> {{ label }}</label>
+{% endmacro %}

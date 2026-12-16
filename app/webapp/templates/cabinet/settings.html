@@ -1,0 +1,13 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header with context %}
+{% from "components/forms.html" import csrf, field with context %}
+{% block body %}
+{{ page_header("Настройки", "Данные пользователя и общие параметры.") }}
+<form class="settings-form" data-api="/api/settings" data-method="POST">
+{{ csrf() }}
+<div class="form-group mais-field"><label class="form-label mais-label">Email</label><input class="form-input mais-input" value="{{ s.email or s.login }}" disabled><p class="form-hint mais-help">Email нельзя изменить (приходит из Яндекс ID).</p></div>
+{{ field("Отображаемое имя", "display_name", value=s.display_name) }}
+<div class="form-group mais-field"><label class="form-label mais-label">Часовой пояс</label><select class="form-select" name="timezone">
+{% for tz in timezones %}<option value="{{ tz }}"{% if s.timezone == tz %} selected{% endif %}>{{ tz }}</option>{% endfor %}</select></div>
+<button class="btn mais-btn" type="submit">Сохранить настройки</button></form>
+{% endblock %}

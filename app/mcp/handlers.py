@@ -1,0 +1,1038 @@
+"""Реализации четырёх инструментов фасада (схемы Atlas 2026-11-30)."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from auth.store import STORE
+from billing import service as billing_service
+from billing.units import units_for
+from catalog import loader
+from integrations import registry
+from mcp import audit, evidence, telemetry_health
+from mcp.errors import (
+    ToolError,
+    connection_required,
+    intent_not_found,
+    invalid_confirmation,
+    invalid_input,
+    knowledge_required,
+    mode_not_allowed,
+    plan_required,
+    quota_exceeded,
+    unknown_action,
+    write_disabled,
+)
+from mcp.validators import validate_schema
+from providers.yandex.fixture import METHODS
+from reports.intents import STORE as INTENTS
+from reports.intents import write_enabled
+from storage import cabinet, db
+from storage import writer as telemetry_writer
+
+log = logging.getLogger(__name__)
+
+INTEGRATIONS = tuple(
+    (d.code, d.title, d.summary, d.requires_connection) for d in registry.available()
+)
+
+CONNECTIONS_PAGE_SIZE = 100
+CURSOR_PREFIX = "v1:"
+
+# Источники, у которых нет аккаунта: для них connection_id обязан быть null.
+ACCOUNTLESS_SOURCES = frozenset(
+    code for code, _title, _summary, requires in INTEGRATIONS if not requires
+)
+
+
+def _backend_mode(source: str | None) -> str:
+    """Режим источника: ``"live"`` или ``"fixture"``.
+
+    Единственная формула выбора бэкенда: её используют и вызов провайдера,
+    и ``list_integrations``, чтобы ответ не расходился с фактическим чтением.
+    """
+    backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND", "fixture")
+    live_sources = {
+        x.strip()
+        for x in os.environ.get("MAIS_MCP_LIVE_SOURCES", "").split(",")
+        if x.strip()
+    }
+    return "live" if backend == "live" or source in live_sources else "fixture"
+
+
+# Платные действия Wordstat: ожидаемая стоимость до ответа провайдера.
+WORDSTAT_EXPECTED_COST_RUB = {
+    "wordstat.dynamics.get": 0.02,
+    "wordstat.top_requests.get": 0.02,
+    "wordstat.regions.distribution.get": 0.05,
+}
+
+# Куда вести пользователя при исчерпании лимита тарифа.
+UPGRADE_URL = "/billing"
+
+
+def encode_cursor(offset: int) -> str:
+    """URL-safe base64 от ``v1:<offset>`` без padding."""
+    if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
+        raise invalid_input("Cursor offset must be a non-negative integer")
+    raw = f"{CURSOR_PREFIX}{offset}".encode("ascii")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def decode_cursor(cursor: str | None) -> int:
+    """Разобрать курсор; ``None`` — начало списка, мусор — ``invalid_input``."""
+    if cursor is None:
+        return 0
+    if not isinstance(cursor, str) or not cursor:
+        raise invalid_input("Invalid cursor", "Use next_cursor from the previous response.")
+    padded = cursor + "=" * (-len(cursor) % 4)
+    try:
+        raw = base64.urlsafe_b64decode(padded.encode("ascii")).decode("ascii")
+    except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+        raise invalid_input(
+            "Invalid cursor", "Use next_cursor from the previous response."
+        ) from exc
+    if not raw.startswith(CURSOR_PREFIX):
+        raise invalid_input(
+            "Invalid cursor", "Use next_cursor from the previous response."
+        )
+    try:
+        offset = int(raw[len(CURSOR_PREFIX):])
+    except ValueError as exc:
+        raise invalid_input(
+            "Invalid cursor", "Use next_cursor from the previous response."
+        ) from exc
+    if offset < 0:
+        raise invalid_input("Invalid cursor", "Use next_cursor from the previous response.")
+    return offset
+
+
+def _goals(value) -> list:
+    try:
+        parsed = json.loads(value or "[]")
+    except (TypeError, ValueError):
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def _unique(items: list) -> list:
+    seen: set[str] = set()
+    out: list = []
+    for item in items:
+        key = json.dumps(item, ensure_ascii=False, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
+def _owner_context(owner: str) -> dict:
+    """Контекст владельца без токенов, email, логинов и паролей."""
+    # Списки проектов и подключений — проекции без тел. Проектный
+    # ``context_md`` здесь не нужен и не читается; подключения отдают
+    # ``context_md`` намеренно — это смысл include_context и публичный
+    # контракт list_integrations (см. tests/test_contract_parity.py).
+    projects = cabinet.projects(owner)
+    meta_rows = db.query(
+        "SELECT c.connection_id, c.source,"
+        " COALESCE(m.context_md, '') AS context_md,"
+        " COALESCE(m.goals, '[]') AS goals,"
+        " COALESCE(m.validation_state, 'unchecked') AS validation_state"
+        " FROM connections c LEFT JOIN account_meta m ON m.connection_id=c.connection_id"
+        " WHERE c.owner=? ORDER BY c.connection_id",
+        (owner,),
+    )
+    goals_by_connection: dict[str, list] = {}
+    accounts: list[dict] = []
+    all_goals: list = []
+    for row in meta_rows:
+        goals = _goals(row["goals"])
+        goals_by_connection[row["connection_id"]] = goals
+        accounts.append(
+            {
+                "connection_id": row["connection_id"],
+                "source": row["source"],
+                "context_md": row["context_md"] or "",
+                "goals": goals,
+                "validation_state": row["validation_state"] or "unchecked",
+            }
+        )
+        all_goals.extend(goals)
+    project_items = []
+    for project in projects:
+        project_goals: list = []
+        for connection_id in project.get("account_ids") or []:
+            project_goals.extend(goals_by_connection.get(connection_id, []))
+        project_items.append(
+            {
+                "project_id": project["project_id"],
+                "name": project["name"],
+                "description": project["description"] or "",
+                "goals": _unique(project_goals),
+            }
+        )
+    account_context = (
+        {"accounts": accounts, "goals": _unique(all_goals)} if accounts else None
+    )
+    return {"projects": project_items, "account_context": account_context}
+
+
+def list_integrations(params: dict, ctx: dict) -> dict:
+    owner = ctx["owner"]
+    limit = params.get("limit", CONNECTIONS_PAGE_SIZE)
+    offset = decode_cursor(params.get("cursor"))
+    connection_offset = params.get("connection_offset", 0)
+    page = INTEGRATIONS[offset : offset + limit]
+    integrations = []
+    for code, title, summary, requires_connection in page:
+        if not requires_connection:
+            integrations.append(
+                {
+                    "integration_id": code,
+                    "title": title,
+                    "summary": summary,
+                    "backend": _backend_mode(code),
+                    "connections": [],
+                    "connection_id": None,
+                    "requires_connection": False,
+                    "next_connection_offset": None,
+                    "partial": False,
+                }
+            )
+            continue
+        all_connections = STORE.connections_for(owner, code)
+        end = connection_offset + CONNECTIONS_PAGE_SIZE
+        connections = [
+            {
+                "connection_id": c["connection_id"],
+                "label": c["label"],
+                "status": "active",
+                "full_access": c["full_access"],
+            }
+            for c in all_connections[connection_offset:end]
+        ]
+        next_offset = end if len(all_connections) > end else None
+        integrations.append(
+            {
+                "integration_id": code,
+                "title": title,
+                "summary": summary,
+                "backend": _backend_mode(code),
+                "connections": connections,
+                "requires_connection": True,
+                "next_connection_offset": next_offset,
+                "partial": next_offset is not None,
+            }
+        )
+
+    more_integrations = offset + limit < len(INTEGRATIONS)
+    next_cursor = encode_cursor(offset + limit) if more_integrations else None
+    truncated = more_integrations or any(i.get("partial") for i in integrations)
+    result = {
+        "integrations": integrations,
+        "next_cursor": next_cursor,
+        "partial": truncated,
+    }
+
+    limitations = ["Публичные connection_id выдаются только этим инструментом"]
+    if params.get("include_context"):
+        context = _owner_context(owner)
+        result["context"] = context
+        if not context["projects"] and context["account_context"] is None:
+            limitations.append("Контекст владельца не настроен: нет проектов и account_meta")
+    # Данные живут в SQLite (таблица connections); legacy JSON — только
+    # источник одноразовой миграции при старте, поэтому в локаторе его нет.
+    result["evidence"] = evidence.local_fixture(
+        "sqlite:connections::ConnectionStore.connections_for(owner)", limitations
+    )
+    return result
+
+
+def search_actions(params: dict, ctx: dict) -> dict:
+    filters = {str(tag).strip().lower() for tag in (params.get("tags") or []) if str(tag).strip()}
+    actions = []
+    for action_id, data in list(loader.load_actions().items()):
+        if params.get("integration_id") and data.get("source") != params["integration_id"]:
+            continue
+        tags = data.get("tags", [data.get("source", "yandex")])
+        if filters and not filters.issubset({str(tag).lower() for tag in tags}):
+            continue
+        actions.append(
+            {
+                "action_id": action_id,
+                "integration_id": data.get("source"),
+                "version": data.get("version", "1.0.0"),
+                "title": data.get("title", data.get("summary", action_id)[:128]),
+                "summary": data.get("summary", ""),
+                "tags": tags,
+                "access_mode": data.get("access_mode", "standard"),
+                "kind": data.get("kind", "change" if "set" in action_id else "read"),
+                "risk": data.get("risk", "medium" if "set" in action_id else "none"),
+                "requires_full_access": bool(data.get("requires_full_access", False)),
+                "source_account_kind": data.get("source_account_kind", "none" if not data.get("requires_connection", True) else "from_request"),
+            }
+        )
+    q = params["query"].lower()
+    words = [w for w in q.replace("_", " ").split() if len(w) >= 3]
+    if q:
+        actions = [
+            a for a in actions
+            if q in f"{a['action_id']} {a['summary']}".lower()
+            or any(any(w.startswith(t) for w in f"{a['action_id']} {a['summary']}".lower().replace('.', ' ').split()) for t in words)
+        ]
+    offset = decode_cursor(params.get("cursor"))
+    limit = params.get("limit", 20)
+    page = actions[offset : offset + limit]
+    more = offset + limit < len(actions)
+    return {
+        "actions": page,
+        "next_cursor": encode_cursor(offset + limit) if more else None,
+        "partial": more,
+        "evidence": evidence.local_catalog("catalog/actions::search()", [
+            "Схема ответа приведена к живому контракту Atlas 2026-11-30"
+        ]),
+    }
+
+
+def get_action_knowledge(params: dict, ctx: dict) -> dict:
+    action_id = params["action_id"]
+    data = loader.load_actions().get(action_id)
+    if data is None:
+        raise unknown_action(action_id)
+    STORE.mark_knowledge(ctx["owner"], action_id)
+    is_change = "set" in action_id
+    return {
+        "action_id": action_id,
+        "version": data.get("version", "1.0.0"),
+        "integration_id": data.get("source"),
+        "title": data.get("title", data.get("summary", action_id)[:128]),
+        "summary": data.get("summary", ""),
+        "description": data.get("description", data.get("summary", "")),
+        "aliases": data.get("aliases", []),
+        "tags": data.get("tags", [data.get("source", "yandex")]),
+        "when_to_use": data.get("when_to_use", [data.get("summary", "")]),
+        "when_not_to_use": data.get("when_not_to_use", []),
+        "constraints": data.get("limits", []),
+        "limitations": data.get("limits", []),
+        "limits": data.get("limits", []),
+        "risk": data.get("risk", "medium" if is_change else "none"),
+        "requires_full_access": bool(data.get("requires_full_access", False)),
+        "examples": data.get("examples", []),
+        "errors": data.get("errors", [
+            {"code": "invalid_input", "summary": "Параметры не прошли проверку", "retryable": False}
+        ]),
+        "permissions": {
+            "scope": "user",
+            "access_mode": "bootstrap" if action_id.startswith("context.") else "standard",
+            "connection_required_for_execute": bool(data.get("requires_connection", True)),
+            "knowledge_grants_access": False,
+        },
+        "usage_rules": data.get("usage_rules", {"mode": "none", "applies_only_to_execute": True}),
+        "confirmation_rules": data.get(
+            "confirmation_rules",
+            {"required_for_execute": is_change, "mode": "agent_chat_confirmed" if is_change else "none"},
+        ),
+        "input_schema": data.get("input_schema", {}),
+        "output_schema": data.get("output_schema", {}),
+        "confirmation": data.get("confirmation", {"required": False}),
+        "evidence": evidence.local_catalog(f"catalog/actions/{action_id}.json", [
+            "Карточка содержит входную схему, ограничения, примеры и правила подтверждения"
+        ]),
+    }
+
+
+def _requires_connection(action: dict) -> bool:
+    """Нужно ли действию подключение; неизвестный источник — fail-closed."""
+    explicit = action.get("requires_connection")
+    if isinstance(explicit, bool):
+        return explicit
+    return action.get("source") not in ACCOUNTLESS_SOURCES
+
+
+def call_provider(action: dict, arguments: dict, connection: dict | None = None) -> dict:
+    """Единая точка вызова адаптера; токены не передаются и не логируются."""
+    from mcp.errors import provider_unavailable
+    from providers.base import ConnectionContext
+    from providers.registry import backend_for, method_for
+    from providers.yandex.common import ProviderError, redact
+    from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
+    from providers.xmlriver.live import set_credentials_from_env as xmlriver_credentials
+    from providers.yandex.live import BACKEND as LIVE
+
+    backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND", "fixture")
+    source = action.get("source")
+    action_id = action["action_id"]
+    is_xmlriver = action_id.startswith("wordstat.xmlriver.")
+    use_live = _backend_mode(source) == "live"
+    token_ref = str((connection or {}).get("token_ref") or "")
+    if use_live and _requires_connection(action):
+        # Граница аккаунта (D005): в live-режиме токен провайдера берётся
+        # только из подключения. Без подключения или без token_ref контекст
+        # нельзя оставлять на значении по умолчанию — иначе читается
+        # аккаунт по умолчанию, минуя проверку владельца.
+        if connection is None:
+            raise connection_required(action_id, source)
+        if not token_ref:
+            error = provider_unavailable(
+                f"Provider token is not configured for this connection ({action_id})."
+            )
+            error.details.update(
+                {"action_id": action_id, "reason": "token_missing",
+                 "requestState": "not_sent", "stage": "validation"}
+            )
+            raise error
+    xmlriver_marks = []
+    if use_live:
+        if is_xmlriver and os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") == "xmlriver":
+            impl = XMLRIVER_LIVE
+            xmlriver_marks = xmlriver_credentials()
+        elif source == "wordstat":
+            if is_xmlriver:
+                raise provider_unavailable(
+                    "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
+                )
+            try:
+                method_for(action_id)
+            except KeyError:
+                error = provider_unavailable(f"Live method is not implemented for {action_id}")
+                error.details["action_id"] = action_id
+                raise error
+            impl = backend_for("wordstat")
+        elif source in ("direct", "metrica", "max"):
+            try:
+                method_for(action_id)
+            except KeyError:
+                error = provider_unavailable(
+                    f"Live method is not implemented for {action_id}"
+                )
+                error.details["action_id"] = action_id
+                raise error
+            impl = backend_for(source)
+        elif source == "callibri":
+            try:
+                method_for(action_id)
+            except KeyError:
+                error = provider_unavailable(
+                    f"Live method is not implemented for {action_id}"
+                )
+                error.details["action_id"] = action_id
+                raise error
+            impl = backend_for("callibri")
+        else:
+            impl = LIVE
+    elif backend == "fixture":
+        impl = METHODS
+    else:
+        raise provider_unavailable(f"Unknown provider backend: {backend}")
+    method_name = action["provider"]["method"]
+    if method_name in ("generic_read", "callibri_statistics", "callibri_sites") and not use_live:
+        method_name = action["action_id"].replace(".", "_")
+    if use_live and is_xmlriver:
+        method_name = "top_requests" if "top_requests" in action_id else "dynamics"
+    read_style = use_live and (
+        source in ("direct", "metrica", "callibri", "max")
+        or (source == "wordstat" and not is_xmlriver)
+    )
+    if read_style:
+        method = impl.read
+    else:
+        method = getattr(impl, method_name, None) if use_live else impl.get(method_name)
+    if method is None:
+        raise provider_unavailable("Provider method is not registered.")
+    # Backend'ы, объявившие accepts_context, получают ConnectionContext явно;
+    # остальные продолжают читать contextvars (обратная совместимость).
+    passes_context = read_style and bool(getattr(impl, "accepts_context", False))
+    # В live-режиме token_ref для аккаунтного источника гарантированно взят
+    # из подключения проверкой выше; подстановки токена по умолчанию нет.
+    context = ConnectionContext.from_connection(source, connection)
+    with context.apply():
+        try:
+            if read_style:
+                if passes_context:
+                    return method(action_id, arguments, context=context)
+                return method(action_id, arguments)
+            return method(arguments)
+        except ProviderError as exc:
+            details = {
+                "retryable": exc.retryable,
+                "status": exc.status,
+                "requestState": exc.request_state or "sent",
+                "stage": exc.stage or "provider",
+                **(exc.details or {}),
+            }
+            raise ToolError(exc.code, exc.message, details=details) from exc
+        except Exception as exc:
+            error = provider_unavailable(redact(str(exc)))
+            error.details.update({"requestState": "sent", "stage": "provider"})
+            raise error from exc
+        finally:
+            for mark in xmlriver_marks:
+                mark.var.reset(mark)
+
+
+MSK = ZoneInfo("Europe/Moscow")
+
+
+def _utc_iso(value: datetime) -> str:
+    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _quota_windows(now: datetime) -> dict[str, tuple[datetime, datetime]]:
+    """Текущие окна в МСК: сутки, неделя с понедельника, календарный месяц.
+
+    Месячное окно станет анниверсари подписки в биллинге; здесь оно
+    намеренно изолировано, чтобы замена затронула только эту функцию.
+    """
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = day_start - timedelta(days=now.weekday())
+    month_start = day_start.replace(day=1)
+    next_day = day_start + timedelta(days=1)
+    next_week = week_start + timedelta(days=7)
+    if month_start.month == 12:
+        next_month = month_start.replace(year=month_start.year + 1, month=1)
+    else:
+        next_month = month_start.replace(month=month_start.month + 1)
+    return {
+        "daily": (day_start, next_day),
+        "weekly": (week_start, next_week),
+        "monthly": (month_start, next_month),
+    }
+
+
+def _env_limit(name: str, default, cast):
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = cast(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(value, 0)
+
+
+def _retry_after(now: datetime, reset: datetime) -> int:
+    return max(1, int((reset - now).total_seconds()))
+
+
+def _request_count(owner: str, start: datetime) -> int:
+    row = db.query_one(
+        "SELECT COUNT(*) AS n FROM usage_events WHERE owner=? AND at>=?",
+        (owner, _utc_iso(start)),
+    )
+    return int(row["n"] or 0)
+
+
+def _units_used(owner: str, source: str, start: datetime) -> int:
+    row = db.query_one(
+        "SELECT COALESCE(SUM(units), 0) AS n FROM usage_events"
+        " WHERE owner=? AND source=? AND at>=?",
+        (owner, source, _utc_iso(start)),
+    )
+    return int(row["n"] or 0)
+
+
+def _cost_used(owner: str, start: datetime) -> float:
+    row = db.query_one(
+        "SELECT COALESCE(SUM(cost_rub), 0) AS n FROM usage_events"
+        " WHERE owner=? AND at>=?",
+        (owner, _utc_iso(start)),
+    )
+    return float(row["n"] or 0.0)
+
+
+def _legacy_rollup_rows(
+    owner: str, buckets: dict[str, str]
+) -> dict[str, object]:
+    """Строки `usage_rollups` для legacy daily/weekly окон.
+
+    Legacy-квоты считают вызовы, units и стоимость по тем же календарным
+    окнам MSK, что и rollup (`daily`/`weekly`, bucket — дата начала).
+    Один запрос на оба окна; отсутствующая строка означает, что rollup ещё
+    не создан (старые данные), и вызывающий использует COUNT/SUM fallback.
+    """
+    if not buckets:
+        return {}
+    clauses = " OR ".join("(window=? AND bucket=?)" for _ in buckets)
+    params: list[object] = [owner]
+    for window, bucket in buckets.items():
+        params.extend((window, bucket))
+    rows = db.query(
+        "SELECT window, calls, units, cost_rub FROM usage_rollups"
+        f" WHERE owner=? AND ({clauses})",
+        tuple(params),
+    )
+    return {row["window"]: row for row in rows}
+
+
+def expected_cost_for(action_id: str) -> float:
+    """Ожидаемая стоимость действия до ответа провайдера."""
+    return WORDSTAT_EXPECTED_COST_RUB.get(action_id, 0.0)
+
+
+def _result_cost(result: dict | None, fallback: float) -> float:
+    """Взять фактическую стоимость из ``result.usage.cost_rub``, если она есть."""
+    usage = result.get("usage") if isinstance(result, dict) else None
+    value = usage.get("cost_rub") if isinstance(usage, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return fallback
+    return max(float(value), 0.0)
+
+
+def check_quota(owner: str, source: str, units: int = 1, cost_rub: float = 0.0) -> None:
+    """Проверить дневные/недельные/месячные лимиты по ``usage_events``.
+
+    Запросы считаются по числу событий, Wordstat — дополнительно по units,
+    платный бюджет — по ``cost_rub``. Нарушение — предсказуемый
+    ``quota_exceeded`` с окном, лимитом, использованием и ``retry_after``.
+
+    Daily/weekly счётчики берутся из `usage_rollups` (calls/cost_rub) — это
+    тот же календарный MSK-бакет, что пишет `record_usage`; при отсутствии
+    строки — прежний COUNT/SUM по событиям. Месячное окно legacy остаётся по
+    событиям: у платных тарифов bucket привязан к периоду подписки, у Free
+    месяца в rollup нет. Wordstat units тоже считаются по событиям: rollup
+    не хранит разрез по source, а лимит — source-scoped.
+
+    При включённом `MAIS_MCP_BILLING_ENABLED` тарифные лимиты авторитетны:
+    legacy request-caps и дневной Wordstat-лимит units не применяются, чтобы
+    не перекрывать оплаченный тариф. Денежный cost-cap остаётся всегда как
+    защита от перерасхода. При выключенном флаге поведение прежнее.
+    """
+    source_code = str(source or "").split(".")[0]
+    now = datetime.now(timezone.utc).astimezone(MSK)
+    windows = _quota_windows(now)
+    billing_on = _billing_enabled()
+    cost_limit = _env_limit("MAIS_MCP_DAILY_COST_RUB", 0.0, float)
+    # Daily/weekly bucket rollup — MSK-дата начала окна (см. `_rollup_bucket`).
+    rollups = (
+        _legacy_rollup_rows(
+            owner,
+            {
+                "daily": windows["daily"][0].date().isoformat(),
+                "weekly": windows["weekly"][0].date().isoformat(),
+            },
+        )
+        if not billing_on or cost_limit > 0
+        else {}
+    )
+    if not billing_on:
+        request_limits = {
+            "daily": _env_limit("MAIS_MCP_DAILY_REQUESTS", 1000, int),
+            "weekly": _env_limit("MAIS_MCP_WEEKLY_REQUESTS", 5000, int),
+            "monthly": _env_limit("MAIS_MCP_MONTHLY_REQUESTS", 15000, int),
+        }
+        for window in ("daily", "weekly", "monthly"):
+            start, reset = windows[window]
+            row = rollups.get(window)
+            if row is not None:
+                used = int(row["calls"] or 0)
+            else:
+                used = _request_count(owner, start)
+            limit = request_limits[window]
+            if used + 1 > limit:
+                raise quota_exceeded(
+                    f"{window.capitalize()} request quota exceeded ({used}/{limit}).",
+                    retry_after=_retry_after(now, reset),
+                    window=window,
+                    limit=limit,
+                    used=used,
+                )
+
+        if source_code == "wordstat":
+            start, reset = windows["daily"]
+            used_units = _units_used(owner, source_code, start)
+            units_limit = _env_limit("MAIS_MCP_DAILY_UNITS_WORDSTAT", 20, int)
+            requested = max(int(units or 0), 0)
+            if used_units + requested > units_limit:
+                raise quota_exceeded(
+                    f"Daily Wordstat unit quota exceeded ({used_units}/{units_limit}).",
+                    retry_after=_retry_after(now, reset),
+                    window="daily",
+                    limit=units_limit,
+                    used=used_units,
+                )
+
+    if cost_limit > 0:
+        start, reset = windows["daily"]
+        row = rollups.get("daily")
+        if row is not None:
+            used_cost = float(row["cost_rub"] or 0.0)
+        else:
+            used_cost = _cost_used(owner, start)
+        if used_cost + float(cost_rub or 0.0) > cost_limit:
+            raise quota_exceeded(
+                f"Daily cost budget exceeded ({used_cost:g}/{cost_limit:g}).",
+                retry_after=_retry_after(now, reset),
+                window="daily",
+                limit=cost_limit,
+                used=used_cost,
+                reset_at=_utc_iso(reset),
+            )
+
+
+def _billing_enabled() -> bool:
+    """Второй гейт: тарифные лимиты включаются только явным флагом."""
+    raw = os.environ.get("MAIS_MCP_BILLING_ENABLED", "false")
+    return str(raw).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _check_billing_limits(
+    owner: str, action_id: str, mode: str, context: dict | None = None
+) -> dict:
+    """Проверить лимит тарифа; при превышении — ``quota_exceeded``.
+
+    Вызывается до провайдера. При включённом биллинге legacy request-caps и
+    дневной Wordstat-лимит units пропускаются: тарифные лимиты — авторитетны,
+    а `check_quota` оставляет только денежный cost-cap. Отказ по возможностям
+    тарифа (`plan_required`) отделён от исчерпания units.
+
+    `context` — out-параметр `check_limits`: заполненные подписка, окна и
+    rollup-агрегаты переиспользуются записью usage, чтобы не читать их снова.
+    """
+    limit = billing_service.check_limits(owner, action_id, mode, context=context)
+    if limit["allowed"]:
+        return limit
+    if limit.get("reason") == "plan_required":
+        feature = str(limit.get("feature") or "feature")
+        raise plan_required(
+            f"Plan {limit['plan']} does not include {feature} for {action_id}.",
+            limit["plan"],
+            action_id,
+            feature,
+        )
+    raise quota_exceeded(
+        f"{str(limit['window']).capitalize()} unit limit exceeded "
+        f"({limit['used']}/{limit['limit']}) on plan {limit['plan']}.",
+        window=limit["window"],
+        limit=limit["limit"],
+        used=limit["used"],
+        reset_at=limit["reset_at"],
+        plan=limit["plan"],
+        upgrade_url=UPGRADE_URL,
+    )
+
+
+def _truthy_flag(value) -> bool:
+    """Булев флаг из JSON или строки запроса."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def reject_extra_usage(params: dict, owner: str) -> None:
+    """Отклонить ``extra_usage=true``, пока Extra Usage выключен.
+
+    Проверяются и верхний уровень аргументов, и ``input``: клиент не должен
+    получить другой биллинг, просто положив флаг в другое место. В этой волне
+    Extra Usage недоступен всегда, даже при поднятом env-флаге.
+    """
+    if not isinstance(params, dict):
+        return
+    requested = _truthy_flag(params.get("extra_usage"))
+    payload = params.get("input")
+    if not requested and isinstance(payload, dict):
+        requested = _truthy_flag(payload.get("extra_usage"))
+    if not requested or billing_service.extra_usage_allowed(owner):
+        return
+    details = {"reason": "extra_usage_disabled"}
+    action_id = params.get("action_id")
+    if action_id:
+        details["action_id"] = action_id
+    raise invalid_input(
+        "Extra usage is disabled.",
+        "Remove extra_usage=true; Extra Usage is off until billing review.",
+        details,
+    )
+
+
+def record_usage(
+    owner: str,
+    action_id: str,
+    source: str,
+    units: int,
+    cost_rub: float,
+    outcome: str,
+    request_id: str | None = None,
+    *,
+    context: dict | None = None,
+) -> None:
+    """Записать usage-событие без токенов и входных данных.
+
+    Единственный источник записи — `billing.service.record_usage`: он пишет
+    событие и rollup-агрегат в одной транзакции. Позиционная сигнатура фасада
+    сохранена; flag-off по-прежнему передаёт units=1 от вызывающего кода.
+    `context` — результат `check_limits`, чтобы не читать подписку и rollup
+    повторно.
+    """
+    billing_service.record_usage(
+        owner,
+        action_id,
+        mode="",
+        outcome=outcome,
+        units=units,
+        cost_rub=cost_rub,
+        request_id=request_id,
+        source=source,
+        context=context,
+    )
+
+
+def _report_telemetry_errors(futures, kinds) -> None:
+    """Учесть и залогировать ошибки телеметрии, не теряя остальные записи.
+
+    `Writer.submit_many` при сбое пачки откатывает её и повторяет элементы по
+    одному: успешные записи коммитятся, ошибочные остаются в своих Future.
+    Здесь ошибки не пробрасываются, а попадают в процессный счётчик по виду
+    записи (`kinds`, в порядке `futures`) и логируются типом (значения и тексты
+    ошибок могут содержать пользовательские данные): телеметрия вторична и не
+    должна превращать успешный вызов провайдера в отказ. Молча не глушим —
+    каждая ошибка видна в счётчике и в логе.
+    """
+    for future, kind in zip(futures, kinds):
+        exc = future.exception()
+        if exc is not None:
+            telemetry_health.record(kind, exc)
+            log.error("telemetry write failed: %s", type(exc).__name__)
+
+
+def execute_action(params: dict, ctx: dict) -> dict:
+    action_id = params["action_id"]
+    mode = params["mode"]
+    owner = ctx["owner"]
+    action = loader.load_actions().get(action_id)
+    source = action.get("source") if action else None
+    expected_cost = expected_cost_for(action_id)
+    connection_id = params.get("connection_id")
+    requires_connection = _requires_connection(action) if action else False
+    # Граница аккаунта (D005): для аккаунтного источника connection_id обязателен
+    # в любом режиме. null когда-то обходил проверку владельца: провайдер
+    # вызывался с токеном по умолчанию. Отказ — до любой работы с провайдером.
+    if requires_connection and connection_id is None:
+        raise connection_required(action_id, source)
+    if action and not requires_connection and connection_id is not None:
+        raise invalid_input(
+            "This action requires connection_id=null",
+            "Wordstat regional actions are accountless.",
+            {"connection_id": connection_id},
+        )
+    connection = None
+    if connection_id is not None:
+        connection = STORE.resolve(connection_id, owner, source)
+    if action is None:
+        raise unknown_action(action_id)
+    if not STORE.has_knowledge(owner, action_id):
+        raise knowledge_required(action_id)
+    if mode not in action.get("modes", ["read"]):
+        raise mode_not_allowed(action_id, mode)
+
+    billing_on = _billing_enabled()
+    correlation_id = params.get("correlation_id")
+    outcome = "ok"
+    usage_checked = False
+    # Контекст check_limits (подписка, окна, rollup-строки) для записи usage:
+    # заполняется только успешной проверкой, иначе запись читает всё сама.
+    usage_context: dict | None = None
+    # Флаг off сохраняет прежнюю запись units=1; при включённом биллинге
+    # пишется фактическая стоимость действия из каталога.
+    usage_units = units_for(action_id, mode) if billing_on else 1
+    usage_cost = 0.0
+    try:
+        if mode == "read":
+            arguments = params.get("input", {})
+            violations = validate_schema(action.get("input_schema", {}), arguments, "input")
+            if violations:
+                raise invalid_input("Action input does not match knowledge card", details={"violations": violations})
+            if billing_on:
+                context: dict = {}
+                _check_billing_limits(owner, action_id, mode, context=context)
+                usage_context = context
+            check_quota(owner, source or action_id, cost_rub=expected_cost)
+            usage_checked = True
+            usage_cost = expected_cost
+            data = call_provider(action, arguments, connection)
+            usage_cost = _result_cost(data, expected_cost)
+            result_evidence = data.pop("evidence")
+            return {
+                "action_id": action_id, "mode": mode, "result": data, "intent_id": None,
+                "correlation_id": correlation_id, "evidence": result_evidence,
+            }
+
+        if mode == "prepare":
+            arguments = params.get("input", {})
+            violations = validate_schema(action.get("input_schema", {}), arguments, "input")
+            if violations:
+                raise invalid_input("Action input does not match knowledge card", details={"violations": violations})
+            if billing_on:
+                context: dict = {}
+                _check_billing_limits(owner, action_id, mode, context=context)
+                usage_context = context
+            check_quota(owner, source or action_id, cost_rub=expected_cost)
+            usage_checked = True
+            usage_cost = expected_cost
+            intent, created = INTENTS.prepare(
+                owner, action_id, connection_id, arguments, params["idempotency_key"]
+            )
+            if billing_on and not created:
+                # Повтор prepare с тем же idempotency_key не списывает units.
+                usage_units = 0
+                usage_cost = 0.0
+                outcome = "idempotent_reuse"
+            return {
+                "action_id": action_id, "mode": mode,
+                "result": {
+                    "intent_id": intent["intent_id"], "status": intent["status"],
+                    "plan": intent["plan"], "summary_hash": intent["summary_hash"],
+                    "idempotent_reuse": not created,
+                },
+                "intent_id": intent["intent_id"], "correlation_id": correlation_id,
+                "evidence": evidence.report_state("intents::prepare"),
+            }
+
+        if mode == "execute":
+            intent_id = params["intent_id"]
+            if not write_enabled():
+                raise write_disabled()
+            # План привязан к подключению, которое пользователь видел и
+            # подтвердил: выполнить его на другом подключении нельзя.
+            try:
+                intent = INTENTS.get(intent_id, owner)
+            except KeyError as exc:
+                raise intent_not_found(intent_id) from exc
+            if connection_id != (intent.get("plan") or {}).get("connection_id"):
+                raise invalid_confirmation("connection_id does not match the prepared plan")
+            # Проверяем квоту до confirm: иначе intent останется в статусе
+            # confirmed, и повтор после сброса лимита будет отклонён.
+            if billing_on:
+                context: dict = {}
+                _check_billing_limits(owner, action_id, mode, context=context)
+                usage_context = context
+            check_quota(owner, source or action_id, cost_rub=expected_cost)
+            try:
+                INTENTS.confirm(intent_id, owner, params["confirmation"])
+            except KeyError as exc:
+                raise intent_not_found(intent_id) from exc
+            except ValueError as exc:
+                raise invalid_confirmation(str(exc)) from exc
+            intent = INTENTS.get(intent_id, owner)
+            usage_checked = True
+            usage_cost = expected_cost
+            data = call_provider(action, intent["plan"]["input"], connection)
+            usage_cost = _result_cost(data, expected_cost)
+            result_evidence = data.pop("evidence")
+            INTENTS.mark_executed(intent_id, owner, data)
+            return {
+                "action_id": action_id, "mode": mode,
+                "result": {"status": "executed", "intent_id": intent_id, "artifact": data},
+                "intent_id": intent_id, "correlation_id": correlation_id,
+                "evidence": result_evidence,
+            }
+
+        intent_id = params["intent_id"]
+        try:
+            intent = INTENTS.get(intent_id, owner)
+        except KeyError as exc:
+            raise intent_not_found(intent_id) from exc
+        # status/reconcile бесплатны, но при включённом биллинге всё равно
+        # попадают в activity как события с units=0.
+        if billing_on:
+            usage_checked = True
+        if mode == "status":
+            return {
+                "action_id": action_id, "mode": mode,
+                "result": {
+                    "intent_id": intent_id, "status": intent["status"],
+                    "artifact": intent["artifact"], "summary_hash": intent["summary_hash"],
+                    "message": ("Артефакт доступен" if intent["artifact"] else "Операция ещё не завершена: артефакт недоступен"),
+                },
+                "intent_id": intent_id, "correlation_id": correlation_id,
+                "evidence": evidence.report_state("intents::status"),
+            }
+        return {
+            "action_id": action_id, "mode": mode,
+            "result": {
+                "intent_id": intent_id, "observed_status": intent["status"],
+                "artifact": intent["artifact"], "read_only": True,
+                "limitations": [
+                    "Наблюдение состояния не подтверждает применение изменения у провайдера",
+                    "Повторная запись запрещена при неизвестном исходе",
+                ],
+            },
+            "intent_id": intent_id, "correlation_id": correlation_id,
+            "evidence": evidence.report_state("intents::reconcile"),
+        }
+    except ToolError as exc:
+        outcome = exc.code
+        raise
+    except Exception:
+        # Непредсказуемая ошибка не должна маскироваться под успех в usage.
+        outcome = "error"
+        raise
+    finally:
+        if telemetry_writer.telemetry_async():
+            # usage и аудит уходят одним queue-item: writer фиксирует их
+            # одной транзакцией, поэтому у вызова один барьер/коммит.
+            writes = []
+            kinds = []
+            if usage_checked:
+                writes.append(
+                    billing_service.build_usage_write(
+                        owner, action_id, source or action_id, usage_units,
+                        usage_cost, outcome, correlation_id,
+                        context=usage_context,
+                    )
+                )
+                kinds.append("usage")
+            elif billing_on and outcome == "plan_required":
+                # Отказ по тарифу виден в activity, но не тратит units.
+                writes.append(
+                    billing_service.build_usage_write(
+                        owner, action_id, source or action_id, 0, 0.0,
+                        outcome, correlation_id,
+                        context=usage_context,
+                    )
+                )
+                kinds.append("usage")
+            writes.append(
+                audit.build_event_write(
+                    "execute_action", owner=owner, tool="execute_action",
+                    action_id=action_id, mode=mode, connection_id=connection_id,
+                    outcome=outcome, input_data=params.get("input"),
+                )
+            )
+            kinds.append("audit")
+            _report_telemetry_errors(
+                telemetry_writer.get_writer().submit_many(writes, wait=True),
+                kinds,
+            )
+        else:
+            # Синхронный режим: прежние две независимые записи.
+            if usage_checked:
+                record_usage(
+                    owner, action_id, source or action_id, usage_units, usage_cost,
+                    outcome, correlation_id, context=usage_context,
+                )
+            elif billing_on and outcome == "plan_required":
+                record_usage(
+                    owner, action_id, source or action_id, 0, 0.0,
+                    outcome, correlation_id, context=usage_context,
+                )
+            audit.log_event(
+                "execute_action", owner=owner, tool="execute_action",
+                action_id=action_id, mode=mode, connection_id=connection_id,
+                outcome=outcome, input_data=params.get("input"),
+            )
+
+
+HANDLERS = {
+    "list_integrations": list_integrations,
+    "search_actions": search_actions,
+    "get_action_knowledge": get_action_knowledge,
+    "execute_action": execute_action,
+}

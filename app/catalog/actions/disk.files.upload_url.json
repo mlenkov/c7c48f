@@ -1,0 +1,27 @@
+{
+  "action_id": "disk.files.upload_url",
+  "source": "disk",
+  "summary": "Краткоживущая ссылка на загрузку файла на Яндекс Диск",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "generic_read"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "path": {"type": "string", "minLength": 1},
+      "overwrite": {"type": "boolean", "default": false}
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "URL — краткоживущая capability: срок жизни ограничен, ссылку нельзя публиковать или переиспользовать",
+    "Без overwrite=true существующий файл не перезаписывается"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {"path": "/docs/upload.txt", "overwrite": false}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+}

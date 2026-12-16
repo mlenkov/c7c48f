@@ -1,0 +1,83 @@
+{
+  "action_id": "wordstat.session.context",
+  "source": "wordstat",
+  "version": "1.0.0",
+  "title": "Сессионный контекст Yandex Wordstat",
+  "summary": "Возвращает контекст подключения, тарифа, квот и возможностей для источника Yandex Wordstat",
+  "aliases": [
+    "wordstat.session.context"
+  ],
+  "tags": [
+    "wordstat",
+    "context",
+    "session",
+    "read"
+  ],
+  "description": "Возвращает профиль аутентификации, статус источника Yandex Wordstat, лимиты тарифа, доступные подключения и права доступа без выполнения запросов к сторонним API.",
+  "when_to_use": [
+    "Для безопасной проверки контекста и прав до вызова рабочих операций"
+  ],
+  "when_not_to_use": [
+    "Для изменения данных"
+  ],
+  "limits": [
+    "Не выполняет сетевых вызовов к сторонним провайдерам"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Запрос Сессионный контекст Yandex Wordstat",
+      "input": {}
+    }
+  ],
+  "errors": [],
+  "usage_rules": {
+    "mode": "none",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": false,
+  "connection_id": null,
+  "provider": {
+    "adapter": "fixture",
+    "method": "session_context"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "connectionOffset": {
+        "description": "Use nextConnectionOffset from the previous page; pages contain up to 100 selected active connections.",
+        "maximum": 9007199254740991,
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:00:00Z",
+    "locator": "get_action_knowledge(wordstat.session.context)"
+  }
+}

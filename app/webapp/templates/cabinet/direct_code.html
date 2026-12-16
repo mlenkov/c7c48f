@@ -1,0 +1,19 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/forms.html" import csrf, field with context %}
+{% from "components/ui.html" import page_header with context %}
+{% block body %}
+{% call page_header("Подключить " ~ label ~ " по коду", "Для этого приложения Яндекс не делает redirect на наш сайт: он показывает код подтверждения, который нужно вставить сюда.") %}{% endcall %}
+<ol class="steps-list">
+<li>Откройте <a class="link" href="{{ authorize_url }}" target="_blank" rel="noopener">страницу Яндекса</a> и разрешите доступ.</li>
+<li>Скопируйте показанный код подтверждения (действует 10 минут).</li>
+<li>Вставьте его в поле ниже и нажмите «Подключить».</li>
+</ol>
+<form method="post" action="/oauth/yandex-provider/code" class="panel panel-narrow">
+{{ csrf() }}
+<input type="hidden" name="source" value="{{ source }}">
+{{ field("Название подключения", "label", placeholder=label) }}
+{{ field("Код подтверждения *", "code", required=true, autocomplete="off", hint="Одноразовый код со страницы Яндекса.") }}
+<div class="modal-actions modal-actions-start"><button class="btn mais-btn" type="submit">Подключить</button>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/integrations">Отмена</a></div>
+</form>
+{% endblock %}

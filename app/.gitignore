@@ -1,0 +1,29 @@
+# Секреты и локальные конфиги
+.env
+.secrets/
+*.pem
+*.key
+
+# Тяжёлое и генерируемое
+exports/
+runs/
+reports/artifacts/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.venv
+venv/
+
+# Логи могут содержать чувствительные данные
+*.log
+
+# Хеши MCP API-токенов
+auth/tokens.json
+
+# Локальные пользователи продукта
+auth/users.json
+
+# SDD scratch
+.worktrees/
+.superpowers/

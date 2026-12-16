@@ -1,0 +1,85 @@
+{
+  "action_id": "direct.budgets.get",
+  "source": "direct",
+  "version": "1",
+  "title": "Бюджет Яндекс Директа",
+  "summary": "Получить безопасный снимок бюджета выбранного аккаунта Директа.",
+  "aliases": [
+    "budgets.get",
+    "бюджет Директа",
+    "бюджеты",
+    "Direct budgets"
+  ],
+  "tags": [
+    "direct",
+    "budgets",
+    "read"
+  ],
+  "description": "Read current Yandex Direct budget information for the selected account.",
+  "when_to_use": [
+    "Покажи бюджет аккаунта Директа"
+  ],
+  "when_not_to_use": [
+    "Не использовать для пополнения или изменения бюджета"
+  ],
+  "limits": [
+    "Результат зависит от актуального ответа провайдера",
+    "Операция только читает бюджет и не меняет лимиты аккаунта",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Текущий бюджет",
+      "input": {}
+    }
+  ],
+  "errors": [
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "budgets_get",
+    "action_id": "direct.budgets.get"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.budgets.get)"
+  }
+}

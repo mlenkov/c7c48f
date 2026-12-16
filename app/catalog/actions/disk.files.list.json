@@ -1,0 +1,28 @@
+{
+  "action_id": "disk.files.list",
+  "source": "disk",
+  "summary": "Файлы и папки Яндекс Диска в указанном каталоге",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "generic_read"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "path": {"type": "string", "minLength": 1},
+      "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100},
+      "offset": {"type": "integer", "minimum": 0, "default": 0}
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Без path возвращается корень Диска",
+    "Поля ресурса ограничены name/path/type/size/modified/mime_type",
+    "Сервер не перелистывает страницы автоматически: next_offset возвращается в ответе"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {"path": "/", "limit": 100}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+}

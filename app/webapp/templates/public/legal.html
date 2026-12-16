@@ -1,0 +1,6 @@
+{% extends "layouts/base_public.html" %}
+{% block title %}{{ title }} — MAIS MCP{% endblock %}
+{% block content %}
+<main class="container"><article class="prose"><h1>{{ title }}</h1><p class="lead">{{ text }}</p>
+<p><a href="{{ url_for('auth.login_page', next='/integrations', reset='1') }}">← Войти</a></p></article></main>
+{% endblock %}

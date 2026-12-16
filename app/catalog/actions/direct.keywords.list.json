@@ -1,0 +1,315 @@
+{
+  "action_id": "direct.keywords.list",
+  "source": "direct",
+  "version": "1",
+  "title": "Ключевые фразы Яндекс Директа",
+  "summary": "Получить ключевые фразы выбранных кампаний Директа.",
+  "aliases": [
+    "keywords.list",
+    "ключевые фразы",
+    "Ключевые фразы Директа",
+    "Direct keywords"
+  ],
+  "tags": [
+    "direct",
+    "keywords",
+    "read"
+  ],
+  "description": "Read bounded keywords from Yandex Direct using provider-native FieldNames, SelectionCriteria and safe subtype groups, or shortcut selectors.",
+  "when_to_use": [
+    "Покажи ключевые фразы в Директе"
+  ],
+  "when_not_to_use": [
+    "Не использовать для изменения данных",
+    "Нужен выбранный connection_id"
+  ],
+  "limits": [
+    "Знание не выдаёт доступ к аккаунту; доступ проверяется только при execute",
+    "Операция не меняет данные провайдера",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Первые ключевые фразы",
+      "input": {
+        "SelectionCriteria": {
+          "CampaignIds": [
+            123
+          ]
+        },
+        "FieldNames": [
+          "Id",
+          "Keyword",
+          "CampaignId",
+          "AdGroupId",
+          "State",
+          "Status"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Выборка или пагинация неверна",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.keywords.list"
+  },
+  "input_schema": {
+    "oneOf": [
+      {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "campaign_ids"
+            ]
+          },
+          {
+            "required": [
+              "ad_group_ids"
+            ]
+          },
+          {
+            "required": [
+              "ids"
+            ]
+          }
+        ],
+        "properties": {
+          "ad_group_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)(?![\\s\\S])",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "campaign_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)(?![\\s\\S])",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)(?![\\s\\S])",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "limit": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "use_operator_units": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "AutotargetingSettingsBrandOptionsFieldNames": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "WithoutBrands",
+                    "WithAdvertiserBrand",
+                    "WithCompetitorsBrand"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "pattern": "^\\s*(?:WithoutBrands|WithAdvertiserBrand|WithCompetitorsBrand)\\s*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "AutotargetingSettingsCategoriesFieldNames": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Exact",
+                    "Narrow",
+                    "Alternative",
+                    "Accessory",
+                    "Broader"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "pattern": "^\\s*(?:Exact|Narrow|Alternative|Accessory|Broader)\\s*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "FieldNames": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Id",
+                    "Keyword",
+                    "State",
+                    "Status",
+                    "ServingStatus",
+                    "AdGroupId",
+                    "CampaignId",
+                    "Bid",
+                    "AutotargetingSearchBidIsAuto",
+                    "ContextBid",
+                    "StrategyPriority",
+                    "UserParam1",
+                    "UserParam2",
+                    "Productivity",
+                    "StatisticsSearch",
+                    "StatisticsNetwork",
+                    "AutotargetingCategories"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "pattern": "^\\s*(?:Id|Keyword|State|Status|ServingStatus|AdGroupId|CampaignId|Bid|AutotargetingSearchBidIsAuto|ContextBid|StrategyPriority|UserParam1|UserParam2|Productivity|StatisticsSearch|StatisticsNetwork|AutotargetingCategories)\\s*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 17,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "Page": {
+            "additionalProperties": false,
+            "properties": {
+              "Limit": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "Offset": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "SelectionCriteria": {
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "use_operator_units": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "SelectionCriteria",
+          "FieldNames"
+        ],
+        "type": "object"
+      }
+    ]
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.keywords.list)"
+  }
+}

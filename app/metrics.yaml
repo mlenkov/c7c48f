@@ -1,0 +1,192 @@
+slug: mais-mcp-metrics
+updated: 2026-12-08
+phase: p4-billing
+
+metrics:
+  - id: facade_tool_count
+    description: Инструментов в tools/list ровно 4
+    target: 4
+    current: 4
+    gate: P1
+    verification: "inspector tools/list --strict → 4 tools, exit 0"
+
+  - id: included_sources
+    description: Источников в list_integrations — 7 (Яндекс, Callibri по D023, Диск/Аудитории по D064/D065, MAX по D066)
+    target: [direct, metrica, wordstat, callibri, disk, audience, max]
+    current: [direct, metrica, wordstat, callibri, disk, audience, max]
+    gate: P1
+    verification: "tools/call list_integrations → codes"
+
+  - id: read_scenarios_passed
+    description: Сквозные сценарии P2 на фикстурах (недельный отчёт, цена лида, остатки бюджета)
+    target: 3
+    current: 3
+    gate: P2
+    verification: "pytest tests/scenarios -q"
+
+  - id: negative_tests_passed
+    description: "Отклонения: чужой connection_id, пропущенное знание, лишние поля, неверный summary_hash"
+    target: 4
+    current: 4
+    gate: P3
+    verification: "pytest tests/negative -q"
+
+  - id: p5_sources
+    description: P5-источники Диск, Аудитории и MAX в фасаде и каталоге
+    target: 3
+    current: 3
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_p5_facade tests.test_max_live -v"
+
+  - id: secrets_in_logs
+    description: Утечек токенов в логах и ответах
+    target: 0
+    current: 0
+    gate: P3
+    verification: "grep по runs/audit.jsonl — 0 совпадений"
+
+  - id: write_enabled
+    description: Запись в Директ включена только после отдельного решения
+    target: false
+    current: false
+    gate: P2
+    verification: "execute_action → error write_disabled"
+
+  - id: non_yandex_sources
+    description: Источников вне Яндекса, разрешённых владельцем — Callibri (D023) и MAX (D066)
+    target: 2
+    current: 2
+    gate: P4
+    verification: "grep -R по catalog/ providers/ mcp/"
+
+  - id: evidence_coverage
+    description: Доля ответов инструментов с непустым evidence-конвертом
+    target: 1.0
+    current: 1.0
+    gate: P2
+    verification: "pytest tests/test_scenarios.py -q"
+
+  - id: eval_questions_passed
+    description: 10 eval-вопросов mcp-builder
+    target: 10
+    current: 10
+    gate: P4
+    verification: "python3 evals/run_eval.py | tail -1"
+
+  - id: live_sources
+    description: Источников с подтверждённым живым ответом провайдера за последние 24 часа
+    target: 7
+    current: 0
+    gate: P4
+    verification: ".venv/bin/python scripts/live_smoke.py --source direct --source metrica --source wordstat --source callibri --json → 4 × blocked, 2026-12-05; disk/audience/max — нет токена, сертификат MAX Минцифры не проверялся"
+
+  - id: live_scenarios_passed
+    description: Сквозных сценариев (недельный отчёт, цена лида, остатки бюджета) на данных провайдера, а не на фикстурах
+    target: 3
+    current: 0
+    gate: P4
+    verification: "live-прогон не выполнен: в worktree нет credential; fixture-сценарии покрыты tests/test_scenarios.py"
+
+  - id: provider_error_mapping
+    description: "Доля HTTP/провайдерских кодов, отображённых в типизированные ошибки (reauth_required, forbidden, not_found, conflict, quota_exceeded, provider_error, provider_unavailable)"
+    target: 100
+    current: 100
+    gate: P4
+    verification: "tests/test_provider_errors.py; tests/test_live_transport.py"
+
+  - id: contract_cursor_coverage
+    description: Доля list-инструментов с cursor/next_cursor/partial по контракту Atlas
+    target: 100
+    current: 100
+    gate: P4
+    verification: "tests/test_contract_parity.py (list_integrations, search_actions)"
+
+  - id: token_expiry_enforced
+    description: Истёкший OAuth-токен обновляется или даёт reauth_required; просроченный токен не используется
+    target: true
+    current: true
+    gate: P4
+    verification: "tests/test_connection_lifecycle.py"
+
+  - id: oauth_apps_registry
+    description: Реестр OAuth-приложений по источникам с зашифрованным секретом и приоритетом db → env → legacy (гейт P4 — P5-гейта в metrics.yaml пока нет)
+    target: true
+    current: true
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_oauth_apps -v"
+
+  - id: oauth_apps_per_source
+    description: OAuth-источников (слотов) в реестре — direct, metrica, disk, audience; строки создаются по мере настройки (гейт P4 — P5-гейта в metrics.yaml пока нет)
+    target: 4
+    current: 4
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_oauth_apps -v"
+
+  - id: oauth_callback_shared
+    description: Общий redirect URI для всех приложений источников (гейт P4 — P5-гейта в metrics.yaml пока нет)
+    target: true
+    current: true
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_oauth_apps -v"
+
+  - id: free_daily_units
+    description: Дневной лимит Free в units (MSK); недельного и месячного окон нет
+    target: 20
+    current: 20
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_billing_mcp.FreeLimitTest.test_free_20_units_then_blocked -v"
+
+  - id: paid_plans
+    description: Платных тарифов помимо Free (Старт, Про, Агентство) с тремя окнами
+    target: 3
+    current: 3
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_billing_plans.PlansCatalogTest.test_exact_prices_and_limits -v"
+
+  - id: unlimited_integrations
+    description: Интеграции не ограничены числом ни на одном тарифе
+    target: true
+    current: true
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_billing_plans.PlansCatalogTest.test_unlimited_integrations_marker_on_every_plan -v"
+
+  - id: billing_metering
+    description: Источник учёта расхода — usage_events без токенов и входных данных
+    target: usage_events
+    current: usage_events
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_billing_mcp.BillingFlagOffTest.test_usage_row_has_no_input_or_secret_fields -v"
+
+  - id: quota_error_has_reset
+    description: quota_exceeded несёт окно, лимит, использование и reset_at
+    target: true
+    current: true
+    gate: P4
+    verification: ".venv/bin/python -m unittest tests.test_billing_mcp.FreeLimitTest.test_free_20_units_then_blocked -v"
+
+performance:
+  c3_2026_12_08:
+    description: "C3 load test: синтетический профиль 300 VU, --think-ms 1000, 8s, mix 70/20/5/5, in-process fixture-провайдер"
+    profile: "300 VU, --think-ms 1000, duration 8s"
+    rps: 278
+    read_p50_ms: 20
+    read_p95_ms: 389
+    read_p99_ms: 442
+    prepare_p95_ms: 365
+    busy_retry: 0
+    errors: 0
+    slo: "p95 read < 300 ms"
+    slo_met: false
+    status: synthetic_slo_not_met
+    acceptance_profile: real
+    gate_p1: open
+    p95_variance_ms: [389, 419, 435]
+    source: reports/c3-capacity-2026-12-08.md
+    decision: D071
+    retrieved_at: 2026-12-08
+
+open_questions:
+  - "Точные JSON Schema 4 инструментов из tools/list недоступны без API-токена Atlas"
+  - "Алгоритм summary_hash и канонизация плана не опубликованы"
+  - "Терминальные состояния status и семантика idempotency_key не опубликованы"
+  - "Live-доступы Direct/Metrica/Wordstat/Callibri в production не перепроверены 2026-12-05: worktree без credential, smoke вернул blocked"

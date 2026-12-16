@@ -1,0 +1,17 @@
+{% extends "layouts/auth.html" %}
+{% from "components/forms.html" import csrf, field with context %}
+{% block title %}Вход по токену{% endblock %}
+{% block content %}
+<div class="auth-container"><div class="auth-card">
+<div class="logo">M</div>
+<h1 class="auth-title">Вход по API-токену</h1>
+<p class="auth-subtitle">Резервный способ для администрирования. Обычный вход — через Яндекс.</p>
+<form method="post" action="/login">
+{{ csrf() }}
+<input type="hidden" name="next" value="{{ next_url }}">
+{{ field("MCP API-токен", "token", "password", required=true, autofocus=true) }}
+<div class="modal-actions modal-actions-start"><button class="btn mais-btn" type="submit">Войти</button></div>
+</form>
+<p class="api-login api-login-sep"><a href="/login{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">← Войти через Яндекс</a></p>
+</div></div>
+{% endblock %}

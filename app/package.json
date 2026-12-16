@@ -1,0 +1,11 @@
+{
+  "name": "mais-mcp",
+  "private": true,
+  "scripts": {
+    "lint:css": "stylelint \"static/css/**/*.css\"",
+    "build:css": ".venv/bin/python scripts/build_css.py"
+  },
+  "devDependencies": {
+    "stylelint": "^16.10.0"
+  }
+}

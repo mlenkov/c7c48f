@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Сколько источников возвращает list_integrations (после добавления Callibri) и какие они?</question>
+    <answer>4: direct, metrica, wordstat, callibri</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какой connection_id у демо-подключения Яндекс Директ?</question>
+    <answer>3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Каков суммарный остаток бюджета по всем кампаниям в тестовых данных?</question>
+    <answer>259000</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какова цена лида за 2026-11-23..2026-11-29 по тестовым данным?</question>
+    <answer>1000</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>У какой кампании наибольший остаток бюджета?</question>
+    <answer>1003</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какой регион Wordstat имеет id 213?</question>
+    <answer>Москва</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Сколько кампаний возвращает direct.campaigns.list на тестовых данных?</question>
+    <answer>3</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какой action_id нужно вызвать, чтобы получить статданные Директа за период?</question>
+    <answer>direct.reports.get</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какой content_trust у ответа direct.ads.list?</question>
+    <answer>untrusted</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Какой код ошибки вернёт execute_action, если не вызывать get_action_knowledge?</question>
+    <answer>knowledge_required</answer>
+  </qa_pair>
+</evaluation>

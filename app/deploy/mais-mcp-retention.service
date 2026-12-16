@@ -1,0 +1,28 @@
+[Unit]
+Description=MAIS MCP — retention устаревших строк SQLite (OAuth, intents, audit, usage, уведомления)
+Documentation=file:///srv/README.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+ExecStart=/srv/mais/mcp/venv/bin/python -m retention
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+# Строки удаляются в /srv/data/mcp, а секреты pending Callibri — в /srv/mais/mcp/secrets.
+ReadWritePaths=/srv/data/mcp /srv/mais/mcp/secrets
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,32 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header with context %}
+{% from "components/forms.html" import csrf with context %}
+{% block body %}
+{% call page_header("Администраторы", "Администраторы видят системные разделы: пользователей, данные, настройки.") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/users">Пользователи</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/oauth-apps">OAuth-приложения</a>
+{% endcall %}
+{% include "partials/flash.html" %}
+<section class="panel" id="telemetry-health">
+<h2 class="section-subtitle">Телеметрия</h2>
+<p class="form-hint mais-help">Ошибки фоновой записи usage и аудита по видам. Хранится только тип исключения.</p>
+<div class="data-cards">
+<div class="data-card" data-metric="total"><span>Всего ошибок</span><b>{{ telemetry.total }}</b><small>любой вид записи</small></div>
+<div class="data-card" data-metric="usage"><span>usage</span><b>{{ telemetry.usage }}</b><small>единицы не списаны</small></div>
+<div class="data-card" data-metric="audit"><span>audit</span><b>{{ telemetry.audit }}</b><small>событие не записано</small></div>
+<div class="data-card" data-metric="last_error_type"><span>Последняя ошибка</span><b>{{ telemetry.last_error_type }}</b><small>тип исключения</small></div>
+<div class="data-card" data-metric="last_at"><span>Когда</span><b>{{ telemetry.last_at }}</b><small>UTC</small></div>
+</div>
+</section>
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Пользователь</th><th>Источник</th><th>Добавлен</th><th></th></tr></thead>
+<tbody>{% for a in admins %}<tr><td><b>{{ a.owner }}</b></td><td>{{ 'MAIS_MCP_ADMIN_OWNERS' if a.source == 'env' else 'добавлен вручную' }}</td><td>{{ a.created_at or '—' }}</td>
+<td>{% if a.source != 'env' %}<form method="post" action="/admin/system/admins" class="inline-form">
+{{ csrf() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="owner" value="{{ a.owner }}">
+<button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="submit">Убрать</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<h2 class="section-subtitle">Добавить администратора</h2>
+<form method="post" action="/admin/system/admins" class="panel panel-narrow">
+{{ csrf() }}<input type="hidden" name="action" value="add">
+<label class="form-label mais-label">Пользователь</label><select class="form-select" name="owner">{% for u in users %}<option value="{{ u.owner }}">{{ u.login }}</option>{% endfor %}</select>
+<div class="modal-actions modal-actions-start"><button class="btn mais-btn" type="submit">Сделать администратором</button></div></form>
+<p class="form-hint mais-help">Список из MAIS_MCP_ADMIN_OWNERS удаляется только через переменную окружения.</p>
+{% endblock %}

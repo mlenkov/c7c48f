@@ -1,0 +1,39 @@
+{
+  "action_id": "max.messages.send",
+  "source": "max",
+  "summary": "Отправка сообщения в чат MAX",
+  "modes": ["prepare", "execute", "status"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "messages_send"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "chat_id": {"type": "integer", "minimum": 1},
+      "text": {"type": "string", "minLength": 1, "maxLength": 4000}
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Не более 4000 символов в тексте",
+    "chat_id необязателен: по умолчанию берётся ID чата из подключения",
+    "Требуется отдельное согласие пользователя в чате до execute",
+    "execute принимает только точный summary_hash подготовленного плана",
+    "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
+  ],
+  "examples": [
+    {"mode": "prepare", "arguments": {"chat_id": 123456789, "text": "Текст сообщения"}},
+    {"mode": "execute", "arguments": {"intent_id": "<из prepare>"}}
+  ],
+  "confirmation": {
+    "required": true,
+    "mode": "agent_chat_confirmed",
+    "rule": "Пользователь видит точный план → prepare → execute с тем же intent_id и summary_hash → status"
+  },
+  "evidence_basis": {
+    "source": "https://dev.max.ru/docs-api",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

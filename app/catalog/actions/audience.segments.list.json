@@ -1,0 +1,33 @@
+{
+  "action_id": "audience.segments.list",
+  "source": "audience",
+  "summary": "Сегменты Яндекс Аудиторий, доступные владельцу подключения",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "segments_list"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "limit": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 100},
+      "offset": {"type": "integer", "minimum": 0, "default": 0},
+      "pixel": {"type": "integer", "minimum": 1}
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Контракт запрашивает страницу по 100 сегментов по умолчанию; сам API по умолчанию отдаёт 10000",
+    "API не отдаёт общее число сегментов: total — размер текущей страницы, next_offset есть только при полной странице",
+    "Вложенные тяжёлые поля (polygons и другие) отбрасываются; возвращается белый список полей",
+    "Только чтение: изменение и удаление сегментов в контракт не входят"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {"limit": 100, "offset": 0}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/audience/ru/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

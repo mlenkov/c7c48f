@@ -1,0 +1,19 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% from "components/forms.html" import csrf, field, textarea with context %}
+{% block body %}
+{{ page_header("Обратная связь", "Расскажите, что сработало не так или что стоит улучшить.") }}
+<form class="feedback-form" data-api="/api/feedback" data-method="POST">
+{{ csrf() }}
+<div class="form-group mais-field"><label class="form-label mais-label">Тип сообщения</label>
+<div class="radio-group"><label class="radio-label"><input type="radio" name="kind" value="bug" checked> Ошибка</label>
+<label class="radio-label"><input type="radio" name="kind" value="suggestion"> Предложение</label></div></div>
+{{ field("Заголовок *", "title", required=true) }}
+{{ textarea("Что произошло *", "happened", rows=4, required=true) }}
+{{ textarea("Как должно было быть", "expected", rows=3) }}
+{{ textarea("Что получилось", "actual", rows=3, hint="Для ошибки поле обязательно, для предложения — по желанию.") }}
+<button class="btn mais-btn" type="submit">Отправить сообщение</button></form>
+<h2 class="section-subtitle">История</h2>
+{% for item in items %}<div class="feedback-item"><div class="feedback-item-head">{{ badge("Ошибка" if item.kind == "bug" else "Предложение") }}<strong>{{ item.title }}</strong><span class="muted small mais-muted">{{ item.created_at }}</span></div><p>{{ item.happened }}</p></div>
+{% else %}<p class="form-hint mais-help">Вы ещё не отправляли сообщений.</p>{% endfor %}
+{% endblock %}

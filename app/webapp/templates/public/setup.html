@@ -1,0 +1,28 @@
+{% extends "layouts/auth.html" %}
+{% from "components/forms.html" import csrf with context %}
+{% block title %}Установка{% endblock %}
+{% block content %}
+<div class="auth-container"><div class="auth-card auth-card-wide">
+<div class="logo">M</div>
+<h1 class="auth-title">Установка MAIS MCP</h1>
+<p class="auth-subtitle">Создайте владельца. Ключи и секреты сгенерируются автоматически.</p>
+{% if error %}<div class="panel mais-note setup-note" data-tone="bad">{{ error }}</div>{% endif %}
+{% if installed %}
+<div class="panel mais-note setup-note" data-tone="ok">Установка уже выполнена. <a href="/login">Перейти ко входу</a>.</div>
+{% else %}
+<form method="post" action="/setup">
+  {{ csrf() }}
+  <div class="form-group"><label class="form-label">Логин владельца</label><input class="form-input" name="admin_login" value="{{ admin_login }}" required autocomplete="username" placeholder="owner"></div>
+  <div class="form-group"><label class="form-label">Пароль</label><input class="form-input" name="password" type="password" required autocomplete="new-password" minlength="8"></div>
+  <div class="form-group"><label class="form-label">Пароль ещё раз</label><input class="form-input" name="password2" type="password" required autocomplete="new-password" minlength="8"></div>
+  <details class="setup-advanced">
+    <summary>Дополнительно</summary>
+    <div class="form-group"><label class="form-label">Публичный URL</label><input class="form-input" name="public_base" value="{{ public_base }}" placeholder="https://mcp.example.com"></div>
+    <div class="form-group"><label class="form-label">Имя (необязательно)</label><input class="form-input" name="admin_name" value="{{ admin_name }}" autocomplete="name"></div>
+    <div class="form-group"><label class="form-label">Email (необязательно)</label><input class="form-input" name="admin_email" value="{{ admin_email }}" autocomplete="email"></div>
+  </details>
+  <button class="btn-yandex" type="submit">Установить и войти</button>
+</form>
+{% endif %}
+</div></div>
+{% endblock %}

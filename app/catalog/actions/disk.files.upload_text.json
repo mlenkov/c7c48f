@@ -1,0 +1,36 @@
+{
+  "action_id": "disk.files.upload_text",
+  "source": "disk",
+  "summary": "Загрузка текстового файла на Яндекс Диск",
+  "modes": ["prepare", "execute", "status"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "simulated_write"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "path": {"type": "string", "minLength": 1},
+      "text": {"type": "string", "maxLength": 1048576},
+      "overwrite": {"type": "boolean", "default": false}
+    },
+    "required": ["path", "text"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Лимит текста — 1 MiB в UTF-8; больше → invalid_input",
+    "Без overwrite=true существующий файл не перезаписывается",
+    "Требуется отдельное согласие пользователя в чате до execute",
+    "execute принимает только точный summary_hash подготовленного плана",
+    "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
+  ],
+  "examples": [
+    {"mode": "prepare", "arguments": {"path": "/docs/note.txt", "text": "hello", "overwrite": false}},
+    {"mode": "execute", "arguments": {"intent_id": "<из prepare>"}}
+  ],
+  "confirmation": {
+    "required": true,
+    "mode": "agent_chat_confirmed",
+    "rule": "Пользователь видит точный план → prepare → execute с тем же intent_id и summary_hash → status"
+  },
+  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+}

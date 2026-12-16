@@ -1,0 +1,22 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23fafafa'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-size='34' font-weight='700' fill='%2318181b' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('mais-theme')||'system';document.documentElement.setAttribute('data-theme',t);var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-resolved-theme',d?'dark':'light')}catch(e){}</script>
+<title>{% block title %}MAIS MCP{% endblock %}</title>
+{% block meta %}{% endblock %}
+<link rel="preload" href="{{ url_for('static', filename='fonts/InterVariable.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ url_for('static', filename='fonts/JetBrainsMono-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/mais-ui/mais.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mais-ui-compat.css') }}">
+<script src="{{ url_for('static', filename='vendor/mais-ui/theme.js') }}" defer></script>
+<script src="{{ url_for('static', filename='ui.js') }}" defer></script>
+</head><body class="site">
+{% include "partials/theme_toggle.html" %}
+{% include "partials/public_header.html" %}
+{% block content %}{% endblock %}
+{% include "partials/public_footer.html" %}
+{% block scripts %}{% endblock %}
+</body></html>

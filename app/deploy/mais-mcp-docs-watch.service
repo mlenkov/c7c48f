@@ -1,0 +1,28 @@
+[Unit]
+Description=MAIS MCP — watcher документации вендоров (Direct, Metrica, Wordstat, Disk, Audience, MAX, Callibri)
+Documentation=file:///srv/README.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+ExecStartPre=/usr/bin/install -d -m 700 /srv/data/mcp/runs/docs
+ExecStart=/srv/mais/mcp/venv/bin/python scripts/docs_watch.py --check
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/srv/data/mcp
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

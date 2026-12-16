@@ -1,0 +1,22 @@
+<header class="mais-topbar admin-topbar">
+  <div class="mais-cluster">
+    <a class="mais-brand" href="/"><span class="mais-brand-mark"></span><span class="mais-brand-name">mais-mcp</span></a>
+  </div>
+  <div class="mais-cluster mais-topbar-actions">
+    {% if impersonating %}
+      <span class="mais-badge" data-status="warn">Админ: {{ impersonator }} → {{ effective_owner }}</span>
+      <form method="post" action="/admin/impersonate/stop">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="mais-btn mais-btn-sm" type="submit">Вернуться в админку</button>
+      </form>
+    {% endif %}
+    <span class="mais-muted">{{ user_name }}</span>
+    <button class="mais-btn mais-btn-sm" id="profile-menu-btn" type="button" aria-expanded="false">Меню</button>
+    <div class="profile-menu mais-card" id="profile-menu">
+      <a class="mais-btn mais-btn-sm mais-menu-link" href="/settings">Настройки</a>
+      <a class="mais-btn mais-btn-sm mais-menu-link" href="/docs">Документация</a>
+      <a class="mais-btn mais-btn-sm mais-menu-link" href="/feedback">Обратная связь</a>
+      <form method="post" action="/logout" class="mais-menu-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="mais-btn mais-btn-sm mais-menu-link" type="submit">Выйти</button></form>
+    </div>
+  </div>
+</header>

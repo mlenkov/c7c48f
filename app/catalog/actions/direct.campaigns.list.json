@@ -1,0 +1,178 @@
+{
+  "action_id": "direct.campaigns.list",
+  "source": "direct",
+  "version": "1",
+  "title": "Кампании Яндекс Директа",
+  "summary": "Получить список кампаний Директа с безопасной выборкой полей.",
+  "aliases": [
+    "campaigns.list",
+    "кампании",
+    "рекламные кампании",
+    "кампании Директа",
+    "список кампаний",
+    "Yandex Direct campaigns",
+    "Direct campaigns",
+    "campaign list",
+    "покажи мои рекламные кампании",
+    "получи список кампаний в Директе",
+    "show Yandex Direct campaigns",
+    "list advertising campaigns"
+  ],
+  "tags": [
+    "direct",
+    "campaigns",
+    "read"
+  ],
+  "description": "Read a safe list of Yandex Direct campaigns. Knowledge describes the action but never grants account access.",
+  "when_to_use": [
+    "Покажи мои рекламные кампании",
+    "Show Yandex Direct campaigns",
+    "Получить список кампаний в Директе"
+  ],
+  "when_not_to_use": [
+    "Не использовать для создания или изменения кампаний",
+    "Не использовать без выбранного connection_id при execute"
+  ],
+  "limits": [
+    "Знание не выдаёт доступ к аккаунту; доступ проверяется только при execute",
+    "Схема результата описывает объект, но не перечисляет все возможные поля",
+    "Фактический набор безопасных полей зависит от ответа Яндекс Директа",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора",
+    "The open output schema may evolve with the provider's safe response"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Первые кампании",
+      "input": {
+        "FieldNames": [
+          "Id",
+          "Name",
+          "State",
+          "Status"
+        ],
+        "Page": {
+          "Limit": 20,
+          "Offset": 0
+        }
+      }
+    },
+    {
+      "title": "Стратегии показов кампаний",
+      "input": {
+        "FieldNames": [
+          "Id",
+          "Type",
+          "State",
+          "Status"
+        ],
+        "UnifiedCampaignFieldNames": [
+          "BiddingStrategy"
+        ],
+        "Page": {
+          "Limit": 20,
+          "Offset": 0
+        }
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Выборка полей или страницы неверна",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "campaigns_list",
+    "action_id": "direct.campaigns.list"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "FieldNames": {
+        "items": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "Page": {
+        "additionalProperties": false,
+        "properties": {
+          "Limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "Offset": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SelectionCriteria": {
+        "maxProperties": 32,
+        "type": "object"
+      },
+      "UnifiedCampaignFieldNames": {
+        "items": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "use_operator_units": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "FieldNames"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.campaigns.list)"
+  }
+}

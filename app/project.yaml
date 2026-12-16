@@ -1,0 +1,64 @@
+slug: mais-mcp
+name: MAIS MCP
+description: Рабочая копия публичного контракта Atlas MCP (4 инструмента) для источников Яндекса, Callibri и MAX
+owner: mais
+status: p4-product-shell
+created: 2026-11-30
+source_product: https://atlas-mcp.ru/
+contract_source: https://atlas-mcp.ru/docs/mcp
+
+stack:
+  language: python
+  version: "3.11"
+  runtime: Flask 3 + Waitress (WSGI)
+  http: Flask / Waitress (прод), stdlib JSON-RPC MCP поверх HTTP
+  schema: JSON Schema (собственный валидатор без тяжёлых зависимостей)
+  crypto: cryptography (Fernet, локально доступна)
+  mcp_protocol: JSON-RPC 2.0 over HTTP, Bearer token
+
+scope:
+  included:
+    - direct
+    - metrica
+    - wordstat
+    - callibri
+    - disk
+    - audience
+    - max
+  deferred:
+    - webmaster
+    - appmetrica
+    - yandex_market
+    - other_non_yandex_sources
+  policy: "Callibri — по указанию владельца (D023). Диск/Аудитории/MAX — P5 открыт владельцем (D064/D065/D066). Остальные — после отдельного ADR."
+
+public_facade:
+  tools:
+    - list_integrations
+    - search_actions
+    - get_action_knowledge
+    - execute_action
+  modes:
+    - read
+    - prepare
+    - execute
+    - status
+    - reconcile
+  write_policy: "execute → write_disabled до завершения P2 и отдельного решения"
+
+artifacts:
+  contract: docs/contract.md
+  scope: docs/SCOPE.md
+  decisions: docs/DECISIONS.md
+  research:
+    - docs/research/atlas-contract.md
+    - docs/research/yandex-apis.md
+    - docs/research/first-search.md
+  evidence: evidence.json
+  metrics: metrics.yaml
+
+secrets:
+  env_file: .env
+  secrets_dir: .secrets
+  example: .env.example
+  rule: "Токены зашифрованы; в git только .env.example"

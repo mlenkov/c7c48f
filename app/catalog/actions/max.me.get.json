@@ -1,0 +1,23 @@
+{
+  "action_id": "max.me.get",
+  "source": "max",
+  "summary": "Информация о боте MAX",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "me_get"},
+  "input_schema": {"type": "object", "properties": {}, "additionalProperties": false},
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Токен бота читается только из подключения",
+    "GET /chats с июня 2026 не поддерживается: список чатов в контракт не входит"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {
+    "source": "https://dev.max.ru/docs-api",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

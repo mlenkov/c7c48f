@@ -1,0 +1,17 @@
+MAIS MCP — спецификация приложения для API Яндекс Директа
+Дата: 2026-11-30
+
+Назначение: MCP-сервер, который даёт ИИ-ассистенту только чтение данных Директа:
+список кампаний, объявлений, budgets и отчёты за период.
+
+Архитектура:
+- Публичный фасад из 4 инструментов: list_integrations, search_actions,
+  get_action_knowledge, execute_action.
+- Токен OAuth хранится зашифрованно на сервере, не передаётся в MCP-answers и логи.
+- По умолчанию read-only; запись отключена.
+
+Используемые методы API v5: campaigns.get, ads.get, reports (CAMPAIGN_PERFORMANCE_REPORT).
+Схема взаимодействия: агент вызывает execute_action(mode=read) → сервер читает
+карточку действия → вызывает API Директа → возвращает данные с evidence.
+
+Технический контакт: analytics.mais@yandex.ru

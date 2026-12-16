@@ -1,0 +1,37 @@
+{% extends "layouts/base_public.html" %}
+{% from "components/ui.html" import page_header, badge, button, card with context %}
+{% block title %}Тарифы — MAIS MCP{% endblock %}
+{% block meta %}<meta name="description" content="Тарифы MAIS MCP: бесплатный старт, платные тарифы и лимиты в units. Интеграции без ограничений на любом тарифе.">{% endblock %}
+{% block content %}
+<div class="container pricing-page">
+{{ page_header("Тарифы", "Бесплатный старт, платные тарифы и лимиты в units. Интеграции не ограничены на любом тарифе.", "MAIS MCP") }}
+{% if not billing_enabled %}<p class="pricing-note" role="status">Тарифы пока не активны: тарифные лимиты не применяются, оплата не подключена. Страница доступна для знакомства с планами.</p>{% endif %}
+<h2 class="pricing-section-label">Выберите тариф</h2>
+<div class="pricing-grid">
+{% for plan in plans %}
+{% call card(plan.name, size="featured" if plan.popular else "default") %}
+<div class="pricing-popular">{% if plan.popular %}{{ badge("Популярный") }}{% endif %}</div>
+<div class="pricing-price">
+<span class="pricing-price-value">{{ plan.price }}</span>
+<span class="pricing-price-period">{{ plan.period }}</span>
+</div>
+<ul class="pricing-limits">
+{% for limit in plan.limits %}
+<li class="pricing-limit">{{ limit.text }}</li>
+{% endfor %}
+{% if plan.unlimited_integrations %}
+<li class="pricing-limit pricing-limit-strong">Без ограничения интеграций</li>
+{% endif %}
+</ul>
+<ul class="pricing-features">
+{% for feature in plan.features %}
+<li class="pricing-feature">{{ feature.label }}</li>
+{% endfor %}
+</ul>
+<div class="pricing-cta">{{ button(plan.cta_label, href=billing_cta) }}</div>
+{% endcall %}
+{% endfor %}
+</div>
+<p class="pricing-note">Units списываются за вызовы MCP-инструментов; discovery-инструменты не тратят лимит. Цены указаны в рублях.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,115 @@
+{
+  "action_id": "direct.reports.get",
+  "source": "direct",
+  "version": "1",
+  "title": "Отчёт Яндекс Директа",
+  "summary": "Получить статус и результат сохранённого отчёта Директа.",
+  "aliases": [
+    "reports.get",
+    "статус отчёта Direct",
+    "получи отчёт Директа"
+  ],
+  "tags": [
+    "direct",
+    "reports",
+    "read"
+  ],
+  "description": "Read an owner- and account-scoped Atlas Direct report request.",
+  "when_to_use": [
+    "Проверь готовность отчёта Директа"
+  ],
+  "when_not_to_use": [
+    "Не использовать с чужим report_id"
+  ],
+  "limits": [
+    "Вызов не запускает новый запрос провайдеру",
+    "Готовый отчёт и файл доступны до отдельного срока жизни артефакта, по умолчанию 48 часов с постановки отчёта",
+    "limit задаёт максимум строк порции: Atlas уменьшает её по размеру ответа. Продолжай с next_offset, а не с запрошенным limit",
+    "Для полного анализа большой выгрузки скачай artifact.download_url. При direct_report_row_requires_file строки доступны только в файле",
+    "При artifact_storage_unavailable reports.get возвращает сообщение: «Не удалось сохранить файл, повторите выгрузку позже.» Неудачная попытка сохраняется в истории; для повторной выгрузки создайте новый отчёт через reports.submit. Повтор reports.get со старым report_id читает прежнюю попытку",
+    "При status=failed и error.code=provider_forbidden Яндекс отказал пользователю подключения в доступе к API. Проверьте права и ограничения доступа в Яндекс Директе; исходная причина может быть в error.source_response. Повтор сохранённого отчёта не восстановит доступ"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Проверка статуса",
+      "input": {
+        "report_id": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "not_found",
+      "summary": "Отчёт не найден",
+      "retryable": false
+    }
+  ],
+  "usage_rules": {
+    "mode": "audit_only",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "reports_get",
+    "action_id": "direct.reports.get"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "format": {
+        "enum": [
+          "json_rows",
+          "tsv"
+        ]
+      },
+      "limit": {
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "maximum": 9007199254740991,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "report_id": {
+        "maxLength": 36,
+        "minLength": 36,
+        "type": "string"
+      }
+    },
+    "required": [
+      "report_id"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.reports.get)"
+  }
+}

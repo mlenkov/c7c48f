@@ -1,0 +1,49 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, empty_state with context %}
+{% from "components/forms.html" import csrf, field, checkbox with context %}
+{% from "components/modals.html" import modal with context %}
+{% block body %}
+{% call page_header("Подключения", "Создавайте и управляйте подключениями агентов к MAIS MCP.") %}
+<div class="page-actions"><button class="btn mais-btn" type="button" data-open-modal="add-token">Добавить подключение</button><a href="/docs" class="btn btn-ghost mais-btn mais-btn-ghost">Инструкция</a></div>
+{% endcall %}
+<div class="filters"><input type="search" class="form-input mais-input" placeholder="Поиск по названию токена" data-filter="token-text"></div>
+{% if tokens %}
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Подключение</th><th>Создано</th><th>Срок действия</th><th>Сегодня</th><th>Всего</th><th></th></tr></thead>
+<tbody>{% for t in tokens %}<tr data-token-row data-text="{{ t.name }} {{ t.prefix }}"><td><div class="token-info"><span class="token-name">{{ t.name }}</span><span class="badge badge-neutral mais-badge">Токен</span><span class="token-status">Работает</span></div></td>
+<td>{{ t.created }}</td><td>{{ t.expires }}</td><td>{{ stats.today }}</td><td>{{ stats.total }}</td>
+<td><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-token-details="{{ t.id }}" data-name="{{ t.name }}" data-prefix="{{ t.prefix }}" data-created="{{ t.created }}" data-expires="{{ t.expires }}">Детали</button>
+<button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-revoke-token="{{ t.id }}">Отозвать</button></td></tr>{% endfor %}</tbody></table></div>
+{% else %}
+{% call empty_state("Подключений пока нет", "Создайте первый MCP-токен, чтобы ваш ассистент мог обращаться к данным через MAIS MCP.", "icon-key.svg") %}
+<button class="btn mais-btn" type="button" data-open-modal="add-token">Создать токен</button>
+{% endcall %}
+{% endif %}
+<div class="chatgpt-block"><h3>ChatGPT в браузере</h3>
+<p>Токен не нужен. В настройках ChatGPT добавьте MCP-подключение по адресу {{ base_url }}/mcp и войдите через MAIS MCP. Подключение появится в списке сразу после входа.</p>
+<a href="/docs" class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm">Инструкция</a></div>
+{% call modal("add-token", "Создайте токен", "Дайте ему название — сразу после этого покажем готовый промпт для агента.") %}
+<form data-api="/api/tokens" data-method="POST" data-token-create>
+{{ csrf() }}
+{{ field("Название токена *", "name", required=true, placeholder="Мой агент") }}
+{{ checkbox("Ограничение срока действия", "limited", id="token-expiry") }}
+<div class="expiry-field" hidden><input class="form-input mais-input" type="number" name="days" min="1" max="3650" placeholder="Срок действия в днях"></div>
+<button class="btn btn-block mais-btn" type="submit">Создать токен</button>
+<p class="modal-note">Токен не сохраняется в браузере и не попадает в проектные файлы.</p></form>
+{% endcall %}
+{% call modal("token-created", "Токен создан", "", "lg") %}
+<div class="warning-text">Сохраните токен сейчас. После закрытия вы больше его не увидите.</div>
+<div class="token-display mais-token-block"><label class="form-label mais-label">Ваш MCP-токен</label><div class="mais-cluster mais-token-row"><code class="token-value mais-token-value" id="created-token">—</code><button class="btn btn-sm mais-btn mais-btn-sm" type="button" data-copy-target="created-token">Скопировать</button></div></div>
+<div class="prompt-block"><label class="form-label mais-label">Готовый промпт для агента</label><pre class="code" id="created-prompt">—</pre><button class="btn btn-sm mais-btn mais-btn-sm" type="button" data-copy-target="created-prompt">Скопировать промпт</button></div>
+<div class="config-block"><label class="form-label mais-label">Добавить вручную</label><pre class="code" id="created-config">—</pre><button class="btn btn-sm mais-btn mais-btn-sm" type="button" data-copy-target="created-config">Скопировать конфиг</button></div>
+<div class="modal-actions"><button class="btn mais-btn" type="button" data-close-modal>Закрыть</button></div>
+{% endcall %}
+{% call modal("token-details", "Токен", "", "lg") %}
+<div class="token-header"><span class="token-name" id="details-name">—</span><span class="token-prefix" id="details-prefix">—</span>
+<button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" id="details-revoke">Отозвать</button></div>
+<div class="metrics-grid"><div class="metric"><small>Создано</small><span id="details-created">—</span></div><div class="metric"><small>Срок действия</small><span id="details-expires">—</span></div>
+<div class="metric"><small>Последнее использование</small><span id="details-last">—</span></div><div class="metric"><small>Последний MCP-вызов</small><span>—</span></div>
+<div class="metric"><small>Сегодня</small><span id="details-today">0</span></div><div class="metric"><small>Всего MCP-вызовов</small><span id="details-total">0</span></div></div>
+<div class="usage-block"><h3>Использование по источникам и действиям</h3><p class="empty-text">MCP-вызовов пока нет</p></div>
+<div class="modal-actions"><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Закрыть</button></div>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,114 @@
+{
+  "source": "wordstat",
+  "version": "1.0.0",
+  "tags": [
+    "wordstat",
+    "xmlriver",
+    "semantics"
+  ],
+  "description": "Wordstat через XMLRiver: дешёвый массовый сбор частот и динамики.",
+  "when_to_use": [
+    "Когда нужна массовая семантика и важна себестоимость"
+  ],
+  "when_not_to_use": [
+    "Для данных с жёсткой документальной доказательностью — лучше официальный API"
+  ],
+  "limits": [
+    "Одна страница XMLRiver = частота фразы и до 2000 уточняющих",
+    "Безопасная частота <=5 rps; spravka подтверждает threads.wordstat=10",
+    "Ключи XmlRiver хранятся server-side, connection_id=null"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Неверная фраза или окно",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "XMLRiver недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": false,
+  "connection_id": null,
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://xmlriver.com/apiwordstatnew/apiwn-about/",
+    "authority": "official-doc",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T13:32:00Z"
+  },
+  "action_id": "wordstat.xmlriver.top_requests.get",
+  "title": "Топ и уточняющие запросы Wordstat через XmlRiver",
+  "summary": "Топ и уточняющие запросы Wordstat через XmlRiver",
+  "aliases": [],
+  "examples": [
+    {
+      "title": "Топ по фразе",
+      "input": {
+        "phrase": "контекстная реклама",
+        "limit": 50
+      }
+    }
+  ],
+  "provider": {
+    "adapter": "fixture",
+    "method": "xmlriver_top_requests"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "phrase": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2000
+      },
+      "region": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "device": {
+        "type": "string",
+        "enum": [
+          "desktop",
+          "phone",
+          "tablet"
+        ]
+      }
+    },
+    "required": [
+      "phrase"
+    ],
+    "additionalProperties": false
+  }
+}

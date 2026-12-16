@@ -1,0 +1,12 @@
+[Unit]
+Description=Ежедневная проверка документации вендоров MAIS MCP
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+AccuracySec=5m
+Unit=mais-mcp-docs-watch.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header with context %}
+{% block body %}
+{% call page_header("Пользователи", "Всего пользователей: " ~ (users|length) ~ ". Пользователи, роли, тарифы и подключения.", "ADMIN") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/system">Администраторы</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/oauth-apps">OAuth-приложения</a>
+{% endcall %}
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Логин</th><th>Почта</th><th>Роль</th><th>Статус</th><th>Тариф</th><th>Подключения</th><th>Последняя активность</th><th>Создан</th><th></th></tr></thead>
+<tbody>{% for u in users %}<tr><td><b>{{ u.login }}</b></td><td>{{ u.email or '—' }}</td><td>{{ 'Администратор' if u.is_admin else 'Пользователь' }}</td><td>{{ u.status }}</td><td>{{ u.plan_name }}</td><td>{{ u.connections }}</td><td>{{ u.last_activity or '—' }}</td><td>{{ u.created_at or '—' }}</td><td><a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/admin/users/{{ u.owner|urlencode }}">Открыть</a></td></tr>{% else %}<tr><td colspan="9">Пользователей пока нет.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

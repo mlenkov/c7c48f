@@ -1,0 +1,18 @@
+<aside class="mais-sidebar admin-sidebar">
+  <div class="mais-cluster mais-sidebar-brand">
+    <a class="mais-brand" href="/integrations"><span class="mais-brand-mark"></span><span class="mais-brand-name">MAIS MCP</span></a>
+  </div>
+  <nav class="mais-sidebar-nav" aria-label="Навигация кабинета">
+  {% for item in nav %}
+    {% if item.get('section') %}
+      <div class="mais-sidebar-section">{{ item.section }}</div>
+    {% else %}
+      <a href="{{ item.href }}" {% if item.key == active %}aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endif %}
+  {% endfor %}
+  </nav>
+  <div class="mais-sidebar-footer">
+    <a class="mais-btn mais-btn-sm" href="/feedback">Обратная связь</a>
+    <a class="mais-btn mais-btn-sm" href="/settings">Настройки</a>
+  </div>
+</aside>

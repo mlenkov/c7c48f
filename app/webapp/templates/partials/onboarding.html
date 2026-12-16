@@ -1,0 +1,21 @@
+<section class="onboarding-bar mais-card" id="onboarding">
+<div class="onboarding-collapsed">
+<span class="onboarding-title">Первые шаги</span>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.service else 'pending' }}">{{ '✓' if onboarding.service else '○' }}</span>Сервис</span>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.agent else 'pending' }}">{{ '✓' if onboarding.agent else '○' }}</span>Агент</span>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.question else 'pending' }}">{{ '✓' if onboarding.question else '○' }}</span>Первый вопрос</span>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-sm mais-btn-ghost" type="button" data-onboarding="toggle">Все шаги</button>
+</div>
+<div class="onboarding-expanded" hidden>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-sm mais-btn-ghost" type="button" data-onboarding="toggle">Свернуть</button>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.service else 'pending' }}">{{ '✓' if onboarding.service else '○' }}</span>Сервис подключён</span>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.agent else 'pending' }}">{{ '✓' if onboarding.agent else '○' }}</span>Агент подключён</span>
+<span class="step-item"><span class="step-status {{ 'success' if onboarding.question else 'pending' }}">{{ '✓' if onboarding.question else '○' }}</span>Задайте агенту первый вопрос</span>
+<p class="form-hint mais-help">Скопируйте вопрос и отправьте агенту. Шаг отметится сам, когда агент получит данные.</p>
+<div class="prompts">
+{% for prompt in onboarding_prompts %}
+<div class="prompt-item"><p>{{ prompt }}</p><button class="btn btn-ghost btn-sm mais-btn mais-btn-sm mais-btn-ghost" type="button" data-copy-text="{{ prompt }}">Скопировать</button></div>
+{% endfor %}
+</div>
+<label class="checkbox-label mais-check"><input type="checkbox" data-onboarding="hide"> Больше не показывать</label>
+</div></section>

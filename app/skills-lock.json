@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "skills": {
+    "mcp-builder": {
+      "source": "anthropics/skills",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "sourceType": "github",
+      "skillPath": "skills/mcp-builder/SKILL.md",
+      "computedHash": "5a699fa929d99d7e6b1ebe10f13bf960d9ad452b70bd0733efd5d1de9524e285"
+    },
+    "rea-analysis-optimization": {
+      "source": "morluto/rea",
+      "commit": "d840860bd79472e167fb74c7a0219c8823a2ebf3",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/rea-analysis-optimization/SKILL.md",
+      "computedHash": "70ed2fb0f1ff2fbf752bf12e561d29fd8eae6bc41c7d767ed2e248c45d44cf29"
+    },
+    "rea-changelog-update": {
+      "source": "morluto/rea",
+      "commit": "d840860bd79472e167fb74c7a0219c8823a2ebf3",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/rea-changelog-update/SKILL.md",
+      "computedHash": "8344df64c88dd94b1d94a64b3ec96dde9b0efc936784c4872204c975a478b764"
+    },
+    "rea-ci-tests-audit": {
+      "source": "morluto/rea",
+      "commit": "d840860bd79472e167fb74c7a0219c8823a2ebf3",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/rea-ci-tests-audit/SKILL.md",
+      "computedHash": "031cc6b15b1344a2c038ea801274ffd79498c05c3394aab70eb4da3326e61858"
+    },
+    "rea-tool-design": {
+      "source": "morluto/rea",
+      "commit": "d840860bd79472e167fb74c7a0219c8823a2ebf3",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/rea-tool-design/SKILL.md",
+      "computedHash": "031d2c6c6f0bef41a72c763f2f9bb83d46f13fea1501003b677fa41f76d9ee03"
+    },
+    "reverse-engineer-anything": {
+      "source": "morluto/rea",
+      "commit": "d840860bd79472e167fb74c7a0219c8823a2ebf3",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/reverse-engineer-anything/SKILL.md",
+      "computedHash": "b7c58514795656d256f4c40c28c2aed2787c1499c6cc8c29f126f4acbc530127"
+    }
+  }
+}

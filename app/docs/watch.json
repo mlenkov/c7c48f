@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "id": "direct",
+      "url": "https://yandex.ru/dev/direct/doc/ru/changelog",
+      "severity_hint": "api"
+    },
+    {
+      "id": "metrica",
+      "url": "https://yandex.ru/dev/metrika/ru/intro/changelog",
+      "severity_hint": "api"
+    },
+    {
+      "id": "wordstat",
+      "url": "https://yandex.ru/support2/wordstat/ru/content/api-wordstat",
+      "severity_hint": "api"
+    },
+    {
+      "id": "disk",
+      "url": "https://yandex.ru/dev/disk-api/doc/ru/",
+      "severity_hint": "api"
+    },
+    {
+      "id": "audience",
+      "url": "https://yandex.ru/dev/audience/ru/llms.txt",
+      "severity_hint": "api"
+    },
+    {
+      "id": "max",
+      "url": "https://dev.max.ru/docs-api/changelog-api",
+      "severity_hint": "api"
+    },
+    {
+      "id": "callibri",
+      "url": "https://callibri.ru/help/api_webhook/kak_vospolzovatsya_api",
+      "severity_hint": "api"
+    }
+  ]
+}

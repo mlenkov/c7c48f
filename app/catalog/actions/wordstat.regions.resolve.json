@@ -1,0 +1,20 @@
+{
+  "action_id": "wordstat.regions.resolve",
+  "source": "wordstat",
+  "summary": "Разрешение названия региона Wordstat в region_id и path",
+  "modes": ["read"],
+  "requires_connection": false,
+  "connection_id": null,
+  "provider": {"adapter": "fixture", "method": "regions_resolve"},
+  "input_schema": {
+    "type": "object",
+    "properties": {"name": {"type": "string", "minLength": 1}},
+    "required": ["name"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": ["Только тестовый справочник регионов"],
+  "examples": [{"mode": "read", "arguments": {"name": "Москва"}}],
+  "confirmation": {"required": false, "rule": "Безаккаунтное чтение, подтверждение не требуется"},
+  "evidence_basis": {"source": "https://atlas-mcp.ru/docs/sources#wordstat", "authority": "official-doc", "status": "OBSERVED"}
+}

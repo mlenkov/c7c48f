@@ -1,0 +1,82 @@
+{
+  "action_id": "direct.write.capabilities",
+  "source": "direct",
+  "version": "1.0.0",
+  "title": "Каталог поддерживаемых операций записи Yandex Direct",
+  "summary": "Каталог поддерживаемых операций записи Yandex Direct",
+  "aliases": [
+    "direct.write.capabilities",
+    "direct_write_capabilities",
+    "direct.capabilities.write"
+  ],
+  "tags": [
+    "direct",
+    "write",
+    "capabilities",
+    "catalog"
+  ],
+  "description": "Возвращает полный каталог разрешённых и заблокированных операций записи Яндекс.Директ с параметрами, лимитами пакетов и схемами вызова.",
+  "when_to_use": [
+    "Для просмотра поддерживаемых методов изменения Яндекс.Директ",
+    "Перед формированием пакета изменений кампаний, групп, объявлений или ставок"
+  ],
+  "when_not_to_use": [
+    "Для выполнения самих изменений кампаний (используйте change-пайплайн)"
+  ],
+  "limits": [
+    "Каталог статический и отражает политику безопасности Atlas MCP",
+    "allowedCount не подтверждает доступность записи в текущем окружении или аккаунте. Найдите конкретное change-действие через search_actions; подготовка проверит разрешения операции, полный доступ и права токена",
+    "Заблокированные операции не могут быть выполнены ни при каких обстоятельствах"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Получение полного каталога операций записи Direct",
+      "input": {}
+    }
+  ],
+  "errors": [],
+  "usage_rules": {
+    "mode": "none",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.write.capabilities"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "description": "Параметры запроса каталога возможностей записи Yandex Direct",
+    "properties": {},
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.write.capabilities)"
+  }
+}

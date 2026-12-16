@@ -1,0 +1,30 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, empty_state with context %}
+{% from "components/forms.html" import csrf, field with context %}
+{% from "components/modals.html" import modal with context %}
+{% block body %}
+{% call page_header("Проекты", "Объединяйте аккаунты и контекст бизнеса для работы с AI-ассистентом.") %}
+<button class="btn mais-btn" type="button" data-open-modal="add-project">Добавить проект</button>
+{% endcall %}
+{% if projects %}
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Проект</th><th>Описание</th><th>Интеграции</th><th>Состояние</th><th></th></tr></thead>
+<tbody>{% for p in projects %}<tr><td>{{ p.name }}</td><td>{{ p.description }}</td><td>{{ p.count }} аккаунт(ов)</td>
+<td><span class="badge badge-success mais-badge">Активен</span></td>
+<td><button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-delete-project="{{ p.id }}">Удалить</button></td></tr>{% endfor %}</tbody></table></div>
+{% else %}
+{% call empty_state("Проектов пока нет", "Добавьте проект, опишите бизнес и выберите аккаунты интеграций.", "icon-folder.svg") %}
+<button class="btn mais-btn" type="button" data-open-modal="add-project">Добавить проект</button>
+{% endcall %}
+{% endif %}
+{% call modal("add-project", "Новый проект", "Контекст бизнеса и нужные аккаунты — в одном месте.", "lg") %}
+<form data-api="/api/projects" data-method="POST">
+{{ csrf() }}
+{{ field("Название проекта *", "name", required=true) }}
+{{ field("Описание", "description", placeholder="Коротко о бизнесе или задаче") }}
+<div class="form-group mais-field"><label class="form-label mais-label">Контекст проекта</label><textarea class="form-textarea mais-textarea" name="context_md" rows="8" data-counter maxlength="50000" placeholder="Цели, особенности бизнеса и важные детали для ассистента."></textarea>
+<div class="textarea-footer"><span class="form-hint mais-help">Поддерживает Markdown</span><span class="char-counter">0 / 50 000</span></div></div>
+<div class="form-group mais-field"><label class="form-label mais-label">Интеграции проекта</label><p class="form-hint mais-help">Выберите аккаунты внутри сервисов.</p>
+<div class="account-groups">{% for c in connections %}<label class="checkbox-label"><input type="checkbox" name="account_ids" value="{{ c.id }}"> {{ c.label }} · {{ c.source_label }}</label>{% else %}<p class="form-hint mais-help">Сначала подключите интеграцию.</p>{% endfor %}</div></div>
+<div class="modal-actions"><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Отмена</button><button class="btn mais-btn" type="submit">Сохранить</button></div></form>
+{% endcall %}
+{% endblock %}

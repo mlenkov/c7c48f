@@ -1,0 +1,142 @@
+{
+  "action_id": "direct.ad_videos.list",
+  "source": "direct",
+  "version": "1",
+  "title": "Видео объявлений Яндекс Директа",
+  "summary": "Получить видео объявлений Директа.",
+  "aliases": [
+    "ad_videos.list",
+    "видео"
+  ],
+  "tags": [
+    "direct",
+    "видео",
+    "read"
+  ],
+  "description": "Read ad videos from AdVideos.get.",
+  "when_to_use": [
+    "Покажи видео в Директе"
+  ],
+  "when_not_to_use": [
+    "Не использовать для изменения данных",
+    "Нужен выбранный connection_id"
+  ],
+  "limits": [
+    "Знание не выдаёт доступ к аккаунту; доступ проверяется только при execute",
+    "Сервер не перелистывает страницы и не меняет ответ провайдера",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Пример видео",
+      "input": {
+        "SelectionCriteria": {
+          "Ids": [
+            "video-hash"
+          ]
+        },
+        "FieldNames": [
+          "Id",
+          "Status"
+        ],
+        "Page": {
+          "Limit": 10,
+          "Offset": 0
+        }
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Выборка или пагинация неверна",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.ad_videos.list"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "FieldNames": {
+        "items": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "Page": {
+        "additionalProperties": false,
+        "properties": {
+          "Limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "Offset": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SelectionCriteria": {
+        "maxProperties": 32,
+        "type": "object"
+      },
+      "use_operator_units": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "SelectionCriteria",
+      "FieldNames",
+      "Page"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.ad_videos.list)"
+  }
+}

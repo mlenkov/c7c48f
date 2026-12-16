@@ -1,0 +1,5 @@
+{% macro modal(id, title, lead='', size='') %}
+<div class="modal mais-modal" id="{{ id }}" hidden><div class="modal-card{% if size %} modal-{{ size }}{% endif %}" role="dialog" aria-modal="true"><h2>{{ title }}</h2>
+{% if lead %}<p class="modal-lead">{{ lead }}</p>{% endif %}
+{{ caller() }}</div></div>
+{% endmacro %}

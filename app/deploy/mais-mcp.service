@@ -1,0 +1,34 @@
+[Unit]
+Description=MAIS MCP — Yandex Direct, Metrica, Wordstat
+Documentation=file:///srv/README.md
+After=network-online.target mais-mcp.socket
+Wants=network-online.target
+Requires=mais-mcp.socket
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+Sockets=mais-mcp.socket
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+Environment=MAIS_MCP_COOKIE_SECURE=1
+ExecStartPre=/usr/bin/install -d -m 700 /srv/data/mcp/runs /srv/mais/mcp/secrets
+ExecStart=/srv/mais/mcp/venv/bin/python deploy/serve.py
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/srv/data/mcp/runs /srv/mais/mcp/secrets
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

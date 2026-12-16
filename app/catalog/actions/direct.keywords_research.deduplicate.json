@@ -1,0 +1,144 @@
+{
+  "action_id": "direct.keywords_research.deduplicate",
+  "source": "direct",
+  "version": "1",
+  "title": "Дедупликация фраз Яндекс Директа",
+  "summary": "Получить предложения дедупликации фраз Директа.",
+  "aliases": [
+    "keywords_research.deduplicate",
+    "дедупликация фраз"
+  ],
+  "tags": [
+    "direct",
+    "дедупликация фраз",
+    "read"
+  ],
+  "description": "Read keyword deduplication suggestions from KeywordsResearch.deduplicate.",
+  "when_to_use": [
+    "Покажи дедупликация фраз в Директе"
+  ],
+  "when_not_to_use": [
+    "Не использовать для изменения данных",
+    "Нужен выбранный connection_id"
+  ],
+  "limits": [
+    "Знание не выдаёт доступ к аккаунту; доступ проверяется только при execute",
+    "Сервер не перелистывает страницы и не меняет ответ провайдера",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Пример дедупликация фраз",
+      "input": {
+        "Keywords": [
+          {
+            "Keyword": "купить диван",
+            "Id": 1
+          }
+        ],
+        "Operation": [
+          "MERGE_DUPLICATES"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Выборка или пагинация неверна",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.keywords_research.deduplicate"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "Keywords": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "Id": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "Keyword": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "Weight": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "Keyword"
+          ],
+          "type": "object"
+        },
+        "maxItems": 400000,
+        "minItems": 1,
+        "type": "array"
+      },
+      "Operation": {
+        "items": {
+          "enum": [
+            "MERGE_DUPLICATES",
+            "ELIMINATE_OVERLAPPING"
+          ],
+          "type": "string"
+        },
+        "maxItems": 2,
+        "minItems": 1,
+        "type": "array",
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "Keywords"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.keywords_research.deduplicate)"
+  }
+}

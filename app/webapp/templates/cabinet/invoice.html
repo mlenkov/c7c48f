@@ -1,0 +1,18 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header("Чек об оплате", "Подтверждение оплаты подписки MAIS MCP по данным платежа.", "BILLING") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/billing">К тарифу</a>
+{% endcall %}
+<section class="billing-invoice">
+<dl>
+<dt>Документ</dt><dd>{{ document.number }}</dd>
+<dt>Дата</dt><dd>{{ document.date }}</dd>
+<dt>Тариф</dt><dd>{{ document.plan }}</dd>
+<dt>Тип</dt><dd>{{ document.kind }}</dd>
+<dt>Сумма</dt><dd>{{ document.amount }}</dd>
+<dt>Статус</dt><dd>{{ badge(document.status, document.tone) }}</dd>
+</dl>
+<p class="billing-invoice-note">HTML-версия чека. PDF и фискальный чек по 54-ФЗ в этой версии не формируются.</p>
+</section>
+{% endblock %}

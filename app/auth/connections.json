@@ -1,0 +1,54 @@
+{
+  "owners": [
+    "test-owner",
+    "other-owner"
+  ],
+  "connections": [
+    {
+      "connection_id": "3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071",
+      "source": "direct",
+      "owner": "analytics.mais",
+      "label": "Директ — демо",
+      "account_ref": "",
+      "full_access": false,
+      "token_ref": "yandex-direct-token"
+    },
+    {
+      "connection_id": "a1b2c3d4-e5f6-4789-8abc-1234567890de",
+      "source": "metrica",
+      "owner": "analytics.mais",
+      "label": "Метрика — демо",
+      "account_ref": "123",
+      "full_access": false,
+      "token_ref": "yandex-direct-token"
+    },
+    {
+      "connection_id": "b2c3d4e5-f6a7-4b89-9cde-2345678901ef",
+      "source": "direct",
+      "owner": "other-owner",
+      "label": "Директ — чужой аккаунт",
+      "account_ref": "",
+      "full_access": true,
+      "token_ref": "yandex-direct-token"
+    },
+    {
+      "connection_id": "9c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+      "source": "metrica",
+      "owner": "analytics.mais",
+      "label": "Метрика — демо 44147844",
+      "account_ref": "44147844",
+      "token_ref": "yandex-direct-token",
+      "full_access": false
+    },
+    {
+      "connection_id": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f70",
+      "source": "callibri",
+      "owner": "analytics.mais",
+      "label": "Callibri — Берит",
+      "account_ref": "teplit-ads@yandex.ru",
+      "site_id": 83901,
+      "token_ref": "callibri-token",
+      "full_access": false
+    }
+  ]
+}

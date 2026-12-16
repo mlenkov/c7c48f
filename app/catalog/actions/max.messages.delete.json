@@ -1,0 +1,36 @@
+{
+  "action_id": "max.messages.delete",
+  "source": "max",
+  "summary": "Удаление сообщения MAX",
+  "modes": ["prepare", "execute", "status"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "messages_delete"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "message_id": {"type": "string", "minLength": 1, "maxLength": 256}
+    },
+    "required": ["message_id"],
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "Требуется отдельное согласие пользователя в чате до execute",
+    "execute принимает только точный summary_hash подготовленного плана",
+    "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
+  ],
+  "examples": [
+    {"mode": "prepare", "arguments": {"message_id": "mid.0000000000001"}},
+    {"mode": "execute", "arguments": {"intent_id": "<из prepare>"}}
+  ],
+  "confirmation": {
+    "required": true,
+    "mode": "agent_chat_confirmed",
+    "rule": "Пользователь видит точный план → prepare → execute с тем же intent_id и summary_hash → status"
+  },
+  "evidence_basis": {
+    "source": "https://dev.max.ru/docs-api",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

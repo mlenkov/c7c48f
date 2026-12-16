@@ -1,0 +1,31 @@
+{
+  "action_id": "max.chats.members",
+  "source": "max",
+  "summary": "Участники чата MAX",
+  "modes": ["read"],
+  "requires_connection": true,
+  "provider": {"adapter": "fixture", "method": "chats_members"},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "chat_id": {"type": "integer", "minimum": 1},
+      "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+      "marker": {"type": "integer", "minimum": 0}
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {"type": "object"},
+  "limits": [
+    "chat_id необязателен: по умолчанию берётся ID чата из подключения",
+    "Не более 100 участников за страницу; продолжение — по marker"
+  ],
+  "examples": [
+    {"mode": "read", "arguments": {"chat_id": 123456789, "limit": 50}}
+  ],
+  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "evidence_basis": {
+    "source": "https://dev.max.ru/docs-api",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

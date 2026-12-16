@@ -1,0 +1,22 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header("Подписки и выручка", "Активные подписки, MRR и поступления за 30 дней. Только агрегаты и логины владельцев — без почты, токенов и платёжных идентификаторов.", "ADMIN · BILLING") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/data">Данные интеграций</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/billing.json">JSON</a>
+{% endcall %}
+<div class="data-cards">
+{% for card in cards %}<div class="data-card"><span>{{ card.title }}</span><b>{{ card.value }}</b><small>{{ card.hint }}</small></div>{% endfor %}
+</div>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Подписки по владельцам</h2><p class="data-sub">Текущая подписка каждого владельца. Usage — units за 30 дней; email и платёжные идентификаторы не показываются.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Владелец</th><th>Тариф</th><th>Статус</th><th>Период до</th><th class="data-num">Units за 30 дней</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td><b>{{ row.owner }}</b></td><td>{{ row.plan_name }}</td><td>{{ badge(row.status_label, row.status_tone) }}</td><td>{{ row.period_end }}</td><td class="data-num">{{ row.usage_30d }}</td></tr>{% else %}<tr><td colspan="5" class="data-empty">Подписок пока нет.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="data-method"><h2>Методика</h2>
+<div class="data-method-grid">
+<div><h3>MRR</h3><p>Только действующие платные подписки: сумма <code>price_rub</code> по каталогу тарифов. Free не считается выручкой, <code>past_due</code> отчитывается отдельно.</p></div>
+<div><h3>Платежи</h3><p>Успешные платежи за последние 30 дней, приведённые из копеек в рубли. Возвраты и неуспешные попытки не входят.</p></div>
+<div><h3>Приватность</h3><p>Публикуются только логины владельцев и агрегаты. Email, токены, <code>external_id</code> и хеши callback не показываются.</p></div>
+</div></section>
+{% endblock %}

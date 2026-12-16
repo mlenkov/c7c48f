@@ -1,0 +1,53 @@
+{% extends "layouts/cabinet.html" %}
+{% block body %}
+<header class="data-hero">
+<div class="data-hero-top"><p class="data-updated">Обновлено {{ updated }} UTC</p><span class="data-badge">АДМИН-ПАНЕЛЬ</span></div>
+<p class="eyebrow mais-eyebrow">DATA</p>
+<h1>Данные интеграций</h1>
+<p class="page-lead">Какие источники реально работают через MAIS MCP: вызовы, действия и надёжность. Только агрегаты — без клиентов, аргументов и содержимого запросов.</p>
+<p class="data-summary">{{ summary }}</p>
+<p><a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/billing">Подписки и выручка</a></p>
+</header>
+<div class="data-cards">
+{% for card in cards %}<div class="data-card"><span>{{ card.title }}</span><b>{{ card.value }}</b><small>{{ card.hint }}</small></div>{% endfor %}
+</div>
+<section class="data-block" data-chart-scope>
+<div class="data-block-head"><div><h2>Топ интеграций</h2><p class="data-sub">Использование интеграций через MAIS MCP.</p></div>
+<div class="data-tabs" data-tabs="usage">
+<button class="active" data-tab="daily">По дням</button>
+<button data-tab="weekly">По неделям</button>
+<button data-tab="share">Доля</button></div></div>
+<div class="data-chart">
+<div class="chart-cursor" hidden><b></b><span></span></div>
+<div class="chart-cursor-line" hidden></div>
+<div class="data-panel" data-panel="daily"><div class="data-axis">{{ axis_daily|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_daily|safe }}</svg></div>
+<div class="data-panel" data-panel="weekly" hidden><div class="data-axis">{{ axis_weekly|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_weekly|safe }}</svg></div>
+<div class="data-panel" data-panel="share" hidden><div class="data-axis">{{ axis_share|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_share|safe }}</svg></div>
+</div>
+<div class="data-legend">{% for code, label in labels.items() %}<span><i class="seg seg-{{ code }}"></i>{{ label }}</span>{% endfor %}</div>
+<div class="chart-cards">{% for card in series_cards %}<button class="chart-card" type="button" data-chart-card="{{ card.code }}" aria-pressed="false"><span class="chart-card-dot seg-{{ card.code }}"></span><span class="chart-card-name">{{ card.label }}</span><b class="chart-card-total">{{ card.total }}</b><span class="chart-card-share">{{ card.share }}%</span></button>{% endfor %}</div>
+{% if first_day %}<p class="data-note">История с {{ first_day }} · активных дней: {{ table_rows|length }}. График заполнится по мере вызовов.</p>{% endif %}
+</section>
+<div class="data-split">
+<section class="data-block"><div class="data-block-head"><div><h2>Действия</h2><p class="data-sub">Топ-10 по вызовам за 7 дней.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>#</th><th>Действие</th><th class="data-num">Вызовы</th><th class="data-num">Доля</th></tr></thead>
+<tbody>{% for row in action_rows %}<tr><td class="data-rank">{{ row.rank }}</td><td><code>{{ row.action }}</code></td><td class="data-num">{{ row.calls }}</td><td class="data-num">{{ row.share }}%</td></tr>{% else %}<tr><td colspan="4" class="data-empty">Нет действий за 7 дней.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="data-block"><div class="data-block-head"><div><h2>Надёжность</h2><p class="data-sub">Успешные вызовы и ошибки провайдера.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Интеграция</th><th class="data-num">ok</th><th class="data-num">err</th><th class="data-num">Успех</th></tr></thead>
+<tbody>{% for row in rel_rows %}<tr><td>{{ row.label }}</td><td class="data-num">{{ row.ok }}</td><td class="data-num">{{ row.fail }}</td><td class="data-num">{{ row.pct }}%</td></tr>{% else %}<tr><td colspan="4" class="data-empty">Нет данных.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+</div>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Динамика по дням</h2><p class="data-sub">Вызовы по каждой интеграции. Всего активных дней: {{ table_rows|length }}.</p></div>
+<div class="data-calendar">{% for day in calendar %}<span class="data-cal" title="{{ day.date }}" data-state="{{ 'on' if day.on else 'off' }}"></span>{% endfor %}</div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Дата</th>{% for label in column_labels %}<th class="data-num">{{ label }}</th>{% endfor %}<th class="data-num">Всего</th></tr></thead>
+<tbody>{% for row in table_rows %}<tr><td>{{ row.date }}</td>{% for value in row.cells %}<td class="data-num">{{ value }}</td>{% endfor %}<td class="data-num"><b>{{ row.total }}</b></td></tr>{% else %}<tr><td colspan="6" class="data-empty">Нет данных за период.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="data-method"><h2>Методика</h2>
+<div class="data-method-grid">
+<div><h3>Что считается</h3><p>Вызовы MCP с <code>action_id</code> источника: <code>direct.*</code>, <code>metrica.*</code>, <code>wordstat.*</code>, <code>callibri.*</code>. Периоды — UTC.</p></div>
+<div><h3>Ошибки</h3><p>Ошибка провайдера — <code>provider_unavailable</code>, таймаут, внутренняя ошибка. Ошибки валидации в инциденты не входят.</p></div>
+<div><h3>Приватность</h3><p>Публикуются только агрегаты: без владельцев, аргументов запросов, клиентов и содержимого ответов.</p></div>
+</div></section>
+{% endblock %}

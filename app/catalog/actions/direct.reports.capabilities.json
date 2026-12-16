@@ -1,0 +1,90 @@
+{
+  "action_id": "direct.reports.capabilities",
+  "source": "direct",
+  "version": "1",
+  "title": "Возможности отчётов Яндекс Директа",
+  "summary": "Показать поддерживаемые типы и поля отчётов Директа.",
+  "aliases": [
+    "reports.capabilities",
+    "возможности отчётов",
+    "типы отчётов Direct"
+  ],
+  "tags": [
+    "direct",
+    "reports",
+    "capabilities"
+  ],
+  "description": "List the locally supported Direct Reports contract without creating a provider report.",
+  "when_to_use": [
+    "Какие отчёты Директа можно построить?"
+  ],
+  "when_not_to_use": [
+    "Не использовать для получения строк готового отчёта"
+  ],
+  "limits": [
+    "Список отражает контракт Atlas и может быть уже API провайдера",
+    "Возможности не подтверждают наличие доступа к выбранному аккаунту"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Все типы отчётов",
+      "input": {}
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Тип отчёта указан неверно",
+      "retryable": false
+    }
+  ],
+  "usage_rules": {
+    "mode": "none",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.reports.capabilities"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "report_type": {
+        "maxLength": 128,
+        "minLength": 3,
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.reports.capabilities)"
+  }
+}

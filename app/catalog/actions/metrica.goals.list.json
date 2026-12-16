@@ -1,0 +1,47 @@
+{
+  "action_id": "metrica.goals.list",
+  "source": "metrica",
+  "summary": "Цели Метрики, включая цель lead для расчёта цены лида",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "goals_list"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "counter_id": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "counter_id"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Нужен идентификатор счётчика; демо-счётчик 44147844 доступен по OAuth-токену"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {}
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/docs/sources#metrica",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

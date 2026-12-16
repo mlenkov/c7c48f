@@ -1,0 +1,134 @@
+/* ================= Public status page ================= */
+.status-body{background:var(--bg)}
+.status-top{border-bottom:1px solid var(--border)}
+.status-top-inner{max-width:1120px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
+.status-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)}
+.status-mark{width:28px;height:28px;border-radius:var(--radius-md);background:var(--text);color:var(--bg);
+display:grid;place-items:center;font:700 13px var(--mono)}
+.status-word{font:600 12px var(--mono);letter-spacing:.14em;color:var(--text)}
+.status-nav{margin-left:auto;display:flex;align-items:center;gap:22px}
+.status-nav a{color:var(--muted);text-decoration:none;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.status-nav a:hover{color:var(--text)}
+.theme-toggle-inline{position:static;margin-left:6px;flex-shrink:0}
+
+.status-main{max-width:1120px;margin:0 auto;padding:56px 24px 64px}
+.status-eyebrow{display:flex;align-items:center;gap:8px;font:11px var(--mono);letter-spacing:.14em;
+text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+.status-dot-status{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.status-dot-status.status-operational{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.15)}
+.status-dot-status.status-degraded{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+.status-dot-status.status-outage{background:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.15)}
+.status-dot-status.status-blocked{background:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.15)}
+.status-dot-status.status-unknown{background:#52525b}
+.status-hero-title{font-size:clamp(36px,5vw,56px);font-weight:600;letter-spacing:-.03em;line-height:1.05;margin:0 0 14px;color:var(--text)}
+.status-hero-sub{font-size:16px;color:var(--muted);margin:0 0 12px;max-width:640px}
+.status-updated{font:11px var(--mono);color:var(--faint);letter-spacing:.04em;margin:0}
+
+.status-banner{display:flex;align-items:center;gap:14px;margin:24px 0 0;padding:14px 18px;
+background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:var(--radius-lg)}
+.status-banner-icon{color:#fbbf24;font-size:13px}
+.status-banner-title{font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
+.status-banner-meta{margin-left:auto;font:11px var(--mono);letter-spacing:.08em;color:var(--muted)}
+
+.status-group{margin:44px 0 0;border-top:1px solid var(--border)}
+.status-group-head{display:flex;align-items:center;justify-content:space-between;
+padding:12px 0;border-bottom:1px solid var(--border)}
+.status-group-name{font:11px var(--mono);letter-spacing:.14em;color:var(--muted)}
+.status-axis{display:flex;gap:24px;font:11px var(--mono);color:var(--faint)}
+.status-row{display:grid;grid-template-columns:250px minmax(0,1fr) 170px;gap:24px;align-items:center;
+padding:14px 0;border-bottom:1px solid var(--border)}
+.status-row-copy{min-width:0}
+.status-row-copy b{display:block;font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+.status-row-copy span{display:block;font-size:12px;color:var(--muted)}
+.status-bars{display:flex;gap:3px;height:24px;align-items:stretch;min-width:0}
+.status-bar{flex:1 1 0;min-width:2px;border-radius:2px;background:#1c1c20}
+.status-bar.status-operational{background:#22c55e;opacity:.95}
+.status-bar.status-degraded{background:#f59e0b;opacity:.95}
+.status-bar.status-outage{background:#ef4444;opacity:.95}
+.status-bar.status-blocked{background:#3b82f6;opacity:.95}
+.status-bar.status-unknown{background:#1c1c20}
+.status-state{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;
+font:12px var(--mono);color:var(--muted);text-align:right}
+.status-state b{color:var(--text)}
+.status-state-operational{color:#4ade80}
+.status-state-degraded{color:#fbbf24}
+.status-state-outage{color:#f87171}
+.status-state-blocked{color:#60a5fa}
+.status-state-demo,.status-state-unknown{color:var(--faint)}
+.status-metric{width:100%;font:10px var(--mono);color:var(--faint);margin-top:2px}
+
+.status-legend{display:flex;gap:22px;flex-wrap:wrap;margin:20px 0 0;color:var(--muted);font:11px var(--mono)}
+.status-legend span{display:inline-flex;align-items:center;gap:8px}
+.status-legend .status-bar{width:9px;height:9px;flex:none;border-radius:2px}
+
+.status-incidents{margin:64px 0 0}
+.status-h2-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:8px}
+.status-h2-row h2{font-size:30px;letter-spacing:-.02em;margin:0;color:var(--text)}
+.status-h2-row span{font:11px var(--mono);color:var(--faint)}
+.status-incident{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;gap:18px;align-items:center;
+padding:14px 0;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
+.status-incident-date{font:12px var(--mono);color:var(--faint)}
+.status-incident-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.status-incident-icon{color:#fbbf24;font-size:10px}
+.status-incident-title small{font-size:12px;color:var(--muted)}
+.status-incident-duration{text-align:right;font:11px var(--mono);color:var(--faint)}
+.status-empty{color:var(--muted);font-size:14px;padding:14px 0}
+
+.status-about{display:grid;grid-template-columns:300px minmax(0,1fr);gap:48px;margin:72px 0 0;
+padding-top:40px;border-top:1px solid var(--border)}
+.status-about h2{font-size:30px;letter-spacing:-.02em;margin:0;color:var(--text)}
+.status-faq details{border-top:1px solid var(--border)}
+.status-faq details:last-child{border-bottom:1px solid var(--border)}
+.status-faq summary{cursor:pointer;list-style:none;padding:16px 0;font-size:14px;font-weight:600;color:var(--text);
+display:flex;align-items:center;justify-content:space-between}
+.status-faq summary::-webkit-details-marker{display:none}
+.status-faq summary:after{content:"+";font:18px var(--mono);color:var(--faint)}
+.status-faq details[open] summary:after{content:"–"}
+.status-faq p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.6;max-width:640px}
+.status-faq code{font:12px var(--mono);background:var(--chip-bg);padding:2px 6px;border-radius:5px;color:var(--text)}
+
+.status-footer{margin-top:88px;border-top:1px solid var(--border);padding:40px 24px 32px}
+.status-footer-inner{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1fr 180px 180px;gap:32px}
+.status-footer-brand b{font:700 18px var(--mono);letter-spacing:-.02em;color:var(--text)}
+.status-footer-brand p{color:var(--muted);font-size:12px;margin:8px 0 0;max-width:320px;line-height:1.6}
+.status-footer-col{display:flex;flex-direction:column;gap:8px}
+.status-footer-col b{font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+.status-footer-col a{color:var(--muted);text-decoration:none;font-size:12px}
+.status-footer-col a:hover{color:var(--text)}
+.status-footer-bottom{max-width:1120px;margin:32px auto 0;padding-top:20px;border-top:1px solid var(--border);
+display:flex;justify-content:space-between;gap:16px;font:11px var(--mono);color:var(--faint)}
+
+[data-theme="light"] .status-bar.status-operational{background:#16a34a;opacity:1}
+[data-theme="light"] .status-bar.status-degraded{background:#d97706}
+[data-theme="light"] .status-bar.status-outage{background:#dc2626}
+[data-theme="light"] .status-bar.status-blocked{background:#2563eb}
+[data-theme="light"] .status-bar.status-unknown{background:#e4e4e7}
+[data-theme="light"] .status-state-operational{color:#15803d}
+[data-theme="light"] .status-state-degraded{color:#b45309}
+[data-theme="light"] .status-state-outage{color:#b91c1c}
+[data-theme="light"] .status-state-blocked{color:#1d4ed8}
+[data-theme="light"] .status-banner{background:rgba(217,119,6,.08);border-color:rgba(217,119,6,.3)}
+
+@media(max-width:860px){
+  .status-row{grid-template-columns:1fr;gap:8px}
+  .status-bars{height:16px}
+  .status-state{justify-content:flex-start;text-align:left}
+  .status-metric{width:auto;margin-left:8px}
+  .status-axis{display:none}
+  .status-about{grid-template-columns:1fr;gap:20px}
+  .status-footer-inner{grid-template-columns:1fr 1fr}
+  .status-footer-brand{grid-column:1 / -1}
+  .status-nav a{font-size:11px}
+  .status-incident{grid-template-columns:52px minmax(0,1fr);gap:10px}
+  .status-incident-duration{display:none}
+}
+@media(max-width:520px){
+  .status-top-inner{padding:0 16px;height:56px;gap:12px}
+  .status-nav{gap:12px}
+  .status-main{padding:32px 16px 48px}
+  .status-footer{padding:32px 16px 24px}
+  .status-footer-inner{grid-template-columns:1fr}
+  .status-hero-title{font-size:34px}
+  .status-h2-row h2,.status-about h2{font-size:24px}
+}
+

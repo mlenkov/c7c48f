@@ -1,0 +1,155 @@
+{% extends "layouts/auth.html" %}
+{% from "components/forms.html" import csrf with context %}
+{% block title %}Настройка входа Яндекс{% endblock %}
+{% block content %}
+<div class="auth-container"><div class="auth-card auth-card-wide setup-card">
+<div class="logo">M</div>
+<h1 class="auth-title">Подключение Яндекс ID</h1>
+<p class="auth-subtitle">Шаг 2 из 2. Подключите вход через Яндекс для пользователей MAIS.</p>
+
+<div class="setup-progress" aria-label="Прогресс установки">
+  <div class="setup-progress-step is-done"><span class="setup-progress-dot" aria-hidden="true">✓</span><span>1. Владелец</span></div>
+  <div class="setup-progress-step is-current"><span class="setup-progress-dot" aria-hidden="true">2</span><span>2. Яндекс ID</span></div>
+</div>
+
+{% if error %}<div class="panel mais-note setup-note" data-tone="bad" role="alert">{{ error }}</div>{% endif %}
+{% if configured %}<div class="panel mais-note setup-note" data-tone="ok" role="status">Яндекс-вход уже настроен. Можно проверить или заменить данные.</div>{% endif %}
+
+<section class="setup-section" aria-labelledby="setup-yandex-oauth-title">
+  <div class="setup-section-head">
+    <p class="setup-section-kicker">Шаг A</p>
+    <h2 class="setup-section-title" id="setup-yandex-oauth-title">В Яндекс OAuth</h2>
+  </div>
+  <ol class="setup-steps">
+    <li>Создайте приложение типа <b>«Для авторизации пользователей»</b>
+      <a class="help-link" href="https://yandex.ru/dev/id/doc/ru/register-auth" target="_blank" rel="noopener noreferrer" aria-label="Открыть инструкцию Яндекс OAuth: регистрация приложения" title="Инструкция Яндекса">?</a>
+      <a class="setup-inline-link" href="https://oauth.yandex.ru/" target="_blank" rel="noopener noreferrer">Открыть Яндекс OAuth</a>
+    </li>
+    <li>
+      <span>Redirect URI</span>
+      <div class="copy-field">
+        <code id="setup-redirect-uri">{{ redirect_uri }}</code>
+        <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-copy="#setup-redirect-uri" aria-label="Скопировать Redirect URI">Скопировать</button>
+      </div>
+    </li>
+    <li>
+      <div class="setup-scope-head">
+        <span>Scopes</span>
+        <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-mais-copy="#setup-scopes-all" aria-label="Скопировать все scopes">Скопировать все</button>
+      </div>
+      <div class="scope-list" aria-label="Список scopes">
+        <button type="button" class="copy-scope" data-mais-copy="login:info" aria-label="Скопировать scope login:info">login:info</button>
+        <button type="button" class="copy-scope" data-mais-copy="login:email" aria-label="Скопировать scope login:email">login:email</button>
+        <button type="button" class="copy-scope" data-mais-copy="login:avatar" aria-label="Скопировать scope login:avatar">login:avatar</button>
+      </div>
+      <code id="setup-scopes-all" class="sr-only">login:info login:email login:avatar</code>
+      <p class="form-hint setup-scope-hint"><code>login:info</code> — имя/логин · <code>login:email</code> — email · <code>login:avatar</code> — аватар</p>
+    </li>
+  </ol>
+</section>
+
+<section class="setup-section" aria-labelledby="setup-mais-title">
+  <div class="setup-section-head">
+    <p class="setup-section-kicker">Шаг B</p>
+    <h2 class="setup-section-title" id="setup-mais-title">В MAIS MCP</h2>
+  </div>
+  <form method="post" action="/setup/yandex" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore id="setup-yandex-form">
+    {{ csrf() }}
+    <div class="form-group">
+      <label class="form-label" for="yandex-client-id">Client ID</label>
+      <input class="form-input" id="yandex-client-id" name="client_id" value="" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="32 символа из Яндекс OAuth" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" inputmode="latin" aria-describedby="client-id-hint client-id-status" readonly onfocus="this.removeAttribute('readonly')">
+      <p class="form-hint" id="client-id-hint">Идентификатор приложения (32 символа).</p>
+      <p class="field-status" id="client-id-status" data-state="idle" aria-live="polite"></p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="yandex-client-secret">Client secret</label>
+      <div class="secret-input-wrap">
+        <input class="form-input" id="yandex-client-secret" name="client_secret" type="password" value="" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Client secret из Яндекс OAuth" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-describedby="client-secret-hint client-secret-status" readonly onfocus="this.removeAttribute('readonly')">
+        <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" id="toggle-secret" aria-controls="yandex-client-secret" aria-pressed="false">Показать</button>
+      </div>
+      <p class="form-hint" id="client-secret-hint">Секрет сохраняется в зашифрованном хранилище и не показывается повторно.</p>
+      <p class="field-status" id="client-secret-status" data-state="idle" aria-live="polite"></p>
+    </div>
+
+    <div class="setup-check panel mais-note" data-tone="neutral">
+      <div class="setup-check-row">
+        <div>
+          <div class="setup-note-title">Проверка перед сохранением</div>
+          <p class="form-hint" id="setup-check-hint">Проверим Client ID и secret через Яндекс OAuth. Scopes подтверждаются при первом входе.</p>
+        </div>
+        <button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" id="test-yandex-app">Проверить</button>
+      </div>
+      <p class="field-status" id="setup-check-status" data-state="idle" aria-live="polite"></p>
+    </div>
+
+    <button class="btn-yandex" type="submit">Сохранить и продолжить</button>
+  </form>
+</section>
+</div></div>
+<script>
+(() => {
+  const form = document.getElementById('setup-yandex-form');
+  if (!form) return;
+  const idInput = document.getElementById('yandex-client-id');
+  const secretInput = document.getElementById('yandex-client-secret');
+  const toggle = document.getElementById('toggle-secret');
+  const testBtn = document.getElementById('test-yandex-app');
+  const idStatus = document.getElementById('client-id-status');
+  const secretStatus = document.getElementById('client-secret-status');
+  const checkStatus = document.getElementById('setup-check-status');
+  const csrf = form.querySelector('input[name="csrf_token"]')?.value || '';
+
+  function setStatus(el, state, msg) {
+    el.dataset.state = state;
+    el.textContent = msg || '';
+  }
+  function validateId() {
+    const v = (idInput.value || '').trim();
+    if (!v) { setStatus(idStatus, 'idle', ''); return false; }
+    if (!/^[a-f0-9]{32}$/i.test(v)) { setStatus(idStatus, 'error', 'Формат: 32 символа (hex).'); return false; }
+    setStatus(idStatus, 'ok', 'Формат Client ID корректный.');
+    return true;
+  }
+  idInput.addEventListener('input', validateId);
+  toggle.addEventListener('click', () => {
+    const show = secretInput.type === 'password';
+    secretInput.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Скрыть' : 'Показать';
+    toggle.setAttribute('aria-pressed', String(show));
+  });
+
+  testBtn.addEventListener('click', async () => {
+    const idOk = validateId();
+    const clientId = (idInput.value || '').trim();
+    const clientSecret = (secretInput.value || '').trim();
+    if (!idOk) { setStatus(checkStatus, 'error', 'Исправьте Client ID перед проверкой.'); return; }
+    if (!clientSecret) { setStatus(secretStatus, 'warn', 'Введите Client secret для проверки пары.'); setStatus(checkStatus, 'error', 'Нужен Client secret для проверки.'); return; }
+    setStatus(secretStatus, 'idle', '');
+    setStatus(checkStatus, 'loading', 'Проверяем credentials в Яндекс OAuth...');
+    testBtn.disabled = true;
+    try {
+      const resp = await fetch('/setup/yandex/test', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+        body: JSON.stringify({client_id: clientId, client_secret: clientSecret})
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.ok) {
+        setStatus(checkStatus, 'ok', data.message || 'Проверка пройдена.');
+        setStatus(idStatus, 'ok', 'Client ID принят.');
+        setStatus(secretStatus, 'ok', 'Client secret принят (пара корректна).');
+      } else {
+        const msg = data.message || 'Проверка не пройдена.';
+        setStatus(checkStatus, 'error', msg);
+        if (data.stage === 'client_id') setStatus(idStatus, 'error', msg);
+        if (data.stage === 'client_secret' || data.stage === 'credentials') setStatus(secretStatus, 'error', msg);
+      }
+    } catch (e) {
+      setStatus(checkStatus, 'error', 'Ошибка сети при проверке.');
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

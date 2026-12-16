@@ -1,0 +1,150 @@
+{% extends "layouts/base_public.html" %}
+{% from "components/ui.html" import button, icon with context %}
+{% block title %}MAIS MCP — MCP-слой для ИИ-маркетолога{% endblock %}
+{% block content %}
+<div class="oc-page">
+<aside class="oc-index" aria-label="Разделы страницы">
+<a href="#overview"><span class="oc-n">01</span>Обзор</a>
+<a href="#products"><span class="oc-n">02</span>Источники</a>
+<a href="#what"><span class="oc-n">03</span>Что это</a>
+<a href="#start"><span class="oc-n">04</span>Быстрый старт</a>
+<a href="#scenarios"><span class="oc-n">05</span>Сценарии</a>
+<a href="#pricing"><span class="oc-n">06</span>Тарифы</a>
+<a href="#architecture"><span class="oc-n">07</span>Архитектура</a>
+<a href="#evidence"><span class="oc-n">08</span>Evidence</a>
+<a href="#stats"><span class="oc-n">09</span>Цифры</a>
+<a href="/docs"><span class="oc-n">10</span>Документация</a>
+<a href="/status"><span class="oc-n">11</span>Статус</a>
+</aside>
+
+<main class="oc-content">
+<section class="oc-hero" id="overview">
+<p class="oc-kicker">MAIS MCP · открытый MCP-слой</p>
+<h1>Подключите ИИ к <span class="oc-dim">рекламным данным</span></h1>
+<p class="oc-lead">ChatGPT, Claude или Cursor получают доступ к Яндекс Директу, Метрике, Wordstat и Callibri через один MCP-сервер. Ассистент сам находит просадки, собирает отчёты и показывает, где теряются деньги.</p>
+<div class="oc-actions">
+{{ button("Подключить агента", href=("/integrations" if session.get('owner') else url_for('auth.login_page', next='/integrations', reset='1'))) }}
+{{ button("Документация", "ghost", href="/docs") }}
+</div>
+</section>
+
+<section class="oc-section" id="products">
+<div class="oc-label">Источники</div>
+<div class="oc-body">
+<div class="oc-cards">
+{% for s in sources %}<article class="oc-card"><div class="oc-card-head">{{ icon("service-" ~ s.code, 28) }}<h3>{{ s.label }}</h3></div>
+<p>{{ s.summary }}</p>
+{% if s.example %}<div class="oc-mini"><span>{{ s.example }}</span><span class="oc-tag">read</span></div>{% endif %}</article>
+{% endfor %}</div>
+</div>
+</section>
+
+<section class="oc-section" id="what">
+<div class="oc-label">Что это</div>
+<div class="oc-body">
+<p class="oc-prose-lead">MAIS MCP — продуктовый слой между вашим ассистентом и рекламными кабинетами. Вы задаёте вопрос, агент вызывает нужные инструменты и возвращает ответ с доказательствами: источником, временем, уровнем уверенности и ограничениями.</p>
+<div class="oc-features">
+<div class="oc-feature"><b>{{ sources|length }} источников</b><span>Все подключённые сервисы в одном MCP-сервере.</span></div>
+<div class="oc-feature"><b>Контекст бизнеса</b><span>Проект, KPI и инструкции учитываются в каждом ответе.</span></div>
+<div class="oc-feature"><b>Доказуемые ответы</b><span>Evidence: source, retrieved_at, authority, confidence, limitations, locator.</span></div>
+<div class="oc-feature"><b>Безопасность</b><span>Только чтение по умолчанию; изменения — после подтверждения.</span></div>
+</div>
+</div>
+</section>
+
+<section class="oc-section" id="start">
+<div class="oc-label">Быстрый старт</div>
+<div class="oc-body">
+<div class="oc-steps">
+<div class="oc-step"><span class="oc-num">01</span><b>Подключите сервис</b><span>Яндекс Директ, Метрика, Wordstat или Callibri.</span></div>
+<div class="oc-step"><span class="oc-num">02</span><b>Создайте токен</b><span>Отдельный MCP API-токен для каждого агента.</span></div>
+<div class="oc-step"><span class="oc-num">03</span><b>Задайте вопрос</b><span>Агент сам пройдёт цепочку инструментов.</span></div>
+</div>
+<div class="oc-code-wrap">
+<button class="oc-copy" type="button" data-copy="#quickstart-code">Copy</button>
+<pre class="oc-code" id="quickstart-code">npx @modelcontextprotocol/inspector --cli \
+  --server-url {{ base }}/mcp \
+  --header "Authorization: Bearer &lt;TOKEN&gt;" \
+  --method tools/list --strict</pre>
+</div>
+</div>
+</section>
+
+<section class="oc-section" id="scenarios">
+<div class="oc-label">Сценарии</div>
+<div class="oc-body">
+<div class="oc-scenarios">
+<div class="oc-scenario"><p class="oc-num">01</p><h3>Недельный отчёт</h3><p class="oc-quote">«Составь отчёт из Директа и Callibri за прошлую неделю. Сверху сводка: расход, лиды, цена лида.»</p><p>Сводка наверху, тепловая карта лидов по дням, таблица эффективности по кампаниям.</p></div>
+<div class="oc-scenario"><p class="oc-num">02</p><h3>Анализ CRM</h3><p class="oc-quote">«Сделай сводный отчёт по CRM за последние 6 месяцев. Покажи динамику лидов и застрявшие сделки.»</p><p>Динамика по месяцам, разбивка по источникам, лиды без активности больше 5 дней.</p></div>
+<div class="oc-scenario"><p class="oc-num">03</p><h3>Контроль бюджетов</h3><p class="oc-quote">«Сделай сводку по всем клиентам в Директе. Посчитай, на сколько дней хватит бюджета.»</p><p>Проект, расход, остаток и прогноз дней. Критичные проекты сразу видны.</p></div>
+<div class="oc-scenario"><p class="oc-num">04</p><h3>Семантика для Директа</h3><p class="oc-quote">«Собери семантику для клинингового сервиса в Москве. Сгруппируй по смыслам.»</p><p>Группы по смыслам: квартира, офис, генеральная. Готовый CSV для Direct Commander.</p></div>
+</div>
+</div>
+</section>
+
+<section class="oc-section" id="pricing">
+<div class="oc-label">Тарифы</div>
+<div class="oc-body pricing-landing">
+{% if not billing_enabled %}<p class="oc-dim" role="status">Тарифы пока не активны: тарифные лимиты не применяются, оплата не подключена.</p>{% endif %}
+<p class="oc-prose-lead">Начните бесплатно: {{ free_plan.daily_limit }} и интеграции без ограничений. Платные тарифы добавляют отчёты, изменения и больший объём units.</p>
+<div class="mais-table-wrap"><table class="table oc-table mais-table"><thead><tr><th>Тариф</th><th>Цена</th><th>Дневной лимит</th></tr></thead>
+<tbody>
+{% for plan in plans %}
+<tr><td><b>{{ plan.name }}</b></td><td>{{ plan.price }} <span class="oc-dim">{{ plan.period }}</span></td><td>{{ plan.daily_limit }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<div class="oc-actions">{{ button("Все тарифы и лимиты", "ghost", href="/pricing") }}</div>
+<div class="oc-cta">
+<div><h2>Начните бесплатно</h2><p>{{ free_plan.daily_limit }}, {{ sources|length }} источников и без ограничения интеграций. Платный тариф можно подключить позже.</p></div>
+<div class="oc-actions">{{ button("Начать бесплатно", href=billing_cta) }}{{ button("Все тарифы", "ghost", href="/pricing") }}</div>
+</div>
+</div>
+</section>
+
+<section class="oc-section" id="architecture">
+<div class="oc-label">Архитектура</div>
+<div class="oc-body">
+<p class="oc-prose-lead">Четыре публичных инструмента. Один порядок вызовов: подключение → поиск действия → знание → выполнение.</p>
+<div class="mais-table-wrap"><table class="table oc-table mais-table"><thead><tr><th>Инструмент</th><th>Назначение</th><th>Режим</th></tr></thead>
+<tbody>
+<tr><td><code>list_integrations</code></td><td>Подключённые аккаунты и <code>connection_id</code> — публичная граница аккаунта.</td><td>read</td></tr>
+<tr><td><code>search_actions</code></td><td>Поиск действий по источнику и запросу: id, режимы, риск.</td><td>read</td></tr>
+<tr><td><code>get_action_knowledge</code></td><td>Схема аргументов, ограничения и примеры действия.</td><td>read</td></tr>
+<tr><td><code>execute_action</code></td><td>read / prepare / execute / status / reconcile.</td><td>read · write</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="oc-section" id="evidence">
+<div class="oc-label">Evidence</div>
+<div class="oc-body">
+<p class="oc-prose-lead">Ответ без evidence не считается ответом. Если данных нет — <code>open_questions</code>, а не догадка.</p>
+<div class="oc-evidence">
+<div><span>source</span><b>провайдер и метод, откуда получены данные</b></div>
+<div><span>retrieved_at</span><b>время фактического запроса</b></div>
+<div><span>authority</span><b>observed / inferred / hypothesis / unknown</b></div>
+<div><span>confidence</span><b>насколько вывод подтверждён данными</b></div>
+<div><span>limitations</span><b>чего ответ не покрывает</b></div>
+<div><span>locator</span><b>аккаунт, отчёт, страница</b></div>
+</div>
+</div>
+</section>
+
+<section class="oc-section" id="stats">
+<div class="oc-label">Цифры</div>
+<div class="oc-body">
+<div class="oc-stats">
+<div class="oc-stat"><b>{{ sources|length }}</b><span>источников данных</span></div>
+<div class="oc-stat"><b>{{ action_count }}</b><span>действий в каталоге</span></div>
+<div class="oc-stat"><b>4</b><span>MCP-инструмента</span></div>
+<div class="oc-stat"><b>6</b><span>полей evidence</span></div>
+</div>
+<div class="oc-cta">
+<div><h2>Подключите ассистента к вашим данным</h2><p>Зарегистрируйтесь, добавьте сервисы и задайте первый вопрос по реальным цифрам.</p></div>
+<div class="oc-actions">{{ button("Подключить агента", href=("/integrations" if session.get('owner') else url_for('auth.login_page', next='/integrations', reset='1'))) }}{% if not session.get('owner') %}{{ button("Войти через Яндекс", "ghost", href="/auth/yandex/start") }}{% endif %}</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+{% endblock %}

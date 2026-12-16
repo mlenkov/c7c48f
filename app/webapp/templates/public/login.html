@@ -1,0 +1,56 @@
+{% extends "layouts/auth.html" %}
+{% from "components/forms.html" import csrf with context %}
+{% block title %}Войти{% endblock %}
+{% block content %}
+<div class="auth-container"><div class="auth-card">
+<div class="logo">M</div>
+<h1 class="auth-title">Войти в MAIS MCP</h1>
+<p class="auth-subtitle">Войдите через аккаунт Яндекс, чтобы управлять подключениями и токенами агентов.</p>
+{% if setup_required %}
+<div class="panel mais-note setup-note" data-tone="{{ 'warn' if not setup_verified else 'ok' }}">
+  <b>Первый запуск</b><br>
+  {% if not setup_configured %}
+    Установите <code>MAIS_MCP_SETUP_SECRET</code> в env сервера, затем подтвердите setup secret.
+  {% elif setup_verified %}
+    Setup secret подтверждён. Первый вошедший пользователь станет владельцем (owner).
+  {% else %}
+    Перед первым входом подтвердите setup secret. Первый вошедший пользователь станет владельцем (owner).
+  {% endif %}
+</div>
+{% endif %}
+{% if setup_required and not setup_verified %}
+<button class="btn-yandex" type="button" onclick="document.getElementById('setup-modal').hidden=false"><span class="ya-chip">Я</span>Подтвердить setup secret</button>
+{% else %}
+<a class="btn-yandex" href="/auth/yandex/start{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"><span class="ya-chip">Я</span>Войти через Яндекс</a>
+{% endif %}
+{% if show_local %}
+<div class="divider">или</div>
+{% if setup_error %}<p class="form-hint setup-error">{{ setup_error }}</p>{% endif %}
+<form method="post" action="/login/password" class="auth-password-form">
+  {{ csrf() }}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <div class="form-group"><label class="form-label">Логин</label><input class="form-input" name="login" autocomplete="username"></div>
+  <div class="form-group"><label class="form-label">Пароль</label><input class="form-input" name="password" type="password" autocomplete="current-password"></div>
+  <button class="btn mais-btn" type="submit">Войти</button>
+</form>
+{% endif %}
+<div class="divider">преимущества</div>
+<div class="features">
+<div class="feature"><span class="feature-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div><strong>Безопасно</strong><p>OAuth 2.0, без передачи пароля</p></div></div>
+<div class="feature"><span class="feature-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span><div><strong>Быстро</strong><p>Одно подтверждение</p></div></div>
+<div class="feature"><span class="feature-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Удобно</strong><p>Яндекс Директ и Метрика</p></div></div>
+</div>
+</div></div>
+{% if setup_required %}
+<div class="modal" id="setup-modal"{% if setup_error %}{% else %} hidden{% endif %}><div class="modal-card"><h2>Первый запуск</h2>
+<p class="form-hint">Введите setup secret из env (<code>MAIS_MCP_SETUP_SECRET</code>). После подтверждения первый вход через Яндекс создаст владельца платформы.</p>
+{% if setup_error %}<p class="form-hint setup-error">{{ setup_error }}</p>{% endif %}
+<form method="post" action="/setup/verify">
+  {{ csrf() }}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <div class="form-group"><label class="form-label">Setup secret</label><input class="form-input" name="setup_secret" type="password" autocomplete="off" required></div>
+  <div class="modal-actions"><button class="btn-cancel" type="button" onclick="document.getElementById('setup-modal').hidden=true">Отмена</button>
+  <button class="btn-save" type="submit">Подтвердить</button></div>
+</form></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% macro icon(name, size=24, cls='') %}<svg class="icon{% if cls %} {{ cls }}{% endif %}" width="{{ size }}" height="{{ size }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/atlas.svg') }}#{{ name }}"></use></svg>{% endmacro %}
+
+{% macro page_header(title, lead='', eyebrow='') %}
+<header class="page-header mais-main-header mais-page-header"><div>
+{% if eyebrow %}<p class="eyebrow mais-eyebrow">{{ eyebrow }}</p>{% endif %}<h1 class="mais-page-title">{{ title }}</h1>
+{% if lead %}<p class="page-lead mais-page-subtitle">{{ lead }}</p>{% endif %}
+</div>{% if caller is defined %}<div class="mais-page-actions">{{ caller() }}</div>{% endif %}</header>
+{% endmacro %}
+
+{% macro badge(text, tone='neutral') %}<span class="badge badge-{{ tone }} mais-badge" data-tone="{{ tone }}" data-status="{{ tone }}">{{ text }}</span>{% endmacro %}
+
+{% macro empty_state(title, text='', icon='') %}
+<section class="empty-state mais-empty">
+{% if icon %}<div class="empty-icon"><img src="{{ url_for('static', filename=icon) }}" alt=""></div>{% endif %}
+<h2>{{ title }}</h2>{% if text %}<p>{{ text }}</p>{% endif %}
+{{ caller() if caller is defined else '' }}
+</section>
+{% endmacro %}
+
+{% macro button(label, variant='', href='', type='button', id='', disabled=false) %}
+{% if href %}<a class="btn{% if variant %} btn-{{ variant }}{% endif %} mais-btn{% if variant in ['primary'] %} mais-btn-primary{% endif %}" href="{{ href }}"{% if id %} id="{{ id }}"{% endif %}>{{ label }}</a>
+{% else %}<button class="btn{% if variant %} btn-{{ variant }}{% endif %} mais-btn{% if variant in ['primary'] %} mais-btn-primary{% endif %}" type="{{ type }}"{% if id %} id="{{ id }}"{% endif %}{% if disabled %} disabled{% endif %}>{{ label }}</button>{% endif %}
+{% endmacro %}
+
+{% macro card(title, text='', size='default', meta='') %}
+<article class="card mais-card"{% if size and size != 'default' %} data-size="{{ size }}"{% endif %}>
+{% if meta %}<p class="card-meta mais-muted">{{ meta }}</p>{% endif %}
+<h3 class="card-title">{{ title }}</h3>
+{% if text %}<p class="card-text mais-muted">{{ text }}</p>{% endif %}
+{{ caller() if caller is defined else '' }}
+</article>
+{% endmacro %}

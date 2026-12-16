@@ -1,0 +1,120 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge, empty_state, icon with context %}
+{% from "components/forms.html" import csrf, field, textarea with context %}
+{% from "components/modals.html" import modal with context %}
+{% block body %}
+{% call page_header("Интеграции", "Подключайте рекламу, аналитику, CRM и другие источники данных.", "Источники данных") %}
+<div class="page-actions"><span class="counter">Интеграции · {{ total }}</span>
+<button class="btn mais-btn" type="button" data-open-modal="add-integration">Добавить интеграцию</button>
+<button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" id="diagnostics-btn">Диагностика</button></div>
+{% endcall %}
+<div class="filters mais-card mais-filters" id="integration-filters">
+<input type="search" class="form-input mais-input" placeholder="Поиск по названию или типу…" data-filter="integration-text">
+<select class="form-select" data-filter="integration-source"><option value="">Все источники</option>{% for s in sources %}<option value="{{ s.code }}">{{ s.label }}</option>{% endfor %}</select>
+<select class="form-select" data-filter="integration-status"><option value="">Все статусы</option><option value="ok">Подключены</option><option value="attention">Требуют внимания</option></select>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-reset-filters>Сбросить фильтры</button></div>
+<div class="integration-list" id="integration-list">
+{% if groups %}
+{% for g in groups %}
+<article class="integration-card mais-connection" data-source="{{ g.code }}" data-name="{{ g.label }}">
+<div class="integration-header mais-connection-head">
+<div class="integration-icon">{{ icon("service-" ~ g.code, 40) }}</div>
+<div class="integration-info">
+  <h3 class="mais-connection-title">{{ g.label }}</h3>
+  <p class="integration-category mais-connection-sub">{{ g.category }}</p>
+</div>
+<div class="integration-meta mais-cluster">
+  {% if g.builtin %}
+    <span class="badge badge-success mais-badge" data-tone="success" data-status="connected">Без подключения</span>
+  {% else %}
+    <span class="badge {{ 'badge-warning' if g.issues else 'badge-success' }} mais-badge" data-tone="{{ 'warning' if g.issues else 'success' }}" data-status="{{ 'needs_reauth' if g.issues else 'connected' }}">{{ "Требует внимания" if g.issues else "Подключено" }}</span>
+    {% if g.issues %}<span class="badge badge-warning mais-badge" data-tone="warning" data-status="warn">Требуют внимания: {{ g.issues }}</span>
+    {% elif g.unchecked %}<span class="badge badge-neutral mais-badge" data-tone="neutral" data-status="pending">Не проверено</span>{% endif %}
+    <span class="integration-count mais-muted">Интеграции · {{ g.rows|length }}</span>
+  {% endif %}
+</div>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-toggle-card>Развернуть</button></div>
+<div class="integration-body" hidden>
+{% if g.builtin %}
+{% if g.rows %}<div class="account-list">{% for r in g.rows %}<div class="account-row"><span class="account-name">{{ r.label }}</span></div>{% endfor %}</div>{% endif %}
+<p class="form-hint mais-help">Источник работает без подключения: доступ идёт через общий ключ проекта, аккаунт не нужен.</p>
+{% else %}
+<div class="account-list">
+{% for r in g.rows %}<div class="account-row">
+<span class="account-name">{{ r.label }}</span>
+<span class="account-status">{{ r.account_ref or '—' }}</span>
+{{ badge("OAuth" if r.auth_type == "oauth" else "Токен") }}
+{% if r.validation_state == "verified" %}{{ badge("Проверено", "success") }}
+{% elif r.validation_state == "reauth_required" %}{{ badge("Нужно переподключение", "warning") }}
+{% elif r.validation_state == "failed" %}{{ badge("Ошибка проверки", "danger") }}
+{% else %}{{ badge("Не проверено") }}{% endif %}
+{% if r.expires_at %}<span class="account-expires"{% if r.checked_at %} title="Проверено: {{ r.checked_at }}"{% endif %}>Действует до {{ r.expires_at[:10] }}</span>{% endif %}
+<span class="account-issue">{{ r.message }}</span>
+{% if r.auth_type == "oauth" and g.oauth %}<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/oauth/yandex-provider/start?source={{ g.code }}&amp;integration_id={{ r.id }}">Переподключить</a>{% endif %}
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-edit-connection="{{ r.id }}">Редактировать аккаунт</button>
+</div>{% endfor %}
+</div>
+<div class="full-access"><label class="switch"><input type="checkbox" disabled><span class="switch-slider"></span></label>
+<span class="switch-label">Полный доступ выключен — требуется платный тариф</span>
+<a href="/docs" class="switch-link">Узнать больше</a></div>
+<div class="integration-tools">
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-verify-connection="{{ g.rows[0].id }}">Проверить доступ</button>
+<button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-delete-connection="{{ g.rows[0].id }}">Удалить аккаунт</button></div>
+{% endif %}
+</div></article>
+{% endfor %}
+{% else %}
+{% call empty_state("Подключите первый сервис", "Добавьте аккаунт Яндекс Директа, Метрики, Wordstat или Callibri — и начните задавать вопросы ассистенту.", "icon-plug.svg") %}
+<button class="btn mais-btn" type="button" data-open-modal="add-integration">Добавить интеграцию</button>
+{% endcall %}
+{% endif %}
+</div>
+<div class="diagnostics-panel" id="diagnostics-panel" hidden>
+<h2 class="section-subtitle">Диагностика</h2>
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Источник</th><th>Аккаунтов</th><th>Проверка</th><th>Проблемы</th></tr></thead><tbody>
+{% for d in diagnostics %}<tr><td>{{ d.label }}</td><td>{{ d.accounts }}</td><td>{{ d.check }}</td><td>{{ d.issues }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% call modal("add-integration", "Добавить интеграцию", "Выберите источник, который хотите подключить к MAIS MCP.", "lg") %}
+<input type="search" class="form-input mais-input" placeholder="Поиск интеграции" data-filter="source-text">
+<select class="form-select" data-filter="source-category"><option value="">Все типы</option>{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select>
+<div class="source-grid" id="source-grid">
+{% for s in sources %}<div class="source-option" data-category="{{ s.category }}">{{ icon("service-" ~ s.code, 32) }}
+<div class="source-info"><span>{{ s.label }}</span><div class="source-actions">
+{% if s.oauth %}{% if s.code_flow %}<a class="btn btn-sm mais-btn mais-btn-sm" href="/oauth/yandex-provider/code?source={{ s.code }}">Подключить по коду</a>{% else %}<a class="btn btn-sm mais-btn mais-btn-sm" href="/oauth/yandex-provider/start?source={{ s.code }}">Войти через Яндекс</a>{% endif %}{% endif %}
+{% if s.auth_fields or s.auth_kind == "accountless" %}<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-source-pick="{{ s.code }}">{{ "Добавить" if s.auth_kind == "accountless" else "Через токен" }}</button>{% endif %}</div></div></div>{% endfor %}
+</div>
+<div class="modal-actions"><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Закрыть окно выбора интеграции</button></div>
+{% endcall %}
+{% call modal("connect-source", "Подключить источник", "", "lg") %}
+{% for s in sources %}<form class="source-form" data-source-form="{{ s.code }}"
+{% if s.connect_flow == 'verify_then_select' %}data-callibri-form{% else %}data-api="/api/integrations" data-method="POST"{% endif %} hidden>
+{{ csrf() }}
+<input type="hidden" name="source" value="{{ s.code }}">
+{{ field("Название подключения *", "label", required=true, placeholder=s.label) }}
+{% for f in s.auth_fields %}
+{{ field(f.label ~ (" *" if f.required else ""), f.key, f.type, required=f.required, autocomplete="off", inputmode=f.inputmode, hint=("Секрет шифруется и не показывается после сохранения." if f.secret else "")) }}
+{% endfor %}
+{% if s.auth_kind == 'accountless' %}
+<p class="form-hint mais-help">Wordstat не требует аккаунта: доступ идёт через общий ключ проекта. Достаточно создать подключение.</p>
+{% endif %}
+{% if s.connect_flow == 'verify_then_select' %}
+<div class="form-group mais-field"><button class="btn mais-btn" type="button" data-callibri-verify>Проверить доступ и получить проекты</button></div>
+<div class="callibri-step" hidden>
+<div class="form-group mais-field"><label class="form-label mais-label">Проект Callibri *</label><select class="form-select" name="site_id" data-callibri-sites></select></div>
+<div class="modal-actions modal-actions-start"><button class="btn mais-btn" type="button" data-callibri-connect>Подключить проект</button></div>
+</div>
+{% endif %}
+<div class="modal-actions"><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Отмена</button>
+{% if s.connect_flow != 'verify_then_select' %}<button class="btn mais-btn" type="submit">Подключить</button>{% endif %}</div></form>
+{% endfor %}
+{% endcall %}
+{% call modal("edit-integration", "Настройки аккаунта", "", "lg") %}
+<form id="edit-connection-form" data-api="" data-method="PATCH">
+<input type="hidden" name="connection_id">
+{{ field("Название клиента в MAIS MCP", "name", hint="Понятное имя аккаунта для списков и отчётов.") }}
+{{ textarea("Контекст и инструкции", "context_md", rows=6, hint="Дополнительные инструкции для AI-агента.") }}
+{{ field("ID счета", "shared_account_id", inputmode="numeric", hint="Номер общего счёта Директа (только цифры).") }}
+<div class="validation-status"><span class="status-warning" id="edit-validation">Доступ ещё не подтверждён проверкой.</span></div>
+<div class="modal-actions"><button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" id="edit-delete">Удалить аккаунт</button><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-verify-current>Проверить сейчас</button><button class="btn mais-btn" type="submit">Сохранить</button><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Закрыть окно</button></div></form>
+{% endcall %}
+{% endblock %}

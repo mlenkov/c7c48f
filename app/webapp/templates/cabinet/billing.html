@@ -1,0 +1,90 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header("Тариф и лимиты", "План, остаток лимитов и расход units только вашего аккаунта. Суммы списываются за вызовы MCP-инструментов; discovery-вызовы бесплатны.", "BILLING") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/pricing">Сменить тариф</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/billing.json">JSON</a>
+{% endcall %}
+{% if unread_notifications %}
+<section class="billing-notifications" aria-label="Уведомления">
+<div class="billing-notifications-head">
+<h2>Уведомления</h2>
+<form method="post" action="/billing/notifications/read"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="submit">Отметить прочитанными</button></form>
+</div>
+<ul class="billing-notifications-list">
+{% for note in unread_notifications %}<li><b>{{ note.title }}</b><span>{{ note.body }}</span></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
+<section class="billing-plan">
+<div>
+<p class="data-sub">Текущий тариф</p>
+<h2>{{ plan.name }}</h2>
+<p class="data-sub">{{ plan_hint }}</p>
+</div>
+<div>
+<p class="data-sub">Продление</p>
+<b>{{ renewal }}</b>
+<small>{{ renewal_hint }}</small>
+</div>
+<div>{{ badge(plan_status_label, plan_status_tone) }}</div>
+</section>
+<div class="data-cards">
+{% for card in cards %}<div class="data-card"><span>{{ card.title }}</span><b>{{ card.value }}</b><small>{{ card.hint }}</small></div>{% endfor %}
+</div>
+<div data-tabs-scope>
+<div class="data-tabs" data-tabs="billing">
+<button class="active" data-tab="overview">Обзор</button>
+<button data-tab="usage">Использование</button>
+<button data-tab="payments">Платежи</button></div>
+<div data-panel="overview">
+<section class="data-block">
+<div class="data-block-head"><div><h2>Лимиты</h2><p class="data-sub">Окна сбрасываются по московскому времени. На Free действует только дневной лимит.</p></div></div>
+<div class="billing-grid">
+{% for meter in limits %}
+<article class="billing-meter" data-window="{{ meter.window }}">
+<div><span>{{ meter.label }}</span><b>{{ meter.used_text }} / {{ meter.limit_text }} units</b></div>
+<progress class="billing-meter-fill" value="{{ meter.used }}" max="{{ meter.limit }}" aria-label="{{ meter.label }}">{{ meter.pct }}%</progress>
+<div><span>осталось {{ meter.remaining_text }}</span><span>сброс {{ meter.reset_label }}</span></div>
+</article>
+{% endfor %}
+</div>
+</section>
+</div>
+<div data-panel="usage" hidden>
+<section class="data-block" data-chart-scope>
+<div class="data-block-head"><div><h2>Расход по дням</h2><p class="data-sub">Units по источникам за последние 30 дней. Наведите на столбец, чтобы увидеть состав дня.</p></div></div>
+{% if has_usage %}
+<div class="data-chart">
+<div class="chart-cursor" hidden><b></b><span></span></div>
+<div class="chart-cursor-line" hidden></div>
+<div><div class="data-axis">{{ axis_daily|safe }}</div><svg viewBox="0 0 1000 260" preserveAspectRatio="none" class="data-svg">{{ svg_daily|safe }}</svg></div>
+</div>
+<div class="data-legend">{% for code in chart_labels %}<span><i class="seg seg-{{ code }}"></i>{{ chart_labels_text[code] }}</span>{% endfor %}</div>
+<div class="chart-cards">{% for card in series_cards %}<button class="chart-card" type="button" data-chart-card="{{ card.code }}" aria-pressed="false"><span class="chart-card-dot seg-{{ card.code }}"></span><span class="chart-card-name">{{ card.label }}</span><b class="chart-card-total">{{ card.total }}</b><span class="chart-card-share">{{ card.share }}%</span></button>{% endfor %}</div>
+{% else %}
+<p class="data-sub">Пока нет вызовов за 30 дней. График заполнится после первых MCP-вызовов с action_id.</p>
+{% endif %}
+</section>
+<div class="data-split">
+<section class="data-block">
+<div class="data-block-head"><div><h2>Действия</h2><p class="data-sub">Топ действий по units за 30 дней.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>#</th><th>Действие</th><th class="data-num">Вызовы</th><th class="data-num">Units</th><th class="data-num">Доля</th></tr></thead>
+<tbody>{% for row in action_rows %}<tr><td class="data-rank">{{ loop.index }}</td><td><code>{{ row.action_id }}</code></td><td class="data-num">{{ row.calls }}</td><td class="data-num">{{ row.units }}</td><td class="data-num">{{ row.share }}%</td></tr>{% else %}<tr><td colspan="5" class="data-empty">Нет действий за 30 дней.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Источники</h2><p class="data-sub">Units и вызовы по интеграциям.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Интеграция</th><th class="data-num">Вызовы</th><th class="data-num">Units</th><th class="data-num">Доля</th></tr></thead>
+<tbody>{% for row in source_rows %}<tr><td>{{ row.label }}</td><td class="data-num">{{ row.calls }}</td><td class="data-num">{{ row.units }}</td><td class="data-num">{{ row.share }}%</td></tr>{% else %}<tr><td colspan="4" class="data-empty">Нет данных за 30 дней.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+</div>
+</div>
+<div data-panel="payments" hidden>
+<section class="data-block">
+<div class="data-block-head"><div><h2>Платежи</h2><p class="data-sub">{% if payments_count %}Последние операции: {{ payments_count }}{% else %}Операций пока нет{% endif %}. Суммы — в рублях, время — по MSK.</p></div></div>
+<div class="mais-table-wrap"><table class="data-table mais-table"><thead><tr><th>Дата</th><th>Тариф</th><th class="data-num">Сумма</th><th>Статус</th><th>Тип</th><th></th></tr></thead>
+<tbody>{% for row in payment_rows %}<tr><td>{{ row.date }}</td><td>{{ row.plan }}</td><td class="data-num">{{ row.amount }}</td><td>{{ badge(row.status, row.tone) }}</td><td>{{ row.kind }}</td><td class="data-num"><a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="{{ row.invoice_url }}">Чек</a></td></tr>{% else %}<tr><td colspan="6" class="data-empty">Платежей пока нет.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+</div>
+</div>
+{% endblock %}
