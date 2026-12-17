@@ -510,8 +510,11 @@ def update_oauth_tokens(connection_id: str, owner: str, access_token: str,
     row = db.query_one("SELECT * FROM connections WHERE connection_id=? AND owner=?", (connection_id, owner))
     if row is None:
         raise ValueError("connection not found")
-    bound_login = login if login is not None else (row["account_ref"] or "")
-    bound_login = enforce_oauth_owner_binding(owner, bound_login, expected=expected_login)
+    if login is not None:
+        bound_login = enforce_oauth_owner_binding(owner, login, expected=expected_login)
+    else:
+        # Refresh path: keep existing stored login; legacy rows may not have a proven login.
+        bound_login = str(row["account_ref"] or "").strip()
     token_ref = row["token_ref"] or f"oauth-{uuid.uuid4().hex[:10]}"
     _store_secret(token_ref, {"access_token": access_token, "refresh_token": refresh_token,
                               "expires_at": expires_at, "login": bound_login})
