@@ -1727,3 +1727,18 @@ D4 закрыт CI clean-install + CI-канарейкой, отдельная �
 
 **Решение:** `auth.users.upsert()` использует явный `try/finally: con.close()` вместо `with db.connect()` (sqlite3 context manager не возвращает соединение в пул). Grep-аудит `with db.connect(` по `app/` — кодовых misuse не осталось.
 Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5.1.
+
+## T-4.2 / ADR-11 — Litestream репликация и restore-drill (2026-12-17)
+
+**Контекст.** Нужен доказуемо восстанавливаемый SQLite-бэкап: WAL уже включён, но до задачи не было Litestream-конфига, systemd unit и автоматизированного restore-drill.
+
+**Решение.**
+1. `deploy/litestream.yml` — конфиг репликации для `MAIS_MCP_DB_PATH` (`sync-interval: 1s` для малого RPO). DSN/credentials только через env/secret store, не в репозитории.
+2. `deploy/mais-mcp-litestream.service` — systemd unit (`litestream replicate`), `ExecStartPre` валидирует конфиг через `scripts/backup_restore_drill.py --check-config` (fail-fast, без секретов в unit).
+3. `scripts/backup_restore_drill.py` — restore-drill: консистентная копия SQLite во временный путь (sqlite backup API) → `PRAGMA integrity_check` → проверка ключевых таблиц (`users`, `connections`, `usage_events`, `schema_migrations`) → контрольные счётчики. Любая ошибка = ненулевой exit (не silent success).
+4. Флаг `MAIS_MCP_BACKUP_ENABLED`: по умолчанию включён в prod (`MAIS_MCP_ENV=prod|production`), в не-prod по умолчанию выключен. При включённом бэкапе отсутствие `LITESTREAM_REPLICA_URL` / требуемых s3-credentials (`LITESTREAM_ACCESS_KEY_ID`+`LITESTREAM_SECRET_ACCESS_KEY` или `AWS_*`) — явный fail-fast (и в prod, и при явном enable).
+5. Runbook: RPO/RTO для малого VPS, порядок restore-drill и восстановления.
+
+**Litestream version (pinned).** `v0.3.13` (benbjohnson/litestream). Причина pin: в 0.3.13 исправлен silent replication failure при смене generation/позиции реплики (ошибка могла оставлять репликацию «тихо» неработающей без явного фейла). Обновление только после повторного restore-drill на новой версии.
+
+**Риски/остаток.** Реальный Litestream binary/реплика не поднимаются в CI (drill-логика тестируется на temp sqlite/mock). Перед prod-включением нужен restore-drill на реальной реплике и контроль свежести sync (фактический RPO). `file://` реплика допустима для локального контура, но не заменяет off-host backup.

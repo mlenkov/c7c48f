@@ -1,0 +1,22 @@
+# Litestream replication config for MAIS MCP SQLite.
+# Pinned version: 0.3.13 (includes fix for silent replication failure on
+# generation change / replica position mismatch). Bump deliberately with a
+# restore-drill after upgrade.
+#
+# Secrets/DSN are injected via environment (systemd EnvironmentFile / secret
+# store). Do NOT put credentials in this file.
+#
+# Required env:
+#   MAIS_MCP_DB_PATH          - absolute path to SQLite DB
+#   LITESTREAM_REPLICA_URL    - replica DSN (e.g. s3://bucket/path or file:///...)
+# For S3-compatible replicas also provide:
+#   LITESTREAM_ACCESS_KEY_ID
+#   LITESTREAM_SECRET_ACCESS_KEY
+# (exported as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY by the unit/startup env)
+
+dbs:
+  - path: ${MAIS_MCP_DB_PATH}
+    replicas:
+      - url: ${LITESTREAM_REPLICA_URL}
+        # Sync interval keeps RPO small for a small VPS.
+        sync-interval: 1s
