@@ -98,6 +98,16 @@ class ProviderError(RuntimeError):
         self.stage = stage
 
 
+def _record_provider_error(source: str, code: str) -> None:
+    try:
+        from mcp.protocol import record_provider_error
+
+        record_provider_error(source, code)
+    except Exception:
+        # Метрики не должны ломать provider path.
+        return
+
+
 class ProviderUnavailable(ProviderError):
     """Сеть или конфигурация провайдера; исторически импортируется адаптерами."""
 
@@ -471,16 +481,19 @@ def urllib_json_request(
             if idempotent and attempt < attempts and _is_retryable_transport(exc):
                 _sleep(_backoff_seconds(attempt))
                 continue
+            _record_provider_error("yandex", err.code)
             raise err from exc
         except (TimeoutError, socket.timeout) as exc:
-            raise ProviderError(
+            err = ProviderError(
                 "provider_unavailable",
                 redact(f"{transport_label} timeout: {exc}"),
                 retryable=True,
                 status=None,
                 request_state="sent",
                 stage="provider",
-            ) from exc
+            )
+            _record_provider_error("yandex", err.code)
+            raise err from exc
     if last_err is not None:
         raise last_err
     raise ProviderError("provider_error", f"{transport_label} request failed", retryable=False, request_state="sent", stage="provider")
@@ -504,7 +517,7 @@ def map_http_error(status: int, body=None, headers=None) -> ProviderError:
             retry_after = None
         if retry_after is not None:
             details["retry_after"] = retry_after
-    return ProviderError(
+    err = ProviderError(
         code,
         redact(message),
         retryable=retryable,
@@ -513,6 +526,21 @@ def map_http_error(status: int, body=None, headers=None) -> ProviderError:
         request_state="sent",
         stage="provider",
     )
+    _record_provider_error("yandex", code)
+    try:
+        import logging, json as _json
+        from mcp.protocol import get_request_id
+        logging.getLogger(__name__).warning(_json.dumps({
+            "event": "provider.error",
+            "source": "providers.yandex.common",
+            "code": code,
+            "status": status,
+            "retryable": retryable,
+            "request_id": get_request_id(),
+        }, ensure_ascii=False, sort_keys=True))
+    except Exception:
+        pass
+    return err
 
 
 def direct_base() -> str:

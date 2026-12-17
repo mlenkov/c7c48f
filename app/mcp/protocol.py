@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
+import threading
 import time
+import uuid
 from typing import Any
 
 from auth.store import current_owner
@@ -20,27 +23,143 @@ SERVER_INFO = {"name": "mais-mcp", "version": "0.1.0"}
 
 logger = logging.getLogger(__name__)
 
+_request_id: contextvars.ContextVar[str] = contextvars.ContextVar("mcp_request_id", default="")
+
+
+def new_request_id() -> str:
+    return uuid.uuid4().hex[:16]
+
+
+def get_request_id() -> str:
+    return _request_id.get() or ""
+
+
+def set_request_id(value: str | None = None) -> str:
+    rid = str(value) if value else new_request_id()
+    _request_id.set(rid)
+    return rid
+
+
+class _Metrics:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.requests_total: dict[tuple[str, str, str], int] = {}
+        self.request_latency_ms_sum: dict[tuple[str, str], float] = {}
+        self.request_latency_ms_count: dict[tuple[str, str], int] = {}
+        self.provider_errors_total: dict[tuple[str, str], int] = {}
+        self.auth_failures_total = 0
+        self.rate_limited_total = 0
+        self.db_busy_total = 0
+
+    def _inc(self, bucket: dict, key: tuple, value: int = 1) -> None:
+        bucket[key] = bucket.get(key, 0) + value
+
+    def observe_request(self, *, tool: str, source: str, outcome: str, latency_ms: int) -> None:
+        with self._lock:
+            self._inc(self.requests_total, (tool, source, outcome))
+            self._inc(self.request_latency_ms_count, (tool, source))
+            key = (tool, source)
+            self.request_latency_ms_sum[key] = self.request_latency_ms_sum.get(key, 0.0) + float(latency_ms)
+            if outcome == "auth_error":
+                self.auth_failures_total += 1
+            if outcome.startswith("tool_error:rate_limited"):
+                self.rate_limited_total += 1
+            if outcome == "db_busy":
+                self.db_busy_total += 1
+
+    def record_provider_error(self, *, source: str, code: str) -> None:
+        with self._lock:
+            self._inc(self.provider_errors_total, (str(source or "unknown"), str(code or "provider_error")))
+
+    def record_db_busy(self) -> None:
+        with self._lock:
+            self.db_busy_total += 1
+
+    def render_prometheus(self) -> str:
+        with self._lock:
+            lines: list[str] = []
+            def emit_help_type(name: str, typ: str, help_text: str) -> None:
+                lines.append(f"# HELP {name} {help_text}")
+                lines.append(f"# TYPE {name} {typ}")
+
+            emit_help_type("mcp_requests_total", "counter", "Total MCP requests")
+            for (tool, source, outcome), value in sorted(self.requests_total.items()):
+                lines.append(f'mcp_requests_total{{tool="{_esc(tool)}",source="{_esc(source)}",outcome="{_esc(outcome)}"}} {value}')
+            if not self.requests_total:
+                lines.append('mcp_requests_total{tool="none",source="mcp.protocol",outcome="none"} 0')
+
+            emit_help_type("mcp_request_latency_ms_sum", "counter", "Total MCP request latency in milliseconds")
+            emit_help_type("mcp_request_latency_ms_count", "counter", "Total MCP request count for latency")
+            for (tool, source), value in sorted(self.request_latency_ms_sum.items()):
+                lines.append(f'mcp_request_latency_ms_sum{{tool="{_esc(tool)}",source="{_esc(source)}"}} {value}')
+                lines.append(f'mcp_request_latency_ms_count{{tool="{_esc(tool)}",source="{_esc(source)}"}} {self.request_latency_ms_count.get((tool, source), 0)}')
+            if not self.request_latency_ms_sum:
+                lines.append('mcp_request_latency_ms_sum{tool="none",source="mcp.protocol"} 0')
+                lines.append('mcp_request_latency_ms_count{tool="none",source="mcp.protocol"} 0')
+
+            emit_help_type("mcp_provider_errors_total", "counter", "Total provider errors")
+            for (source, code), value in sorted(self.provider_errors_total.items()):
+                lines.append(f'mcp_provider_errors_total{{source="{_esc(source)}",code="{_esc(code)}"}} {value}')
+            if not self.provider_errors_total:
+                lines.append('mcp_provider_errors_total{source="none",code="none"} 0')
+
+            emit_help_type("mcp_auth_failures_total", "counter", "Total auth failures")
+            lines.append(f"mcp_auth_failures_total {self.auth_failures_total}")
+            emit_help_type("mcp_rate_limited_total", "counter", "Total rate limited requests")
+            lines.append(f"mcp_rate_limited_total {self.rate_limited_total}")
+            emit_help_type("mcp_db_busy_total", "counter", "Total DB busy errors")
+            lines.append(f"mcp_db_busy_total {self.db_busy_total}")
+            return "\n".join(lines) + "\n"
+
+
+def _esc(value: str) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+METRICS = _Metrics()
+
+
+def record_provider_error(source: str, code: str) -> None:
+    METRICS.record_provider_error(source=source, code=code)
+
+
+def render_prometheus() -> str:
+    return METRICS.render_prometheus()
+
 
 def _log_call(request_id: Any, action: Any, outcome: str, started: float) -> None:
     latency_ms = int((time.monotonic() - started) * 1000)
-    logger.info(
-        "mcp.call source=%s action=%s request_id=%s outcome=%s latency_ms=%s",
-        "mcp.protocol",
-        action,
-        request_id,
-        outcome,
-        latency_ms,
-    )
+    rid = get_request_id() or str(request_id)
+    payload = {
+        "event": "mcp.call",
+        "source": "mcp.protocol",
+        "action": action,
+        "request_id": request_id,
+        "correlation_id": rid,
+        "outcome": outcome,
+        "latency_ms": latency_ms,
+        # legacy tokens kept for compatibility with existing log assertions
+        "legacy": f"source=mcp.protocol action={action} request_id={request_id} outcome={outcome} latency_ms={latency_ms}",
+    }
+    logger.info(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+    METRICS.observe_request(tool=str(action), source="mcp.protocol", outcome=outcome, latency_ms=latency_ms)
 
 
 def ok(request_id: Any, result: dict) -> dict:
-    return {"jsonrpc": "2.0", "id": request_id, "result": result}
+    resp = {"jsonrpc": "2.0", "id": request_id, "result": result}
+    rid = get_request_id()
+    if rid:
+        resp["request_id"] = rid
+    return resp
 
 
 def rpc_error(request_id: Any, code: int, message: str, data: Any = None) -> dict:
     out: dict[str, Any] = {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
     if data is not None:
         out["error"]["data"] = data
+    rid = get_request_id()
+    if rid:
+        out["request_id"] = rid
     return out
 
 
@@ -60,6 +179,9 @@ def _tool_error_result(exc: ToolError, tool_name: str) -> dict:
     details["retryable"] = bool(retryable)
     details.setdefault("requestState", "not_sent")
     details.setdefault("stage", "validation")
+    rid = get_request_id()
+    if rid:
+        details.setdefault("request_id", rid)
     payload = {
         "error": {**exc.as_dict(), "details": details},
         "tool": tool_name,
@@ -71,6 +193,8 @@ def _tool_error_result(exc: ToolError, tool_name: str) -> dict:
             limitations=["Предсказуемая ошибка контракта, данные провайдера не запрашивались"],
         ),
     }
+    if rid:
+        payload["request_id"] = rid
     return _text_result(payload, is_error=True)
 
 
@@ -83,7 +207,7 @@ def _call_tool(params: dict, owner: str | None = None, token_scope: str | None =
     arguments = params.get("arguments", {})
     # Владелец приходит из проверенного транспорта (Bearer-токен HTTP или env
     # stdio). Env-значение читается только когда транспорт его не передал.
-    ctx = {"owner": owner or current_owner(), "token_scope": token_scope}
+    ctx = {"owner": owner or current_owner(), "token_scope": token_scope, "request_id": get_request_id()}
     # Анти-abuse: лимит на владельца действует до валидации и провайдера,
     # чтобы поток запросов к провайдеру тоже не проходил бесплатно.
     # Discovery-инструменты локальны и не расходуют внешние квоты.
@@ -95,30 +219,32 @@ def _call_tool(params: dict, owner: str | None = None, token_scope: str | None =
     return _text_result(result)
 
 
-def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = None) -> dict | None:
+def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = None, request_id: str | None = None) -> dict | None:
     """Возвращает ответ JSON-RPC или None для уведомлений.
 
     ``owner`` — владелец, уже аутентифицированный транспортом (HTTP Bearer).
     Без него используется ``MAIS_MCP_OWNER`` (stdio/тесты).
     """
     if not isinstance(payload, dict):
+        set_request_id(request_id)
         return rpc_error(None, -32600, "Invalid Request")
-    request_id = payload.get("id")
+    rid = set_request_id(request_id)
+    rpc_id = payload.get("id")
     method = payload.get("method")
     params = payload.get("params", {})
 
     if not isinstance(method, str):
-        return rpc_error(request_id, -32600, "Invalid Request: method must be a string")
+        return rpc_error(rpc_id, -32600, "Invalid Request: method must be a string")
 
     # Уведомления не требуют ответа.
-    if request_id is None:
+    if rpc_id is None:
         return None
 
     if method == "initialize":
         if not isinstance(params, dict):
-            return rpc_error(request_id, -32602, "Invalid params")
+            return rpc_error(rpc_id, -32602, "Invalid params")
         return ok(
-            request_id,
+            rpc_id,
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {"listChanged": False}},
@@ -127,36 +253,58 @@ def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = N
         )
 
     if method == "ping":
-        return ok(request_id, {})
+        return ok(rpc_id, {})
 
     if method == "tools/list":
-        return ok(request_id, {"tools": TOOL_DEFINITIONS})
+        return ok(rpc_id, {"tools": TOOL_DEFINITIONS})
 
     if method == "tools/call":
         tool_name = params.get("name") if isinstance(params, dict) else "unknown"
         started = time.monotonic()
         try:
-            result = ok(request_id, _call_tool(params, owner=owner, token_scope=token_scope))
-            _log_call(request_id, tool_name, "ok", started)
+            result = ok(rpc_id, _call_tool(params, owner=owner, token_scope=token_scope))
+            _log_call(rpc_id, tool_name, "ok", started)
             return result
         except ToolError as exc:
-            _log_call(request_id, tool_name, f"tool_error:{exc.code}", started)
-            return ok(request_id, _tool_error_result(exc, tool_name))
+            _log_call(rpc_id, tool_name, f"tool_error:{exc.code}", started)
+            return ok(rpc_id, _tool_error_result(exc, tool_name))
         except AuthError:
-            _log_call(request_id, tool_name, "auth_error", started)
-            return rpc_error(request_id, -32001, "Unauthorized")
-        except Exception:
+            _log_call(rpc_id, tool_name, "auth_error", started)
+            return rpc_error(rpc_id, -32001, "Unauthorized")
+        except Exception as exc:
+            if _is_db_busy(exc):
+                METRICS.record_db_busy()
+                outcome = "db_busy"
+            else:
+                outcome = "internal_error"
+            _lat = int((time.monotonic() - started) * 1000)
             logger.exception(
-                "mcp.call source=%s action=%s request_id=%s outcome=%s latency_ms=%s",
-                "mcp.protocol",
-                tool_name,
-                request_id,
-                "internal_error",
-                int((time.monotonic() - started) * 1000),
+                json.dumps(
+                    {
+                        "event": "mcp.call",
+                        "source": "mcp.protocol",
+                        "action": tool_name,
+                        "request_id": rpc_id,
+                        "correlation_id": rid,
+                        "outcome": outcome,
+                        "latency_ms": _lat,
+                        "legacy": f"source=mcp.protocol action={tool_name} request_id={rpc_id} outcome={outcome} latency_ms={_lat}",
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                )
             )
-            return rpc_error(request_id, -32603, "Internal error")
+            METRICS.observe_request(tool=str(tool_name), source="mcp.protocol", outcome=outcome, latency_ms=int((time.monotonic() - started) * 1000))
+            return rpc_error(rpc_id, -32603, "Internal error")
 
     if method in ("resources/list", "prompts/list"):
-        return ok(request_id, {"resources": []} if method.startswith("resources") else {"prompts": []})
+        return ok(rpc_id, {"resources": []} if method.startswith("resources") else {"prompts": []})
 
-    return rpc_error(request_id, -32601, "Method not found", {"method": method})
+    return rpc_error(rpc_id, -32601, "Method not found", {"method": method})
+
+
+def _is_db_busy(exc: BaseException) -> bool:
+    # sqlite3.OperationalError("database is locked") / busy
+    msg = str(exc).lower()
+    name = type(exc).__name__.lower()
+    return "locked" in msg or "database is busy" in msg or "db_busy" in name
