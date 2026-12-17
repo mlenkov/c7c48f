@@ -6,10 +6,10 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from storage import db
+from storage import telemetry_health as _th
 
-FAILURES = ("provider_unavailable", "provider_error", "timeout", "internal_error",
-            "error", "exception", "failed", "reauth_required", "quota_exceeded",
-            "forbidden", "conflict", "not_found")
+# Совместимость для reports.public_data и существующих тестов.
+FAILURES = _th.FAILURES
 
 SOURCE_LABELS = {
     "direct": "Яндекс Директ",
@@ -28,6 +28,7 @@ def _ago(hours: int) -> str:
 
 
 def _last(source: str) -> tuple[str | None, str | None]:
+    # Совместимый helper: "последний" без окна (для старых потребителей).
     ok = db.query_one(
         "SELECT at FROM audit_events WHERE outcome='ok' AND action_id LIKE ? ORDER BY id DESC LIMIT 1",
         (source + ".%",),
@@ -52,29 +53,77 @@ def _has_credential(source: str) -> bool:
     return source == "wordstat" and bool(os.environ.get("YANDEX_FOLDER_ID", "").strip())
 
 
-def sources() -> list[dict]:
-    live = {x.strip() for x in os.environ.get("MAIS_MCP_LIVE_SOURCES", "").split(",") if x.strip()}
-    backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND", "fixture")
+_STATE_NOTE = {
+    "not_checked": "Нет данных в окне наблюдения (не проверено)",
+    "unknown": "Состояние не определено",
+    "ok": "Успешные чтения в окне наблюдения",
+    "degraded": "В окне наблюдения есть ошибки провайдера",
+    "error": "Последние чтения в окне завершились ошибкой",
+    "disabled": "Источник выключен",
+}
+
+_CONFIG_NOTE = {
+    "not_required": "Подключение не требуется",
+    "not_configured": "Конфигурация/OAuth не настроены",
+    "configured": "Конфигурация сохранена",
+    "oauth": "OAuth настроен",
+}
+
+
+def sources(window_hours: int = _th.DEFAULT_WINDOW_HOURS) -> list[dict]:
+    """Пер-источниковый статус (без owner/секретов/connection_id)."""
     rows = []
-    for code, label in SOURCE_LABELS.items():
-        is_live = backend == "live" or code in live
+    for item in _th.source_statuses(window_hours=window_hours):
+        code = item["source"]
+        mode = item["backend_mode"]
+        config = item["oauth_config_state"]
+        state = item["health_state"]
+        last_ok = item["last_successful_read_at"]
+        last_err = item["last_error_class"]
+        # Совместимость: существующие тесты патчат _has_credential().
         credential = _has_credential(code)
-        ok_at, err_at = _last(code)
-        if not is_live:
-            state, note = "demo", "Демо-данные (fixture)"
-        elif not credential:
-            state, note = "blocked", "Нет credential: подключение не настроено"
-        elif err_at and ok_at is None:
-            state, note = "blocked", "Доступ не подтверждён: последний вызов завершился ошибкой"
-        elif err_at and err_at > ok_at:
-            state, note = "degraded", "Последний вызов завершился ошибкой"
-        elif ok_at and ok_at >= _ago(24):
-            state, note = "operational", "Успешные вызовы за 24 часа"
-        else:
-            state, note = "blocked", "Нет успешных вызовов за 24 часа"
-        rows.append({"code": code, "label": label, "live": is_live,
-                     "credential": credential, "state": state,
-                     "note": note, "last_ok": ok_at, "last_error": err_at})
+        if not credential and config in {"configured", "oauth"}:
+            config = "not_configured"
+        if config == "not_required":
+            credential = True
+
+        # Live без подтверждённой конфигурации — не "ok".
+        if mode == "live" and not credential and state in {"ok", "operational"}:
+            state = "blocked"
+        elif mode == "live" and not credential and state in {"not_checked", "unknown"}:
+            # Нет конфига и нет данных — блокирован/ожидает настройку.
+            state = "blocked"
+
+        # Совместимое имя для "ok".
+        if state == "ok":
+            state = "operational"
+
+        note = _STATE_NOTE.get(state, "Состояние не определено")
+        # Уточняем note контекстом конфигурации (без раскрытия владельца).
+        if state == "blocked" and not credential:
+            note = "Нет credential: подключение не настроено"
+        elif state == "blocked":
+            note = "Доступ не подтверждён"
+        elif state == "not_checked" and config == "not_configured":
+            note = "Нет данных: конфигурация/OAuth не настроены"
+        elif state == "not_checked" and mode == "fixture":
+            note = "Нет данных в окне (fixture-режим, не проверено)"
+        rows.append({
+            "code": code,
+            "label": item["label"],
+            "live": mode == "live",
+            "backend_mode": mode,
+            "credential": credential,
+            "oauth_config_state": config,
+            "oauth_config_note": _CONFIG_NOTE.get(config, config),
+            "state": state,
+            "note": note,
+            "last_ok": last_ok,
+            "last_error": item["last_error_at"],
+            "last_error_class": last_err,
+            "window_hours": item["window_hours"],
+            "window_counts": item["window_counts"],
+        })
     return rows
 
 
@@ -173,29 +222,38 @@ def incidents(days: int = 90, limit: int = 10) -> list[dict]:
     return [{"date": r["d"], "event": r["event"], "count": r["n"]} for r in rows]
 
 
-def overview() -> dict:
-    rows = sources()
-    degraded = [r for r in rows if r["state"] == "degraded"]
+def overview(window_hours: int = _th.DEFAULT_WINDOW_HOURS) -> dict:
+    rows = sources(window_hours=window_hours)
+    degraded = [r for r in rows if r["state"] in {"degraded", "error"}]
     blocked = [r for r in rows if r["state"] == "blocked"]
+    not_checked = [r for r in rows if r["state"] in {"not_checked", "unknown"}]
+    oks = [r for r in rows if r["state"] in {"ok", "operational"}]
     live = [r for r in rows if r["live"]]
     if degraded:
         level, title = "degraded", "Есть деградация"
         text = "Часть источников отвечает с ошибками — подробности в списке ниже."
     elif blocked:
         level, title = "blocked", "Часть источников ждёт доступ"
-        text = ("Платформа работает, но у части live-источников нет подтверждённого "
+        text = ("Платформа работает, но у части источников нет подтверждённого "
                 "доступа — подробности в списке ниже.")
-    elif live:
-        demo = [r for r in rows if r["state"] == "demo"]
+    elif oks and not not_checked:
         level, title = "operational", "Все системы работают"
-        text = ("Платформа работает. Часть источников в демо-режиме." if demo
-                else "Платформа и подключённые источники работают штатно.")
+        text = "Источники отвечают успешно в окне наблюдения."
+    elif oks:
+        level, title = "operational", "Часть источников работает"
+        text = "Есть успешные чтения, но по части источников данных в окне нет."
+    elif not_checked and len(not_checked) == len(rows):
+        # Нет наблюдений — не заявляем "ok".
+        level, title = "unknown", "Нет данных наблюдения"
+        text = ("За окно наблюдения нет подтверждённых успешных чтений. "
+                "Статус источников не проверен.")
     else:
-        level, title = "operational", "Платформа работает"
-        text = "Веб-интерфейс и MCP API доступны. Источники работают в демо-режиме."
+        level, title = "unknown", "Статус не подтверждён"
+        text = "Недостаточно данных для подтверждения статуса источников."
     first = db.query_one("SELECT MIN(at) at FROM audit_events WHERE owner IS NOT NULL")
     return {"level": level, "title": title, "text": text, "sources": rows,
             "incidents": incidents(), "recent": recent_incidents(),
             "active": active_incident(), "history": history(),
             "since": first["at"] if first else None,
+            "window_hours": window_hours,
             "updated": _now().replace(microsecond=0).isoformat().replace("+00:00", "Z")}

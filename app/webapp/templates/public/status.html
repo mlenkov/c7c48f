@@ -1,9 +1,9 @@
 {% extends "layouts/status.html" %}
 {% block content %}
-<p class="status-eyebrow status-eyebrow-{{ level }}"><span class="status-dot-status status-{{ level }}"></span>{% if level == 'degraded' %}ДЕГРАДАЦИЯ{% elif level == 'blocked' %}ОЖИДАЕТ ДОСТУП{% else %}РАБОТАЕТ{% endif %}</p>
+<p class="status-eyebrow status-eyebrow-{{ level }}"><span class="status-dot-status status-{{ level }}"></span>{% if level == 'degraded' %}ДЕГРАДАЦИЯ{% elif level == 'blocked' %}ОЖИДАЕТ ДОСТУП{% elif level in ['unknown', 'not_checked'] %}НЕТ ДАННЫХ{% else %}РАБОТАЕТ{% endif %}</p>
 <h1 class="status-hero-title">{{ title }}</h1>
 <p class="status-hero-sub">{{ text }}</p>
-<p class="status-updated">Обновлено {{ updated }}</p>
+<p class="status-updated">Обновлено {{ updated }} · окно наблюдения: {{ window_hours or 24 }} ч</p>
 {% if active %}<div class="status-banner"><span class="status-banner-icon">▲</span><span class="status-banner-title">{{ active.title }}</span>
 <span class="status-banner-meta">НАЧАЛО {{ active.start_time }} UTC · {{ active.minutes }} МИН</span></div>{% endif %}
 <section class="status-group">
@@ -12,17 +12,30 @@
 {% for row in platform %}
 <div class="status-row"><div class="status-row-copy"><b>{{ row.name }}</b><span>{{ row.note }}</span></div>
 <div class="status-bars">{% for day in row.bars %}<i class="status-bar status-{{ day.state }}" title="{{ day.date }} · {{ day.label }}"></i>{% endfor %}</div>
-<div class="status-state"><span class="status-dot-status status-operational"></span>Работает</div></div>
+<div class="status-state status-state-{{ row.state }}"><span class="status-dot-status status-{{ row.state }}"></span>{{ row.state_label }}</div></div>
 {% endfor %}
 </section>
 <section class="status-group">
 <div class="status-group-head"><span class="status-group-name">ИСТОЧНИКИ ДАННЫХ</span>
 <span class="status-axis"><span>90 дней назад</span><span>Сейчас</span></span></div>
 {% for row in sources %}
-<div class="status-row"><div class="status-row-copy"><b>{{ row.label }}</b><span>{{ row.note }}</span></div>
-<div class="status-bars">{% for day in row.bars %}<i class="status-bar status-{{ day.state }}" title="{{ day.date }} · {{ day.label }}"></i>{% endfor %}</div>
-<div class="status-state status-state-{{ row.state }}"><span class="status-dot-status status-{{ row.state }}"></span>{{ row.state_label }}
-<span class="status-metric">{{ row.metric }}</span></div></div>
+<div class="status-row" data-source-row="{{ row.code }}">
+  <div class="status-row-copy">
+    <b>{{ row.label }}</b>
+    <span>{{ row.note }}</span>
+    <span class="status-source-meta">
+      Режим: <code data-field="backend_mode">{{ row.backend_mode }}</code>
+      · OAuth/конфиг: <code data-field="oauth_config_state">{{ row.oauth_config_state }}</code>
+      · Последний успех: <code data-field="last_successful_read">{{ row.last_successful_read }}</code>
+      · Класс ошибки: <code data-field="last_error_class">{{ row.last_error_class }}</code>
+    </span>
+  </div>
+  <div class="status-bars">{% for day in row.bars %}<i class="status-bar status-{{ day.state }}" title="{{ day.date }} · {{ day.label }}"></i>{% endfor %}</div>
+  <div class="status-state status-state-{{ row.state }}">
+    <span class="status-dot-status status-{{ row.state }}"></span>{{ row.state_label }}
+    <span class="status-metric">{{ row.metric }}</span>
+  </div>
+</div>
 {% endfor %}
 </section>
 <div class="status-legend">
@@ -46,10 +59,10 @@
 <section class="status-about">
 <div><p class="status-eyebrow">Об этой странице</p><h2>Как мы измеряем</h2></div>
 <div class="status-faq">
-<details><summary>Что вы мониторите?</summary><p>Доступность веб-интерфейса, MCP API (<code>/mcp</code>) и Status API (<code>/healthz</code>), а также четыре источника: Яндекс Директ, Метрика, Wordstat и Callibri.</p></details>
-<details><summary>Что означают цвета?</summary><p>Зелёный — успешные вызовы за день, жёлтый — были сбои провайдера, красный — день без успешных ответов, серый — данных нет.</p></details>
-<details><summary>Почему нет процентов uptime?</summary><p>История наблюдений с {{ since }}. До этой даты на полосах — «нет данных». Мы показываем только фактические события журнала.</p></details>
-<details><summary>Как считаются инциденты?</summary><p>Инцидент — запись журнала с ошибкой провайдера: <code>provider_unavailable</code>, таймаут, внутренняя ошибка.</p></details>
+<details><summary>Что вы мониторите?</summary><p>Доступность веб-интерфейса, MCP API (<code>/mcp</code>) и Status API (<code>/healthz</code>), а также четыре источника: Яндекс Директ, Метрика, Wordstat и Callibri. Для каждого источника показываем режим бэкенда (live/fixture/disabled), состояние OAuth/конфига (без секретов), время последнего успешного чтения и класс последней ошибки.</p></details>
+<details><summary>Что означают статусы?</summary><p>«Не проверено / Нет данных» — за окно наблюдения нет событий, поэтому мы не показываем «ok». «Работает» — были успешные чтения в окне. «Деградация/Ошибка» — в окне есть ошибки провайдера. «Ожидает доступ» — доступ/конфигурация не подтверждены.</p></details>
+<details><summary>Какое окно агрегации?</summary><p>Текущее состояние источника агрегируется по audit/telemetry событиям за последние {{ window_hours or 24 }} часа. История на полосах — фактические дневные события за 90 дней.</p></details>
+<details><summary>Показываются ли секреты или чужие данные?</summary><p>Нет. Страница показывает только агрегаты: режим, класс ошибки, время последнего успеха, состояние конфигурации. Токены, account_id, connection_id и owner-данные не публикуются.</p></details>
 <details><summary>Можно читать статус программно?</summary><p>Да: <code>GET /healthz</code> возвращает JSON с состоянием сервиса.</p></details>
 </div>
 </section>

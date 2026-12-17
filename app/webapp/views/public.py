@@ -21,9 +21,10 @@ from webapp.security import current_owner
 bp = Blueprint("public", __name__)
 
 MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
-STATE_LABELS = {"operational": "Работает", "degraded": "Деградация",
-                "unknown": "Нет данных", "outage": "Сбой", "demo": "Демо-данные",
-                "blocked": "Ожидает доступ"}
+STATE_LABELS = {"operational": "Работает", "ok": "Работает", "degraded": "Деградация",
+                "error": "Ошибка", "unknown": "Нет данных", "not_checked": "Не проверено",
+                "outage": "Сбой", "demo": "Демо-данные",
+                "blocked": "Ожидает доступ", "disabled": "Отключено"}
 
 
 def _base() -> str:
@@ -65,27 +66,51 @@ def status_context() -> dict:
         return [{"date": d, "state": states.get(d, "unknown"),
                  "label": STATE_LABELS.get(states.get(d, "unknown"), "")} for d in days]
 
+    # Платформа: не заявляем "ok" без данных.
+    has_any_data = bool(snap.get("since"))
+    platform_state = "operational" if has_any_data else "not_checked"
+    platform_label = STATE_LABELS[platform_state]
     platform = [
         {"name": "Веб-интерфейс", "note": "Кабинет и публичные страницы",
-         "bars": bars(snap["history"]["platform"])},
+         "bars": bars(snap["history"]["platform"]), "state": platform_state,
+         "state_label": platform_label},
         {"name": "MCP API", "note": "POST /mcp · Streamable HTTP",
-         "bars": bars(snap["history"]["platform"])},
+         "bars": bars(snap["history"]["platform"]), "state": platform_state,
+         "state_label": platform_label},
         {"name": "Status API", "note": "GET /healthz · JSON",
-         "bars": bars(snap["history"]["platform"])},
+         "bars": bars(snap["history"]["platform"]), "state": platform_state,
+         "state_label": platform_label},
     ]
     sources = []
     for s in snap["sources"]:
-        if s["state"] == "demo":
-            metric = "fixture · без живых вызовов"
+        last_ok = s.get("last_ok")
+        last_err_class = s.get("last_error_class")
+        mode = s.get("backend_mode") or ("live" if s.get("live") else "fixture")
+        if s["state"] in {"not_checked", "unknown"}:
+            metric = "нет данных в окне"
+        elif s["state"] in {"degraded", "error"}:
+            metric = f"ошибка: {last_err_class}" if last_err_class else "ошибка провайдера"
+        elif s["state"] == "ok":
+            metric = "последний успех: " + _relative(last_ok)
         elif s["state"] == "blocked":
-            metric = "live-доступ не подтверждён"
-        elif s["live"]:
-            metric = "последний успех: " + _relative(s.get("last_ok"))
+            metric = "доступ не подтверждён"
         else:
-            metric = ""
-        sources.append({"label": s["label"], "note": s["note"], "state": s["state"],
-                        "state_label": STATE_LABELS[s["state"]], "metric": metric,
-                        "bars": bars(snap["history"]["sources"].get(s["code"], {}))})
+            metric = "нет данных в окне"
+        sources.append({
+            "code": s.get("code"),
+            "label": s["label"],
+            "note": s["note"],
+            "state": s["state"],
+            "state_label": STATE_LABELS.get(s["state"], s["state"]),
+            "metric": metric,
+            "backend_mode": mode,
+            "last_successful_read": last_ok or "—",
+            "last_error_class": last_err_class or "—",
+            "oauth_config_state": s.get("oauth_config_state") or "not_configured",
+            "oauth_config_note": s.get("oauth_config_note") or "",
+            "window_hours": s.get("window_hours") or snap.get("window_hours"),
+            "bars": bars(snap["history"]["sources"].get(s["code"], {})),
+        })
     active = None
     if snap.get("active") and snap["level"] == "degraded":
         a = snap["active"]
@@ -98,7 +123,8 @@ def status_context() -> dict:
     return {"level": snap["level"], "title": snap["title"], "text": snap["text"],
             "updated": snap["updated"][:19].replace("T", " "), "platform": platform,
             "sources": sources, "active": active, "incidents": incidents,
-            "since": since, "base": _base()}
+            "since": since, "window_hours": snap.get("window_hours"),
+            "base": _base()}
 
 
 def _series_cards(totals: dict, labels: dict) -> list[dict]:
