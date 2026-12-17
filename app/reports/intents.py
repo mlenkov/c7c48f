@@ -75,9 +75,12 @@ class IntentStore:
         транзакции: сбой между INSERT'ами не оставляет intent-сироту, а
         конкурентный prepare с тем же ключом видит закоммиченную строку и
         возвращает её с ``created=False`` вместо ``KeyError``/гонки.
+        Повтор того же ключа с другим payload (summary_hash отличается)
+        отклоняется как conflict: иначе клиент мог бы исполнить старый план.
         """
         intent_id = str(uuid.uuid4())
         plan = {"action_id": action_id, "connection_id": connection_id, "input": arguments}
+        new_hash = summary_hash(plan)
         now_dt = _now_dt()
         now = now_dt.isoformat().replace("+00:00", "Z")
         expires_at = _expires_at(now_dt)
@@ -89,18 +92,28 @@ class IntentStore:
                 ).fetchone()
                 if existing is not None:
                     intent_id = existing["intent_id"]
-                    created = False
-                else:
-                    con.execute(
-                        "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,expires_at)"
-                        " VALUES(?,?,?,?,?,?,?,?,?,?)",
-                        (intent_id, owner, action_id, connection_id, "prepared", canonical_plan(plan), summary_hash(plan), now, now, expires_at),
-                    )
-                    con.execute(
-                        "INSERT INTO idempotency(owner,action_id,idem_key,intent_id) VALUES(?,?,?,?)",
-                        (owner, action_id, idempotency_key, intent_id),
-                    )
-                    created = True
+                    row = con.execute(
+                        "SELECT * FROM intents WHERE intent_id=? AND owner=?",
+                        (intent_id, owner),
+                    ).fetchone()
+                    if row is None:
+                        raise intent_not_found(intent_id)
+                    if row["summary_hash"] != new_hash:
+                        raise conflict(
+                            "Idempotency key was already used with a different payload.",
+                        )
+                    return _row_to_intent(row), False
+
+                con.execute(
+                    "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,expires_at)"
+                    " VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (intent_id, owner, action_id, connection_id, "prepared", canonical_plan(plan), new_hash, now, now, expires_at),
+                )
+                con.execute(
+                    "INSERT INTO idempotency(owner,action_id,idem_key,intent_id) VALUES(?,?,?,?)",
+                    (owner, action_id, idempotency_key, intent_id),
+                )
+                created = True
         except sqlite3.IntegrityError:
             # Другой путь мог записать тот же ключ вне write_transaction:
             # транзакция уже откатилась (сироты нет), читаем победителя.
@@ -110,7 +123,12 @@ class IntentStore:
             )
             if row is None:
                 raise
-            return self.get(row["intent_id"], owner), False
+            existing_intent = self.get(row["intent_id"], owner)
+            if existing_intent["summary_hash"] != new_hash:
+                raise conflict(
+                    "Idempotency key was already used with a different payload.",
+                )
+            return existing_intent, False
         return self.get(intent_id, owner), created
 
     def get(self, intent_id: str, owner: str) -> dict:
