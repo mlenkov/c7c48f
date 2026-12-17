@@ -239,6 +239,25 @@ def not_found(message: str) -> ToolError:
     )
 
 
+def intent_expired(intent_id: str) -> ToolError:
+    return ToolError(
+        "intent_expired",
+        "Prepared intent has expired; prepare the action again.",
+        "Call execute_action with mode=prepare to create a new intent.",
+        {"intent_id": intent_id, "retryable": False},
+    )
+
+
+def invalid_state(message: str, *, details: dict | None = None) -> ToolError:
+    payload = {"retryable": False, **(details or {})}
+    return ToolError(
+        "invalid_state",
+        message,
+        "Check intent status and retry from the correct step.",
+        payload,
+    )
+
+
 def mode_not_allowed(action_id: str, mode: str) -> ToolError:
     return ToolError(
         "mode_not_allowed",

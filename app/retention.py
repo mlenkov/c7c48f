@@ -11,8 +11,8 @@
 * ``knowledge_grants`` — все строки с ``expires_at < now`` (TTL задаётся при
   выдаче знания, отдельного срока нет);
 * ``MAIS_MCP_RETENTION_INTENTS_DAYS`` — ``intents`` в терминальном статусе
-  (90 дней). ``prepared``/``confirmed`` не удаляются никогда: это активные
-  операции, ожидающие подтверждения или выполнения;
+  (90 дней) и истёкшие ``prepared``/``confirmed`` (``expires_at < now``);
+
 * ``MAIS_MCP_RETENTION_IDEMPOTENCY_DAYS`` — ``idempotency`` (90 дней). У
   таблицы нет собственного времени, поэтому возраст берётся у связанного
   intent'а по ``created_at``;
@@ -143,6 +143,7 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
     )
 
     placeholders = ",".join("?" for _ in TERMINAL_INTENT_STATUSES)
+    now_iso = _iso(now)
     return [
         (
             "oauth_states",
@@ -160,21 +161,24 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
             "knowledge_grants",
             "knowledge_grants",
             "expires_at < ?",
-            (_iso(now),),
+            (now_iso,),
         ),
         (
             "idempotency",
             "idempotency",
             "intent_id IN (SELECT intent_id FROM intents"
-            " WHERE COALESCE(NULLIF(created_at,''), NULLIF(updated_at,'')) < ?)",
-            (idempotency_cutoff,),
+            " WHERE COALESCE(NULLIF(created_at,''), NULLIF(updated_at,'')) < ?)"
+            " OR intent_id IN (SELECT intent_id FROM intents"
+            " WHERE status IN ('prepared','confirmed') AND expires_at IS NOT NULL AND expires_at != '' AND expires_at < ?)",
+            (idempotency_cutoff, now_iso),
         ),
         (
             "intents",
             "intents",
-            f"status IN ({placeholders})"
-            " AND COALESCE(NULLIF(updated_at,''), NULLIF(created_at,'')) < ?",
-            (*TERMINAL_INTENT_STATUSES, intents_cutoff),
+            f"(status IN ({placeholders})"
+            " AND COALESCE(NULLIF(updated_at,''), NULLIF(created_at,'')) < ?)"
+            " OR (status IN ('prepared','confirmed') AND expires_at IS NOT NULL AND expires_at != '' AND expires_at < ?)",
+            (*TERMINAL_INTENT_STATUSES, intents_cutoff, now_iso),
         ),
         (
             "audit_events",
