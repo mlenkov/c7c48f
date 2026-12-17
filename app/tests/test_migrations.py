@@ -90,7 +90,7 @@ class FreshDatabaseTest(MigrationsTestCase):
     def test_fresh_db_applies_baseline(self):
         db.query_one("SELECT 1 AS n")
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
         row = con.execute(
             "SELECT name FROM schema_migrations WHERE version=2"
         ).fetchone()
@@ -100,7 +100,7 @@ class FreshDatabaseTest(MigrationsTestCase):
         ).fetchone()
         self.assertEqual(row[0], "query-indexes")
         self.assertTrue(EXPECTED_TABLES <= self._tables(con))
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._user_version(con), 7)
 
     def test_baseline_records_applied_at(self):
         db.query_one("SELECT 1 AS n")
@@ -122,7 +122,7 @@ class FreshDatabaseTest(MigrationsTestCase):
         registry = list(migrations.MIGRATIONS) + [Migration(9, "probe", up)]
         self.assertEqual(migrations.apply_pending(con, registry), [9])
         self.assertEqual(self._user_version(con), 9)
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 9])
 
 
 class LegacyDatabaseTest(MigrationsTestCase):
@@ -145,14 +145,15 @@ class LegacyDatabaseTest(MigrationsTestCase):
         con = self._raw()
         # Только таблицы: baseline не должен повторять DDL. Индексная
         # миграция 3 штатно дополняет схему, миграция 5 удаляет мёртвую
-        # ``sessions`` — они здесь не проверяются.
+        # ``sessions``, миграция 7 добавляет колонку в ``intents`` — они
+        # здесь не проверяются.
         before = {
             (row[0], row[1])
             for row in con.execute(
                 "SELECT name, sql FROM sqlite_master"
                 " WHERE type='table' ORDER BY name"
             )
-            if row[0] != "sessions"
+            if row[0] not in {"sessions", "intents"}
         }
         # executescript — единственный путь DDL схемы; на legacy-БД он не
         # должен вызываться даже внутри baseline-транзакции.
@@ -173,11 +174,11 @@ class LegacyDatabaseTest(MigrationsTestCase):
                 "SELECT name, sql FROM sqlite_master"
                 " WHERE type='table' ORDER BY name"
             )
-            if row[0] != "schema_migrations"
+            if row[0] not in {"schema_migrations", "intents"}
         }
         self.assertEqual(after, before)
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
+        self.assertEqual(self._user_version(con), 7)
         self.assertTrue(EXPECTED_TABLES <= self._tables(con))
 
     def test_legacy_adoption_runs_pending_migrations_after_baseline(self):
@@ -193,11 +194,11 @@ class LegacyDatabaseTest(MigrationsTestCase):
             con.execute("CREATE TABLE probe_after_baseline(x INTEGER)")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(7, "after-baseline", up)
+            Migration(9, "after-baseline", up)
         ]
-        self.assertEqual(migrations.apply_pending(con, registry), [7])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
-        self.assertEqual(self._user_version(con), 7)
+        self.assertEqual(migrations.apply_pending(con, registry), [9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 9])
+        self.assertEqual(self._user_version(con), 9)
         self.assertIn("probe_after_baseline", self._tables(con))
 
 
@@ -245,9 +246,9 @@ class NewerSchemaTest(MigrationsTestCase):
         self.assertEqual(script.call_count, 0)
 
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
         self.assertIn("schema_migrations", self._tables(con))
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._user_version(con), 7)
 
     def test_newer_database_is_rejected_without_side_effects(self):
         self._build_legacy_db(7)
@@ -297,15 +298,15 @@ class IdempotencyTest(MigrationsTestCase):
         self.assertEqual(init.call_count, 0)
         self.assertEqual(run.call_count, 0)
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
+        self.assertEqual(self._user_version(con), 7)
 
     def test_apply_pending_twice_is_noop(self):
         db.query_one("SELECT 1 AS n")
         con = db.connect()
         self.addCleanup(con.close)
         self.assertEqual(migrations.apply_pending(con), [])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
 
 
 class FailingMigrationTest(MigrationsTestCase):
@@ -320,7 +321,7 @@ class FailingMigrationTest(MigrationsTestCase):
             raise RuntimeError("boom")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(7, "explode", explode)
+            Migration(9, "explode", explode)
         ]
         con = db.connect()
         self.addCleanup(con.close)
@@ -328,38 +329,38 @@ class FailingMigrationTest(MigrationsTestCase):
             migrations.apply_pending(con, registry)
 
         message = str(ctx.exception)
-        self.assertIn("7", message)
+        self.assertIn("9", message)
         self.assertIn("explode", message)
-        self.assertEqual(ctx.exception.version, 7)
+        self.assertEqual(ctx.exception.version, 9)
         self.assertEqual(ctx.exception.name, "explode")
 
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
         self.assertNotIn("rollback_probe", self._tables(con))
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._user_version(con), 7)
 
     def test_failure_blocks_later_migrations(self):
         db.query_one("SELECT 1 AS n")
         executed: list[int] = []
 
         def bad(con):
-            executed.append(7)
+            executed.append(9)
             raise RuntimeError("boom")
 
         def later(con):
-            executed.append(8)
+            executed.append(10)
             con.execute("CREATE TABLE later_probe(x INTEGER)")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(7, "bad", bad),
-            Migration(8, "later", later),
+            Migration(9, "bad", bad),
+            Migration(10, "later", later),
         ]
         con = db.connect()
         self.addCleanup(con.close)
         with self.assertRaises(MigrationError):
             migrations.apply_pending(con, registry)
 
-        self.assertEqual(executed, [7])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(executed, [9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
         self.assertNotIn("later_probe", self._tables(con))
 
 
@@ -424,18 +425,18 @@ class DownMigrationTest(MigrationsTestCase):
             con.execute("DROP TABLE feature_probe")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(7, "feature", up, down)
+            Migration(9, "feature", up, down)
         ]
         con = db.connect()
         self.addCleanup(con.close)
-        self.assertEqual(migrations.apply_pending(con, registry), [7])
+        self.assertEqual(migrations.apply_pending(con, registry), [9])
         self.assertIn("feature_probe", self._tables(con))
-        self.assertEqual(self._user_version(con), 7)
+        self.assertEqual(self._user_version(con), 9)
 
-        self.assertEqual(migrations.revert(con, 7, registry), 7)
+        self.assertEqual(migrations.revert(con, 9, registry), 9)
         self.assertNotIn("feature_probe", self._tables(con))
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
+        self.assertEqual(self._user_version(con), 7)
 
     def test_revert_without_down_raises(self):
         db.query_one("SELECT 1 AS n")
@@ -445,7 +446,7 @@ class DownMigrationTest(MigrationsTestCase):
             migrations.revert(con, 2)
         self.assertEqual(ctx.exception.version, 2)
         self.assertIn("baseline", str(ctx.exception))
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7])
 
 
 class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase):
@@ -477,7 +478,7 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
     def test_clears_fabricated_logins_and_keeps_real_ones(self):
         con = self._raw()
         without_six = [m for m in migrations.MIGRATIONS if m.version != 6]
-        self.assertEqual(migrations.apply_pending(con, without_six), [2, 3, 4, 5])
+        self.assertEqual(migrations.apply_pending(con, without_six), [2, 3, 4, 5, 7])
         self._seed(con)
 
         self.assertEqual(migrations.apply_pending(con), [6])
@@ -493,7 +494,7 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
         # Реальный логин и не-Direct источник не трогаются.
         self.assertEqual(got["conn-real"], "real-client-login")
         self.assertEqual(got["conn-metrica"], "123")
-        self.assertEqual(self._user_version(con), 6)
+        self.assertEqual(self._user_version(con), 7)
 
     def test_rerun_is_noop(self):
         con = self._raw()
@@ -510,6 +511,46 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
             "SELECT account_ref FROM connections WHERE connection_id='conn-fab'"
         ).fetchone()
         self.assertEqual(row[0], "demo-direct-1")
+
+
+class IntentExpiresAtMigrationTest(MigrationsTestCase):
+    def test_v7_adds_expires_at_and_backfills_legacy_active_intents(self):
+        con = self._raw()
+        without_seven = [m for m in migrations.MIGRATIONS if m.version != 7]
+        self.assertEqual(migrations.apply_pending(con, without_seven), [2, 3, 4, 5, 6])
+        # legacy row without expires_at column value context: simulate pre-v7 rows
+        con.execute(
+            "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,artifact)"
+            " VALUES(?,?,?,?,?,?,?,?,?,NULL)",
+            ("i-prepared", "o1", "reports.export_metrica_csv", "c1", "prepared",
+             "{}", "h1", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        )
+        con.execute(
+            "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,artifact)"
+            " VALUES(?,?,?,?,?,?,?,?,?,NULL)",
+            ("i-confirmed", "o1", "reports.export_metrica_csv", "c1", "confirmed",
+             "{}", "h2", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        )
+        con.execute(
+            "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,artifact)"
+            " VALUES(?,?,?,?,?,?,?,?,?,'{}')",
+            ("i-executed", "o1", "reports.export_metrica_csv", "c1", "executed",
+             "{}", "h3", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        )
+        con.commit()
+
+        self.assertEqual(migrations.apply_pending(con), [7])
+
+        rows = {
+            row["intent_id"]: dict(row)
+            for row in con.execute("SELECT intent_id,status,expires_at FROM intents")
+        }
+        self.assertTrue(rows["i-prepared"]["expires_at"])  # backfilled to now (fail-closed)
+        self.assertTrue(rows["i-confirmed"]["expires_at"])
+        self.assertIsNone(rows["i-executed"]["expires_at"])
+
+        # idempotent
+        self.assertEqual(migrations.apply_pending(con), [])
 
 
 class LegacyFixtureJsonTest(unittest.TestCase):

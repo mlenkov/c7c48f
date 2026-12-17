@@ -1727,3 +1727,10 @@ D4 закрыт CI clean-install + CI-канарейкой, отдельная �
 
 **Решение:** `auth.users.upsert()` использует явный `try/finally: con.close()` вместо `with db.connect()` (sqlite3 context manager не возвращает соединение в пул). Grep-аудит `with db.connect(` по `app/` — кодовых misuse не осталось.
 Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5.1.
+
+## D2/A7 атомарные intents + TTL (T-1.2a, 2026-12-17)
+
+**Решение:** `intents.confirm()` выполняет один атомарный `UPDATE ... WHERE status='prepared' AND expires_at>? AND summary_hash=? AND owner=?` в `BEGIN IMMEDIATE`; `rowcount==0` → диагностический SELECT → типизированная ошибка (`intent_expired`/`conflict`/`invalid_state`/`intent_not_found`/`invalid_confirmation`). `mark_executed()` атомарно переводит только `confirmed -> executed`.
+**TTL:** `MAIS_MCP_INTENT_TTL_SECONDS` (default 1800s); `prepare()` пишет `expires_at`, возвращает его клиенту.
+**Миграция:** v7 (`intent-expires-at`) добавляет `intents.expires_at`; legacy `prepared/confirmed` backfill = `now` (fail-closed, stale).
+**Retention:** удаляет expired `prepared/confirmed` (`expires_at < now`) и terminal intents старше `MAIS_MCP_RETENTION_INTENTS_DAYS` (default 90); связанные idempotency строки удаляются перед intents.

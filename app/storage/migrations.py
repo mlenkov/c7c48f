@@ -197,6 +197,20 @@ def _clear_fabricated_direct_logins_up(con: sqlite3.Connection) -> None:
     )
 
 
+def _intent_expires_at_up(con: sqlite3.Connection) -> None:
+    """Add intents.expires_at and fail-close legacy prepared/confirmed intents."""
+    cols = {row[1] for row in con.execute("PRAGMA table_info(intents)")}
+    if "expires_at" not in cols:
+        con.execute("ALTER TABLE intents ADD COLUMN expires_at TEXT")
+    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    # Legacy prepared/confirmed intents have no known TTL; expire them now (fail-closed).
+    con.execute(
+        "UPDATE intents SET expires_at=? "
+        "WHERE status IN ('prepared','confirmed') AND (expires_at IS NULL OR expires_at='')",
+        (now,),
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(BASELINE_VERSION, "baseline", _baseline_up),
     Migration(3, "query-indexes", _indexes_up, _indexes_down),
@@ -207,6 +221,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "clear-fabricated-direct-logins",
         _clear_fabricated_direct_logins_up,
     ),
+    Migration(7, "intent-expires-at", _intent_expires_at_up),
 )
 
 
