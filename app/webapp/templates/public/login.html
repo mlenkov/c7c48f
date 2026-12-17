@@ -19,7 +19,7 @@
 </div>
 {% endif %}
 {% if setup_required and not setup_verified %}
-<button class="btn-yandex" type="button" onclick="document.getElementById('setup-modal').hidden=false"><span class="ya-chip">Я</span>Подтвердить setup secret</button>
+<button class="btn-yandex" type="button" id="setup-modal-open"><span class="ya-chip">Я</span>Подтвердить setup secret</button>
 {% else %}
 <a class="btn-yandex" href="/auth/yandex/start{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"><span class="ya-chip">Я</span>Войти через Яндекс</a>
 {% endif %}
@@ -49,7 +49,7 @@
   {{ csrf() }}
   <input type="hidden" name="next" value="{{ next_url }}">
   <div class="form-group"><label class="form-label">Setup secret</label><input class="form-input" name="setup_secret" type="password" autocomplete="off" required></div>
-  <div class="modal-actions"><button class="btn-cancel" type="button" onclick="document.getElementById('setup-modal').hidden=true">Отмена</button>
+  <div class="modal-actions"><button class="btn-cancel" type="button" id="setup-modal-close">Отмена</button>
   <button class="btn-save" type="submit">Подтвердить</button></div>
 </form></div></div>
 {% endif %}
