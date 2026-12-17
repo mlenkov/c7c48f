@@ -32,6 +32,7 @@ SOURCE_ORDER: tuple[str, ...] = (
     "disk",
     "audience",
     "max",
+    "vk_ads",
 )
 
 

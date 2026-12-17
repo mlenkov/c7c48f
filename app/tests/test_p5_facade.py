@@ -18,7 +18,7 @@ class P5FacadeTest(unittest.TestCase):
         codes = [code for code, _label, _summary, _requires in handlers.INTEGRATIONS]
         self.assertEqual(
             codes,
-            ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max"],
+            ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"],
         )
 
     def test_p5_sources_require_a_connection(self):
@@ -33,7 +33,10 @@ class P5FacadeTest(unittest.TestCase):
         self.assertIn("disk", cabinet.SOURCES)
         self.assertIn("audience", cabinet.SOURCES)
         self.assertIn("max", cabinet.SOURCES)
-        self.assertEqual(cabinet.SOURCE_ORDER[-3:], ["disk", "audience", "max"])
+        # P5 sources remain present in order; newer integrations may follow.
+        self.assertTrue(
+            cabinet.SOURCE_ORDER.index("disk") < cabinet.SOURCE_ORDER.index("audience") < cabinet.SOURCE_ORDER.index("max")
+        )
         self.assertEqual(cabinet.SOURCES["disk"]["category"], "Файлы и документы")
         self.assertEqual(cabinet.SOURCES["max"]["category"], "Мессенджеры")
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -40,7 +40,7 @@ DESCRIPTOR_FIELDS = (
 # ``verification`` необязателен; пока он есть только у Callibri.
 MANIFEST_FIELDS = {
     code: set(DESCRIPTOR_FIELDS) - ({"verification"} if code != "callibri" else set())
-    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max")
+    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
 }
 
 # Поля, которые сравниваются с зафиксированными скалярными значениями;
@@ -159,6 +159,21 @@ EXPECTED_DESCRIPTORS = {
         "default_units": 1,
         "available": True,
     },
+    "vk_ads": {
+        "code": "vk_ads",
+        "title": "VK Ads",
+        "label": "VK Реклама",
+        "summary": "Кампании, объявления, статистика и справочники VK Рекламы (только чтение)",
+        "cabinet_summary": "Read-only подключение VK Рекламы: кампании, группы, объявления, статистика и справочники.",
+        "category": "Рекламные системы",
+        "letter": "V",
+        "cols": 1,
+        "requires_connection": True,
+        "oauth": False,
+        "default_scopes": (),
+        "default_units": 1,
+        "available": True,
+    },
 }
 
 EXPECTED_INTEGRATIONS = (
@@ -169,6 +184,7 @@ EXPECTED_INTEGRATIONS = (
     ("disk", "Яндекс Диск", "Файлы, документы и таблицы на Диске", True),
     ("audience", "Яндекс Аудитории", "Сегменты и аккаунты Аудиторий", True),
     ("max", "MAX", "Сообщения и чаты мессенджера MAX", True),
+    ("vk_ads", "VK Ads", "Кампании, объявления, статистика и справочники VK Рекламы (только чтение)", True),
 )
 
 EXPECTED_SOURCES = {
@@ -179,6 +195,7 @@ EXPECTED_SOURCES = {
     "disk": {"label": "Яндекс Диск", "category": "Файлы и документы", "letter": "D", "cols": 5},
     "audience": {"label": "Яндекс Аудитории", "category": "Реклама и аудитории", "letter": "A", "cols": 6},
     "max": {"label": "MAX", "category": "Мессенджеры", "letter": "X", "cols": 7},
+    "vk_ads": {"label": "VK Реклама", "category": "Рекламные системы", "letter": "V", "cols": 1},
 }
 
 EXPECTED_SOURCE_SUMMARY = {
@@ -189,6 +206,7 @@ EXPECTED_SOURCE_SUMMARY = {
     "disk": "Файлы, документы и таблицы на Диске",
     "audience": "Сегменты и аккаунты Аудиторий",
     "max": "Сообщения и чаты мессенджера MAX",
+    "vk_ads": "Read-only подключение VK Рекламы: кампании, группы, объявления, статистика и справочники.",
 }
 
 
@@ -198,7 +216,7 @@ class DescriptorRegistryTest(unittest.TestCase):
 
         self.assertEqual(
             set(registry.DESCRIPTORS),
-            {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max"},
+            {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"},
         )
         self.assertEqual(tuple(d.code for d in registry.available()), AVAILABLE_ORDER)
 
@@ -526,7 +544,7 @@ class ManifestValidationTest(unittest.TestCase):
         descriptors = self.registry.load_manifests(self.dir)
 
         self.assertEqual(set(descriptors), set(self.registry.SOURCE_ORDER))
-        self.assertEqual(len(descriptors), 7)
+        self.assertEqual(len(descriptors), 8)
 
     def test_missing_field_names_file(self):
         data = self._data("direct.json")
@@ -662,7 +680,7 @@ class ResetCacheTest(unittest.TestCase):
                 registry.reset_cache(copy)
                 self.assertEqual(registry.get("direct").summary, "Изменённое описание")
                 self.assertEqual(registry.ORDER, registry.SOURCE_ORDER)
-                self.assertEqual(len(registry.DESCRIPTORS), 7)
+                self.assertEqual(len(registry.DESCRIPTORS), 8)
             finally:
                 registry.reset_cache()
 

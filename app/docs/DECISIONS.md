@@ -1847,3 +1847,14 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 **Решение:** `mcp.protocol.dispatch` логирует неожиданные исключения через `logger.exception` со stack + структурными полями (`source`, `action`, `request_id`, `outcome`, `latency_ms`, без секретов/аргументов); ответ клиенту остаётся `-32603 Internal error` без утечки деталей. `providers.yandex.common.redact()` маскирует credential query-параметры (`key`, `user`, `login`, `token`, `api_key`, `secret`, `password` и др.) в URL/ошибках. Классификация transport-ошибок: `gaierror`/`ECONNREFUSED` до отправки => `requestState=not_sent`; `timeout` (исход неоднозначен, после отправки) => `requestState=unknown`; прочие `URLError` сохраняют прежнюю классификацию (`sent`) как неоднозначные.
 **Evidence:** `tests/test_observability.py`, `tests/test_redact_secrets.py` (красные на parent `origin/main`/d066e16, зелёные на head); полный unit suite зелёный.
 **WP-2:** WP-2 перенесёт protocol-логирование в SDK middleware, providers redact/requestState сохраняется.
+
+## T-5.4 VK Ads read-only integration (ADR-09, 2026-12-17)
+
+**Решение:** добавлен первый новый источник `vk_ads` (VK Реклама) в read-only волне для доказательства архитектуры без правок business-логики `mcp/handlers.py`.
+- Скелет: `integrations/manifests/vk_ads.json` + 12 read-карточек `catalog/actions/vk_ads.*.json` + `providers/vk_ads/{live,mock}.py` + регистрация в `providers/registry.py` и `integrations/registry.py` (SOURCE_ORDER).
+- Auth: manual connect (access token в SecretStore, `account_id` как identity). Токен получается через VK OAuth вне кабинета и вставляется вручную; OAuth-core Яндекса не расширялся (out of scope/ownership).
+- Read-only policy: только `modes=["read"]`, только GET-методы в live-адаптере, явный отказ на write/delete action_id; негативные тесты фиксируют политику.
+- Mock/fixture: карточки используют `provider.method=generic_read`, поэтому fixture-режим MCP работает через существующую авто-регистрацию в `providers.yandex.fixture` без правок handlers/fixture.
+- Live: `providers.vk_ads.live.VkAdsBackend` (Bearer token из SecretStore, нормализация ошибок, без утечки секрета). Включение только флагом `MAIS_MCP_VK_ADS_ENABLED=1` (default `0`) до smoke.
+- Owner isolation: `connection_id` проверяется существующей границей handlers/STORE до вызова провайдера (source_mismatch/connection_required); live-адаптер дополнительно не делает HTTP без token_ref.
+- Live smoke: **confirmed_unavailable** в этой среде (нет тестового доступа/токена VK Ads). Адаптер и контракт покрыты мок-HTTP unit-тестами; включение после smoke по runbook `docs/vk-ads.md`.
