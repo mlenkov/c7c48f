@@ -1734,3 +1734,8 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 **TTL:** `MAIS_MCP_INTENT_TTL_SECONDS` (default 1800s); `prepare()` пишет `expires_at`, возвращает его клиенту.
 **Миграция:** v7 (`intent-expires-at`) добавляет `intents.expires_at`; legacy `prepared/confirmed` backfill = `now` (fail-closed, stale).
 **Retention:** удаляет expired `prepared/confirmed` (`expires_at < now`) и terminal intents старше `MAIS_MCP_RETENTION_INTENTS_DAYS` (default 90); связанные idempotency строки удаляются перед intents.
+
+## A8 idempotency key reuse conflict (T-1.2b, 2026-12-17)
+
+**Решение:** `prepare()` при повторе `idempotency_key` сравнивает `summary_hash` нового плана с существующим intent в той же `BEGIN IMMEDIATE` транзакции. Несовпадение (другой input/connection_id) → `ToolError conflict` ("idempotency key reused with different payload"), старый intent не возвращается. Совпадение → идемпотентный reuse (`created=False`) как раньше.
+**Без миграции:** переиспользован существующий `intents.summary_hash` (покрывает action/connection/input).
