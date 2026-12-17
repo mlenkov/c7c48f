@@ -31,6 +31,15 @@ _LOGIN_THROTTLE_MAX_BACKOFF = 900.0
 _LOGIN_THROTTLE: dict[tuple[str, str], dict] = {}
 
 
+def check_login_throttle(owner: str) -> tuple[bool, int]:
+    """Rate limit for password login (5 attempts / window per IP+login).
+
+    Returns (allowed, retry_after_seconds).
+    """
+    ip = _login_client_ip(request)
+    return _login_throttle_check((ip, (owner or "").strip().lower()))
+
+
 def _login_throttle_check(key: tuple[str, str]) -> tuple[bool, int]:
     """Return (allowed, retry_after_seconds).
 
@@ -202,7 +211,7 @@ def login_password():
     password = request.form.get("password") or ""
     ip = _login_client_ip(request)
     login_norm = login.lower()
-    allowed, retry_after = _login_throttle_check((ip, login_norm))
+    allowed, retry_after = check_login_throttle(login_norm)
     if not allowed:
         if _audit_log_event is not None:
             try:
