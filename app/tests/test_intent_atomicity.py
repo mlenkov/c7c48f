@@ -257,3 +257,43 @@ class IntentRetentionTest(TemporaryDatabaseTest, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IdempotencyPayloadConflictTest(TemporaryDatabaseTest, unittest.TestCase):
+    """A8: same idempotency key with different payload must conflict."""
+
+    def setUp(self):
+        super().setUp()
+        self.store = IntentStore()
+        os.environ.pop("MAIS_MCP_INTENT_TTL_SECONDS", None)
+
+    def test_same_key_different_input_conflicts_and_keeps_original_plan(self):
+        first, created = self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-a8")
+        self.assertTrue(created)
+        with self.assertRaises(ToolError) as err:
+            self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 999}, "idem-a8")
+        self.assertEqual(err.exception.code, "conflict")
+        # original intent unchanged
+        stored = self.store.get(first["intent_id"], "owner")
+        self.assertEqual(stored["plan"]["input"], {"x": 1})
+        self.assertEqual(stored["summary_hash"], first["summary_hash"])
+
+    def test_same_key_same_input_is_idempotent_reuse(self):
+        first, created1 = self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-same")
+        second, created2 = self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-same")
+        self.assertTrue(created1)
+        self.assertFalse(created2)
+        self.assertEqual(first["intent_id"], second["intent_id"])
+
+    def test_same_key_different_connection_id_conflicts(self):
+        self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-conn")
+        with self.assertRaises(ToolError) as err:
+            self.store.prepare("owner", "reports.export_metrica_csv", "c2", {"x": 1}, "idem-conn")
+        self.assertEqual(err.exception.code, "conflict")
+
+    def test_different_key_creates_new_intent(self):
+        first, created1 = self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-k1")
+        second, created2 = self.store.prepare("owner", "reports.export_metrica_csv", "c1", {"x": 1}, "idem-k2")
+        self.assertTrue(created1)
+        self.assertTrue(created2)
+        self.assertNotEqual(first["intent_id"], second["intent_id"])
