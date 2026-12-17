@@ -85,6 +85,20 @@ def forbidden(reason: str) -> ToolError:
     )
 
 
+def forbidden_token_scope(action_id: str, mode: str, scope: str) -> ToolError:
+    return ToolError(
+        "forbidden",
+        "Read-only token cannot perform write actions.",
+        "Use a read_write token for execute/prepare or other change-class operations.",
+        {
+            "action_id": action_id,
+            "mode": mode,
+            "scope": scope,
+            "reason": "token_scope_read_only",
+        },
+    )
+
+
 def intent_not_found(intent_id: str) -> ToolError:
     return ToolError(
         "intent_not_found",

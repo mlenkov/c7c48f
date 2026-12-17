@@ -19,6 +19,7 @@ from mcp import audit, evidence, telemetry_health
 from mcp.errors import (
     ToolError,
     connection_required,
+    forbidden_token_scope,
     intent_not_found,
     invalid_confirmation,
     invalid_input,
@@ -858,6 +859,13 @@ def execute_action(params: dict, ctx: dict) -> dict:
     source = action.get("source") if action else None
     expected_cost = expected_cost_for(action_id)
     connection_id = params.get("connection_id")
+    scope = (ctx.get("token_scope") or "").strip().lower()
+    if scope == "read_only":
+        kind = str((action or {}).get("kind") or "").lower()
+        is_write_mode = mode in {"prepare", "execute"}
+        is_write_kind = kind in {"change", "write", "execute"}
+        if is_write_mode or (is_write_kind and mode not in {"read", "status", "reconcile"}):
+            raise forbidden_token_scope(action_id, mode, scope)
     requires_connection = _requires_connection(action) if action else False
     # Граница аккаунта (D005): для аккаунтного источника connection_id обязателен
     # в любом режиме. null когда-то обходил проверку владельца: провайдер

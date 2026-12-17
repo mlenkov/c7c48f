@@ -73,7 +73,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_owner ON audit_events(owner, at);
 CREATE TABLE IF NOT EXISTS agent_tokens(
  token_id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL,
  prefix TEXT DEFAULT '', token_hash TEXT DEFAULT '', created_at TEXT,
- expires_at TEXT, revoked_at TEXT, last_used_at TEXT
+ expires_at TEXT, revoked_at TEXT, last_used_at TEXT,
+ scope TEXT NOT NULL DEFAULT 'read_write'
 );
 CREATE INDEX IF NOT EXISTS idx_agent_tokens_owner ON agent_tokens(owner);
 CREATE TABLE IF NOT EXISTS projects(
@@ -471,6 +472,7 @@ def _init(con: sqlite3.Connection) -> None:
         _ensure_column(con, "subscriptions", "grace_until", "TEXT DEFAULT ''")
         _ensure_column(con, "users", "role", "TEXT DEFAULT 'user'")
         _ensure_column(con, "users", "password_hash", "TEXT DEFAULT ''")
+        _ensure_column(con, "agent_tokens", "scope", "TEXT NOT NULL DEFAULT 'read_write'")
         # Ленивый импорт: billing.plans не зависит от storage на уровне модуля.
         from billing.plans import seed as _seed_plans
 

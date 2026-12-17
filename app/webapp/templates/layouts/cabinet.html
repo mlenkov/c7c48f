@@ -22,6 +22,16 @@
   {% include "partials/cabinet_sidebar.html" %}
   <div class="mais-main">
     <main class="mais-main-body admin-main">
+      {% if impersonating %}
+      <div class="alert alert-warning impersonation-banner" role="status" data-impersonation-banner>
+        <strong>Вы действуете как {{ effective_owner }}</strong>
+        <span>Это сессия impersonation администратора {{ impersonator }}. Опасные действия (токены, удаление, security settings) заблокированы.</span>
+        <form method="post" action="/admin/impersonate/stop" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="mais-btn mais-btn-sm" type="submit">Вернуться в админку</button>
+        </form>
+      </div>
+      {% endif %}
       {% if active != 'data' %}{% include "partials/onboarding.html" %}{% endif %}
       {% block body %}{% endblock %}
     </main>

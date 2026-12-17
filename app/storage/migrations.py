@@ -211,6 +211,20 @@ def _intent_expires_at_up(con: sqlite3.Connection) -> None:
     )
 
 
+def _token_scope_up(con: sqlite3.Connection) -> None:
+    """Добавить scope токена (read_only/read_write).
+
+    Существующие токены получают read_write, чтобы не ломать уже выданные
+    интеграции. Новые токены создаются кодом с read_only по умолчанию.
+    expires_at для новых токенов обязателен на уровне приложения.
+    """
+    cols = {row[1] for row in con.execute("PRAGMA table_info(agent_tokens)")}
+    if "scope" not in cols:
+        con.execute(
+            "ALTER TABLE agent_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'read_write'"
+        )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(BASELINE_VERSION, "baseline", _baseline_up),
     Migration(3, "query-indexes", _indexes_up, _indexes_down),
@@ -222,6 +236,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         _clear_fabricated_direct_logins_up,
     ),
     Migration(7, "intent-expires-at", _intent_expires_at_up),
+    Migration(8, "token-scope", _token_scope_up),
 )
 
 
