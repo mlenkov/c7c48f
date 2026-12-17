@@ -30,7 +30,7 @@ jobs:
       - name: Unit tests + coverage
         working-directory: app
         run: |
-          uv run --no-sync coverage run - <<'PY'
+          cat > /tmp/_run_unit.py <<'PY'
           import glob, os, unittest
           loader = unittest.TestLoader()
           suite = unittest.TestSuite()
@@ -41,6 +41,7 @@ jobs:
           res = unittest.TextTestRunner(verbosity=1).run(suite)
           raise SystemExit(0 if res.wasSuccessful() else 1)
           PY
+          uv run --no-sync coverage run --source=. --omit='tests/*,.agents/*,venv/*,.venv/*' /tmp/_run_unit.py
           uv run --no-sync coverage xml -o ../coverage.xml
           uv run --no-sync coverage report
       - name: Upload coverage

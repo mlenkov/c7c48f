@@ -48,3 +48,5 @@ app/.agents/
 # build artifacts
 *.egg-info/
 app/*.egg-info/
+.coverage
+coverage.xml

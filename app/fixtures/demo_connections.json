@@ -1,45 +1,54 @@
 {
+  "owners": [
+    "test-owner",
+    "other-owner"
+  ],
   "connections": [
     {
-      "connection_id": "9c1d2e3f-4a5b-4c6d-8e7f-1a2b3c4d5e6f",
+      "connection_id": "3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071",
       "source": "direct",
       "owner": "demo-owner",
-      "label": "Яндекс Директ — демо",
-      "account_ref": "demo-direct-login",
-      "token_ref": "demo-direct-1"
+      "label": "Директ — демо",
+      "account_ref": "",
+      "full_access": false,
+      "token_ref": "yandex-direct-token"
     },
     {
-      "connection_id": "7a8b9c0d-1e2f-4a3b-9c8d-7e6f5a4b3c2d",
-      "source": "direct",
-      "owner": "other-user",
-      "label": "Direct чужого аккаунта",
-      "account_ref": "other-direct-login",
-      "token_ref": "other-direct-1"
-    },
-    {
-      "connection_id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
-      "source": "wordstat",
+      "connection_id": "a1b2c3d4-e5f6-4789-8abc-1234567890de",
+      "source": "metrica",
       "owner": "demo-owner",
-      "label": "Wordstat — демо",
-      "account_ref": "demo-wordstat",
-      "token_ref": "demo-direct-1"
+      "label": "Метрика — демо",
+      "account_ref": "123",
+      "full_access": false,
+      "token_ref": "yandex-direct-token"
     },
     {
-      "connection_id": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f",
+      "connection_id": "b2c3d4e5-f6a7-4b89-9cde-2345678901ef",
+      "source": "direct",
+      "owner": "other-owner",
+      "label": "Директ — чужой аккаунт",
+      "account_ref": "",
+      "full_access": true,
+      "token_ref": "yandex-direct-token"
+    },
+    {
+      "connection_id": "9c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
       "source": "metrica",
       "owner": "demo-owner",
       "label": "Метрика — демо 12345678",
       "account_ref": "12345678",
-      "token_ref": "demo-metrica-1"
+      "token_ref": "yandex-direct-token",
+      "full_access": false
     },
     {
-      "connection_id": "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f8a",
+      "connection_id": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f70",
       "source": "callibri",
       "owner": "demo-owner",
-      "label": "Callibri — демо",
+      "label": "Callibri — Демо-сайт",
       "account_ref": "demo@example.com",
       "site_id": 100001,
-      "token_ref": "demo-callibri-1"
+      "token_ref": "callibri-token",
+      "full_access": false
     }
   ]
 }

@@ -20,9 +20,9 @@ class UsersTest(unittest.TestCase):
         try:
             for suffix in ("", "-wal", "-shm"):
                 Path("/tmp/opencode/test-users.sqlite3" + suffix).unlink(missing_ok=True)
-            first = users.upsert("Analytics.Mais", email="demo-owner@yandex.ru")
-            second = users.upsert("demo-owner", name="Analytics")
-            self.assertEqual(first["owner"], "demo-owner")
+            first = users.upsert("Demo.Owner", email="demo-owner@yandex.ru")
+            second = users.upsert("demo.owner", name="Demo")
+            self.assertEqual(first["owner"], "demo.owner")
             self.assertEqual(second["created_at"], first["created_at"])
             self.assertEqual(len(users.list_users()), 1)
         finally:
