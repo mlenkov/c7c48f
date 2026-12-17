@@ -953,6 +953,7 @@ def execute_action(params: dict, ctx: dict) -> dict:
                 "result": {
                     "intent_id": intent["intent_id"], "status": intent["status"],
                     "plan": intent["plan"], "summary_hash": intent["summary_hash"],
+                    "expires_at": intent.get("expires_at"),
                     "idempotent_reuse": not created,
                 },
                 "intent_id": intent["intent_id"], "correlation_id": correlation_id,

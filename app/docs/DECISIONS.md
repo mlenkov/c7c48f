@@ -1829,3 +1829,10 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 - Инвариант: `usage_rollups.units == Σ usage_events.units` для окна (резерв+событие на успех; компенсированный резерв + событие 0 на сбой).
 
 **Evidence:** `tests/test_billing_quota_reservation.py` (3 теста: параллельный резерв при остатке 1, сходимость rollup к сумме событий, компенсация после крэша между reserve и record) красный на origin/main, зелёный на head; billing regression `tests.test_billing_service tests.test_billing_limits tests.test_billing_mcp` зелёные. Существующий тест provider-failure обновлён под policy compensate-on-failure (units=0, outcome сохранён).
+
+## D2/A7 атомарные intents + TTL (T-1.2a, 2026-12-17)
+
+**Решение:** `intents.confirm()` выполняет один атомарный `UPDATE ... WHERE status='prepared' AND expires_at>? AND summary_hash=? AND owner=?` в `BEGIN IMMEDIATE`; `rowcount==0` → диагностический SELECT → типизированная ошибка (`intent_expired`/`conflict`/`invalid_state`/`intent_not_found`/`invalid_confirmation`). `mark_executed()` атомарно переводит только `confirmed -> executed`.
+**TTL:** `MAIS_MCP_INTENT_TTL_SECONDS` (default 1800s); `prepare()` пишет `expires_at`, возвращает его клиенту.
+**Миграция:** v7 (`intent-expires-at`) добавляет `intents.expires_at`; legacy `prepared/confirmed` backfill = `now` (fail-closed, stale).
+**Retention:** удаляет expired `prepared/confirmed` (`expires_at < now`) и terminal intents старше `MAIS_MCP_RETENTION_INTENTS_DAYS` (default 90); связанные idempotency строки удаляются перед intents.
