@@ -31,7 +31,8 @@ jobs:
         working-directory: app
         run: |
           cat > /tmp/_run_unit.py <<'PY'
-          import glob, os, unittest
+          import glob, os, sys, unittest
+          sys.path.insert(0, os.getcwd())
           loader = unittest.TestLoader()
           suite = unittest.TestSuite()
           for path in sorted(glob.glob('tests/test_*.py')):
