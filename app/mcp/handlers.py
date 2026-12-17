@@ -808,6 +808,7 @@ def record_usage(
     request_id: str | None = None,
     *,
     context: dict | None = None,
+    increment_rollup: bool = True,
 ) -> None:
     """Записать usage-событие без токенов и входных данных.
 
@@ -827,6 +828,7 @@ def record_usage(
         request_id=request_id,
         source=source,
         context=context,
+        increment_rollup=increment_rollup,
     )
 
 
