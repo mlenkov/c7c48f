@@ -651,7 +651,7 @@ class CallbackRouteTest(TemporaryDatabaseTest, unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(current_subscription(OWNER)["plan_code"], "free")
 
-    def test_activation_failure_returns_500_and_rolls_back(self):
+    def test_activation_failure_returns_500_and_keeps_paid_for_reconciliation(self):
         with patch.dict(os.environ, ALFA_ENV):
             register(AlfaBankProvider.from_env_with(ALFA_ENV))
             with patch.object(
@@ -663,7 +663,8 @@ class CallbackRouteTest(TemporaryDatabaseTest, unittest.TestCase):
                 response = self.post({"orderId": "order-1"})
         self.assertEqual(response.status_code, 500)
         row = payments()[0]
-        self.assertEqual(row["status"], "pending")
+        # D6: money confirmed => record stays paid (not rolled back) for reconciliation.
+        self.assertEqual(row["status"], "paid")
         self.assertIsNotNone(row["paid_at"])
         self.assertRegex(row["raw_sha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(current_subscription(OWNER)["plan_code"], "free")
