@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.ad_images.list"
+    "action_id": "direct.ad_images.list",
+    "live_method": "adimages"
   },
   "input_schema": {
     "additionalProperties": false,

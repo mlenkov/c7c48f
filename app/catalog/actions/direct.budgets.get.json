@@ -63,7 +63,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "budgets_get",
-    "action_id": "direct.budgets.get"
+    "action_id": "direct.budgets.get",
+    "live_method": "budgets"
   },
   "input_schema": {
     "additionalProperties": false,

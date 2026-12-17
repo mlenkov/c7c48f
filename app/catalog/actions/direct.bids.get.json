@@ -84,7 +84,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.bids.get"
+    "action_id": "direct.bids.get",
+    "live_method": "bids"
   },
   "input_schema": {
     "additionalProperties": false,

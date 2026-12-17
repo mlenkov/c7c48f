@@ -67,7 +67,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "reports_get",
-    "action_id": "direct.reports.get"
+    "action_id": "direct.reports.get",
+    "live_method": "reports"
   },
   "input_schema": {
     "additionalProperties": false,

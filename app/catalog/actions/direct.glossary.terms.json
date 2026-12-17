@@ -64,7 +64,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.glossary.terms"
+    "action_id": "direct.glossary.terms",
+    "live_method": "unsupported"
   },
   "input_schema": {
     "additionalProperties": false,

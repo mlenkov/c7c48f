@@ -108,7 +108,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "regions_distribution"
+    "method": "regions_distribution",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

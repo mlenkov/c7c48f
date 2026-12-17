@@ -53,7 +53,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "session_context"
+    "method": "session_context",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

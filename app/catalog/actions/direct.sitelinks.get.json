@@ -76,7 +76,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.sitelinks.get"
+    "action_id": "direct.sitelinks.get",
+    "live_method": "sitelinks"
   },
   "input_schema": {
     "additionalProperties": false,

@@ -64,7 +64,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "glossary_get"
+    "method": "glossary_get",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

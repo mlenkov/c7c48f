@@ -97,7 +97,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "top_requests"
+    "method": "top_requests",
+    "live_method": "read"
   },
   "input_schema": {
     "type": "object",

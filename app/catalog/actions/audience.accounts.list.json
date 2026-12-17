@@ -2,19 +2,37 @@
   "action_id": "audience.accounts.list",
   "source": "audience",
   "summary": "Аккаунты Яндекс Аудиторий, представителем которых является владелец подключения",
-  "modes": ["read"],
+  "modes": [
+    "read"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "accounts_list"},
-  "input_schema": {"type": "object", "properties": {}, "additionalProperties": false},
-  "output_schema": {"type": "object"},
+  "provider": {
+    "adapter": "fixture",
+    "method": "accounts_list",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
   "limits": [
     "API возвращает только логин, уровень доступа и дату предоставления доступа",
     "Только чтение: управление доступами в контракт не входит"
   ],
   "examples": [
-    {"mode": "read", "arguments": {}}
+    {
+      "mode": "read",
+      "arguments": {}
+    }
   ],
-  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
   "evidence_basis": {
     "source": "https://yandex.ru/dev/audience/ru/",
     "authority": "official-doc",

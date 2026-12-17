@@ -53,7 +53,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.session.context"
+    "action_id": "direct.session.context",
+    "live_method": "unsupported"
   },
   "input_schema": {
     "additionalProperties": false,

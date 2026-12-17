@@ -8,7 +8,8 @@
   "requires_connection": true,
   "provider": {
     "adapter": "fixture",
-    "method": "goals_list"
+    "method": "goals_list",
+    "live_method": "read"
   },
   "input_schema": {
     "type": "object",

@@ -80,7 +80,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.adgroups.list"
+    "action_id": "direct.adgroups.list",
+    "live_method": "adgroups"
   },
   "input_schema": {
     "oneOf": [

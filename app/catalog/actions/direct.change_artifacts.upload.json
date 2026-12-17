@@ -73,7 +73,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.change_artifacts.upload"
+    "action_id": "direct.change_artifacts.upload",
+    "live_method": "unsupported"
   },
   "input_schema": {
     "additionalProperties": false,

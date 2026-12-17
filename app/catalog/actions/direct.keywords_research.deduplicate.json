@@ -77,7 +77,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.keywords_research.deduplicate"
+    "action_id": "direct.keywords_research.deduplicate",
+    "live_method": "keywordsresearch"
   },
   "input_schema": {
     "additionalProperties": false,

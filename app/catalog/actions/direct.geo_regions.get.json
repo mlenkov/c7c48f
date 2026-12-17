@@ -82,7 +82,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.geo_regions.get"
+    "action_id": "direct.geo_regions.get",
+    "live_method": "dictionaries"
   },
   "input_schema": {
     "additionalProperties": false,

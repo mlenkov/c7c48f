@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.creatives.list"
+    "action_id": "direct.creatives.list",
+    "live_method": "creatives"
   },
   "input_schema": {
     "additionalProperties": false,

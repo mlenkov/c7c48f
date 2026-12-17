@@ -91,7 +91,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.negative_keyword_shared_sets.list"
+    "action_id": "direct.negative_keyword_shared_sets.list",
+    "live_method": "negativekeywordsharedsets"
   },
   "input_schema": {
     "additionalProperties": false,

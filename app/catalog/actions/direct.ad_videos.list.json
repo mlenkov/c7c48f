@@ -81,7 +81,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.ad_videos.list"
+    "action_id": "direct.ad_videos.list",
+    "live_method": "advideos"
   },
   "input_schema": {
     "additionalProperties": false,

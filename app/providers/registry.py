@@ -1,5 +1,9 @@
 """Реестр живых провайдеров и live-действий.
 
+ACTION_METHOD генерируется из каталога (runtime) — каталог/карточки являются
+источником правды. Добавление новой интеграции: карточка + adapter + запись в
+_BACKENDS (без правок handlers).
+
 Импорты бэкендов ленивые: `backend_for("direct")` и `backend_for("metrica")`
 работают независимо от остальных модулей. Неизвестный источник — `KeyError`,
 отсутствующий live-метод — `KeyError` из `method_for`.
@@ -9,106 +13,27 @@ from __future__ import annotations
 
 import importlib
 
-# action_id -> имя сервиса/группы Direct API. Словарь должен совпадать с
-# providers.yandex.direct.READ_SERVICES ∪ UNSUPPORTED_READS; sync проверяется
-# tests/test_direct_reports_live.py.
-ACTION_METHOD = {
-    "direct.campaigns.list": "campaigns",
-    "direct.adgroups.list": "adgroups",
-    "direct.ads.list": "ads",
-    "direct.keywords.list": "keywords",
-    "direct.bids.get": "bids",
-    "direct.budgets.get": "budgets",
-    "direct.clients.get": "clients",
-    "direct.agency_clients.list": "agencyclients",
-    "direct.ad_extensions.list": "adextensions",
-    "direct.ad_images.list": "adimages",
-    "direct.ad_videos.list": "advideos",
-    "direct.audience_targets.list": "audiencetargets",
-    "direct.bid_modifiers.list": "bidmodifiers",
-    "direct.businesses.list": "businesses",
-    "direct.capabilities.list": "unsupported",
-    "direct.change_artifacts.upload": "unsupported",
-    "direct.changes.check": "changes",
-    "direct.changes.check_campaigns": "changes",
-    "direct.changes.check_dictionaries": "changes",
-    "direct.creatives.list": "creatives",
-    "direct.dictionaries.get": "dictionaries",
-    "direct.feeds.list": "feeds",
-    "direct.geo_regions.get": "dictionaries",
-    "direct.glossary.get": "unsupported",
-    "direct.glossary.terms": "unsupported",
-    "direct.keyword_bids.get": "keywordbids",
-    "direct.keywords_research.deduplicate": "keywordsresearch",
-    "direct.keywords_research.has_search_volume": "keywordsresearch",
-    "direct.leads.list": "leads",
-    "direct.negative_keyword_shared_sets.list": "negativekeywordsharedsets",
-    "direct.reports.capabilities": "unsupported",
-    "direct.reports.get": "reports",
-    "direct.reports.submit": "reports",
-    "direct.retargeting_lists.list": "retargetinglists",
-    "direct.session.context": "unsupported",
-    "direct.sitelinks.get": "sitelinks",
-    "direct.strategies.list": "strategies",
-    "direct.turbo_pages.list": "turbopages",
-    "direct.write.capabilities": "unsupported",
-    # Метрика: все три действия идут через единый MetricaBackend.read.
-    "metrica.counters.list": "read",
-    "metrica.goals.list": "read",
-    "metrica.reports.get": "read",
-    # Wordstat: официальные Cloud-действия идут через единый WordstatBackend.read.
-    # XmlRiver-действия сюда не входят: у них отдельный backend и evidence-источник.
-    "wordstat.regions.tree.get": "read",
-    "wordstat.regions.resolve": "read",
-    "wordstat.regions.distribution.get": "read",
-    "wordstat.dynamics.get": "read",
-    "wordstat.top_requests.get": "read",
-    "wordstat.glossary.get": "read",
-    "wordstat.capabilities.list": "read",
-    "wordstat.session.context": "read",
-    "wordstat.semantics.submit": "read",
-    "wordstat.semantics.get": "read",
-    "wordstat.semantics.rows.get": "read",
-    "wordstat.semantics.download_url": "read",
-    # Callibri: звонки, лиды и проекты идут через единый CallibriBackend.read.
-    "callibri.calls.list": "read",
-    # Диск и Аудитории: единый read-диспетчер backend'а.
-    "disk.files.list": "read",
-    "disk.files.metadata": "read",
-    "disk.files.read_text": "read",
-    "disk.files.download_url": "read",
-    "disk.files.upload_url": "read",
-    "disk.files.mkdir": "read",
-    "disk.files.upload_text": "read",
-    "audience.segments.list": "read",
-    "audience.accounts.list": "read",
-    "callibri.leads.list": "read",
-    "callibri.sites.list": "read",
-    # MAX: чтение и запись сообщений идут через единый MaxBackend.read.
-    "max.me.get": "read",
-    "max.chats.get": "read",
-    "max.chats.members": "read",
-    "max.messages.list": "read",
-    "max.messages.send": "read",
-    "max.messages.edit": "read",
-    "max.messages.delete": "read",
-    # VK Ads: read-only (T-5.4 / ADR-09). Все действия идут через VkAdsBackend.read.
-    "vk_ads.account.get": "read",
-    "vk_ads.clients.list": "read",
-    "vk_ads.campaigns.list": "read",
-    "vk_ads.campaigns.get": "read",
-    "vk_ads.ad_groups.list": "read",
-    "vk_ads.ad_groups.get": "read",
-    "vk_ads.ads.list": "read",
-    "vk_ads.ads.get": "read",
-    "vk_ads.statistics.get": "read",
-    "vk_ads.demographics.get": "read",
-    "vk_ads.countries.list": "read",
-    "vk_ads.regions.list": "read",
-}
+from catalog.loader import load_actions
+
+
+def _build_action_method() -> dict[str, str]:
+    """Построить action_id -> live_method из каталога (runtime, source of truth)."""
+    mapping: dict[str, str] = {}
+    for action_id, card in load_actions().items():
+        provider = card.get("provider") or {}
+        live_method = provider.get("live_method")
+        if isinstance(live_method, str) and live_method:
+            mapping[action_id] = live_method
+    return mapping
+
+
+# action_id -> live-метод/группа. Генерируется из catalog/actions/*.json.
+# Для Direct значение — имя сервиса/группы (совместимость с READ_SERVICES);
+# для остальных live-источников — "read" (единый Provider.read).
+ACTION_METHOD: dict[str, str] = _build_action_method()
 
 # source -> (модуль, имя класса). Ленивый импорт не даёт реестру зависеть от
-# модулей, которые подключаются отдельными задачами (Метрика, Callibri).
+# модулей, которые подключаются отдельными задачами.
 _BACKENDS = {
     "direct": ("providers.yandex.direct", "DirectBackend"),
     "metrica": ("providers.yandex.metrica", "MetricaBackend"),
@@ -131,3 +56,49 @@ def backend_for(source: str) -> object:
     module_name, class_name = _BACKENDS[source]
     module = importlib.import_module(module_name)
     return getattr(module, class_name)()
+
+
+def supports_live_action(action_id: str) -> bool:
+    """Есть ли live-dispatch для action_id (по каталогу)."""
+    return action_id in ACTION_METHOD
+
+
+def dispatch_live(
+    *,
+    action_id: str,
+    source: str,
+    arguments: dict,
+    context,
+    is_xmlriver: bool = False,
+    wordstat_backend: str = "yandex",
+):
+    """Единый live-dispatch: Provider.read(action_id, args, context).
+
+    Единственная точка выбора backend'а. XMLRiver — отдельный backend,
+    но тот же контракт read(action_id, args, context).
+    """
+    from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
+
+    if not supports_live_action(action_id):
+        # xmlriver actions не зарегистрированы в ACTION_METHOD, но могут быть live.
+        if not (is_xmlriver and wordstat_backend == "xmlriver"):
+            raise KeyError(action_id)
+
+    if is_xmlriver:
+        if wordstat_backend != "xmlriver":
+            from mcp.errors import provider_unavailable
+
+            raise provider_unavailable(
+                "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
+            )
+        impl = XMLRIVER_LIVE
+    else:
+        # Проверяем, что действие зарегистрировано для live-dispatch.
+        method_for(action_id)
+        impl = backend_for(source)
+
+    if not hasattr(impl, "read"):
+        from mcp.errors import provider_unavailable
+
+        raise provider_unavailable("Provider method is not registered.")
+    return impl.read(action_id, arguments, context=context)

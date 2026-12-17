@@ -72,7 +72,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "regions_tree_get"
+    "method": "regions_tree_get",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

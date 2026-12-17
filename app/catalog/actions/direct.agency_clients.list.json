@@ -78,7 +78,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.agency_clients.list"
+    "action_id": "direct.agency_clients.list",
+    "live_method": "agencyclients"
   },
   "input_schema": {
     "additionalProperties": false,

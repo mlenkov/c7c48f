@@ -2,13 +2,39 @@
   "action_id": "metrica.counters.list",
   "source": "metrica",
   "summary": "Счётчики Яндекс Метрики, доступные владельцу подключения",
-  "modes": ["read"],
+  "modes": [
+    "read"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "counters_list"},
-  "input_schema": {"type": "object", "properties": {}, "additionalProperties": false},
-  "output_schema": {"type": "object"},
-  "limits": ["Из тестового набора доступен только счётчик 123"],
-  "examples": [{"mode": "read", "arguments": {}}],
-  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
-  "evidence_basis": {"source": "https://atlas-mcp.ru/docs/sources#metrica", "authority": "official-doc", "status": "OBSERVED"}
+  "provider": {
+    "adapter": "fixture",
+    "method": "counters_list",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Из тестового набора доступен только счётчик 123"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {}
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/docs/sources#metrica",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
 }

@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.keywords.list"
+    "action_id": "direct.keywords.list",
+    "live_method": "keywords"
   },
   "input_schema": {
     "oneOf": [
