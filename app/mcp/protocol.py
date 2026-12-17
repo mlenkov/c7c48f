@@ -74,7 +74,7 @@ def _tool_error_result(exc: ToolError, tool_name: str) -> dict:
     return _text_result(payload, is_error=True)
 
 
-def _call_tool(params: dict, owner: str | None = None) -> dict:
+def _call_tool(params: dict, owner: str | None = None, token_scope: str | None = None) -> dict:
     if not isinstance(params, dict):
         raise invalid_input("tools/call params must be an object")
     name = params.get("name")
@@ -83,7 +83,7 @@ def _call_tool(params: dict, owner: str | None = None) -> dict:
     arguments = params.get("arguments", {})
     # Владелец приходит из проверенного транспорта (Bearer-токен HTTP или env
     # stdio). Env-значение читается только когда транспорт его не передал.
-    ctx = {"owner": owner or current_owner()}
+    ctx = {"owner": owner or current_owner(), "token_scope": token_scope}
     # Анти-abuse: лимит на владельца действует до валидации и провайдера,
     # чтобы поток запросов к провайдеру тоже не проходил бесплатно.
     # Discovery-инструменты локальны и не расходуют внешние квоты.
@@ -95,7 +95,7 @@ def _call_tool(params: dict, owner: str | None = None) -> dict:
     return _text_result(result)
 
 
-def dispatch(payload: Any, owner: str | None = None) -> dict | None:
+def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = None) -> dict | None:
     """Возвращает ответ JSON-RPC или None для уведомлений.
 
     ``owner`` — владелец, уже аутентифицированный транспортом (HTTP Bearer).
@@ -136,7 +136,7 @@ def dispatch(payload: Any, owner: str | None = None) -> dict | None:
         tool_name = params.get("name") if isinstance(params, dict) else "unknown"
         started = time.monotonic()
         try:
-            result = ok(request_id, _call_tool(params, owner=owner))
+            result = ok(request_id, _call_tool(params, owner=owner, token_scope=token_scope))
             _log_call(request_id, tool_name, "ok", started)
             return result
         except ToolError as exc:

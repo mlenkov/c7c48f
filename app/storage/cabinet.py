@@ -632,6 +632,7 @@ def tokens(owner: str) -> list[dict]:
     out = []
     for r in rows:
         d = dict(r)
+        d["scope"] = (d.get("scope") or api_token_store.TOKEN_SCOPE_READ_WRITE).strip().lower()
         d["expires_label"] = "Бессрочный" if not d.get("expires_at") else d["expires_at"][:10]
         out.append(d)
     return out
@@ -671,24 +672,26 @@ def token_stats(owner: str, token_id: str) -> dict:
     }
 
 
-def create_token(owner: str, name: str, days: int | None = None) -> dict:
+def create_token(owner: str, name: str, days: int | None = None, scope: str | None = None) -> dict:
     name = (name or "").strip()[:80]
     if not name:
         raise ValueError("Укажите название токена")
+    scope = api_token_store.normalize_scope(scope)
+    ttl_days = api_token_store.DEFAULT_TOKEN_TTL_DAYS if days is None or days == "" else int(days)
+    if ttl_days <= 0 or ttl_days > 3650:
+        raise ValueError("Срок действия токена должен быть от 1 до 3650 дней")
     full = "mais-mcp-" + secrets.token_urlsafe(32)
     token_id = str(uuid.uuid4())
     created = now()
-    expires = None
-    if days:
-        expires = (datetime.now(timezone.utc) + timedelta(days=int(days))).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    expires = (datetime.now(timezone.utc) + timedelta(days=ttl_days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     prefix = full[:18] + "…"
     token_hash = _digest(full)
 
     def _insert_agent(con) -> None:
         con.execute(
-            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at)"
-            " VALUES(?,?,?,?,?,?,?)",
-            (token_id, owner, name, prefix, token_hash, created, expires),
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (token_id, owner, name, prefix, token_hash, created, expires, scope),
         )
 
     # Проверка cap и обе вставки — одна транзакция (TOCTOU закрыт).
@@ -696,7 +699,7 @@ def create_token(owner: str, name: str, days: int | None = None) -> dict:
         owner, token_hash, name, created, extra_insert=_insert_agent
     )
     return {"token_id": token_id, "name": name, "token": full, "prefix": prefix,
-            "created_at": created, "expires_at": expires}
+            "created_at": created, "expires_at": expires, "scope": scope}
 
 
 def revoke_token(owner: str, token_id: str) -> None:

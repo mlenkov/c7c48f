@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request
 from mcp.audit import log_event
 from mcp.errors import ToolError
 from storage import cabinet as store
-from webapp.security import current_owner
+from webapp.security import current_owner, is_impersonating
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -78,6 +78,8 @@ def delete_integration(ident: str):
     owner = current_owner()
     if not owner:
         return _fail(401, "unauthorized")
+    if is_impersonating():
+        return _fail(403, "Опасное действие запрещено в режиме impersonation")
     try:
         store.delete_connection(owner, ident)
         return jsonify({"ok": True})
@@ -154,7 +156,7 @@ def list_tokens():
     if not owner:
         return _fail(401, "unauthorized")
     return jsonify({"tokens": [
-        {k: r.get(k) for k in ("token_id", "name", "prefix", "created_at", "expires_at")}
+        {k: r.get(k) for k in ("token_id", "name", "prefix", "created_at", "expires_at", "scope")}
         for r in store.tokens(owner)]})
 
 
@@ -163,10 +165,18 @@ def create_token():
     owner = current_owner()
     if not owner:
         return _fail(401, "unauthorized")
+    if is_impersonating():
+        return _fail(403, "Опасное действие запрещено в режиме impersonation")
     data = request.get_json(silent=True) or {}
     days = data.get("days")
+    scope = data.get("scope")
     try:
-        created = store.create_token(owner, data.get("name", ""), int(days) if days else None)
+        created = store.create_token(
+            owner,
+            data.get("name", ""),
+            int(days) if days not in (None, "") else None,
+            scope=scope,
+        )
         log_event("cabinet", owner=owner, tool="token.create", outcome="ok")
         return jsonify({**created, "ok": True})
     except ToolError as exc:
@@ -180,6 +190,8 @@ def revoke_token(ident: str):
     owner = current_owner()
     if not owner:
         return _fail(401, "unauthorized")
+    if is_impersonating():
+        return _fail(403, "Опасное действие запрещено в режиме impersonation")
     try:
         store.revoke_token(owner, ident)
         return jsonify({"ok": True})
@@ -229,6 +241,8 @@ def delete_project(ident: str):
     owner = current_owner()
     if not owner:
         return _fail(401, "unauthorized")
+    if is_impersonating():
+        return _fail(403, "Опасное действие запрещено в режиме impersonation")
     try:
         store.delete_project(owner, ident)
         return jsonify({"ok": True})
@@ -256,6 +270,8 @@ def update_settings():
     owner = current_owner()
     if not owner:
         return _fail(401, "unauthorized")
+    if is_impersonating():
+        return _fail(403, "Опасное действие запрещено в режиме impersonation")
     data = request.get_json(silent=True) or {}
     store.save_settings(owner, data.get("display_name", ""), data.get("timezone", ""))
     return jsonify({"ok": True})

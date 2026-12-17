@@ -408,6 +408,8 @@
       document.getElementById('details-prefix').textContent = btn.getAttribute('data-prefix') || '';
       document.getElementById('details-created').textContent = (btn.getAttribute('data-created') || '').replace('T', ' ').slice(0, 19);
       document.getElementById('details-expires').textContent = btn.getAttribute('data-expires') || '—';
+      var scopeEl = document.getElementById('details-scope');
+      if (scopeEl) { scopeEl.textContent = btn.getAttribute('data-scope') || '—'; }
       document.getElementById('details-last').textContent = '—';
       var rev = document.getElementById('details-revoke');
       rev.setAttribute('data-revoke-token', id);

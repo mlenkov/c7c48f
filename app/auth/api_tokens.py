@@ -15,7 +15,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from mcp.errors import invalid_input
@@ -23,6 +23,10 @@ from storage import db
 
 # Анти-abuse: один владелец не может держать больше 20 действующих токенов.
 MAX_TOKENS_PER_OWNER = 20
+TOKEN_SCOPE_READ_ONLY = "read_only"
+TOKEN_SCOPE_READ_WRITE = "read_write"
+TOKEN_SCOPES = {TOKEN_SCOPE_READ_ONLY, TOKEN_SCOPE_READ_WRITE}
+DEFAULT_TOKEN_TTL_DAYS = 30
 
 # `last_used_at` пишется не чаще окна на токен: UPDATE на каждый verify
 # создавал лишний коммит и конкуренцию за write-lock. Окно in-memory;
@@ -90,6 +94,24 @@ def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def normalize_scope(scope: str | None) -> str:
+    value = (scope or TOKEN_SCOPE_READ_ONLY).strip().lower()
+    if value not in TOKEN_SCOPES:
+        raise invalid_input(
+            "Invalid token scope",
+            "Use read_only or read_write.",
+            {"scope": scope, "allowed": sorted(TOKEN_SCOPES)},
+        )
+    return value
+
+
+def default_expires_at(days: int | None = None) -> str:
+    ttl = DEFAULT_TOKEN_TTL_DAYS if days is None else int(days)
+    if ttl <= 0:
+        raise invalid_input("Token TTL must be positive", details={"days": ttl})
+    return (datetime.now(timezone.utc) + timedelta(days=ttl)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
 def insert_token(
     owner: str,
     token_hash: str,
@@ -128,9 +150,9 @@ def insert_token(
         else:
             con.execute(
                 "INSERT INTO agent_tokens"
-                "(token_id,owner,name,prefix,token_hash,created_at,expires_at)"
-                " VALUES(?,?,?,'',?,?,NULL)",
-                (str(uuid.uuid4()), owner, label, token_hash, created),
+                "(token_id,owner,name,prefix,token_hash,created_at,expires_at,scope)"
+                " VALUES(?,?,?,'',?,?,?,?)",
+                (str(uuid.uuid4()), owner, label, token_hash, created, default_expires_at(), TOKEN_SCOPE_READ_ONLY),
             )
         con.commit()
     except BaseException:
@@ -162,15 +184,23 @@ def create(owner: str, label: str = "agent") -> str:
     return token
 
 
-def verify(token: str) -> str | None:
+def verify_info(token: str) -> dict | None:
+    """Проверить токен и вернуть метаданные (owner, scope, token_id).
+
+    Возвращает None если токен недействителен/отозван/истёк. Для env-токена
+    scope считается read_write (операторский токен окружения).
+    """
     if not isinstance(token, str) or not token:
         return None
     preview = os.environ.get("MAIS_MCP_API_TOKEN")
     if preview and secrets.compare_digest(token, preview):
-        return os.environ.get("MAIS_MCP_OWNER")
+        owner = os.environ.get("MAIS_MCP_OWNER")
+        if not owner:
+            return None
+        return {"owner": owner, "scope": TOKEN_SCOPE_READ_WRITE, "token_id": None, "source": "env"}
     digest = _digest(token)
     row = db.query_one(
-        "SELECT owner, expires_at, revoked_at FROM agent_tokens WHERE token_hash=?",
+        "SELECT token_id, owner, expires_at, revoked_at, scope FROM agent_tokens WHERE token_hash=?",
         (digest,),
     )
     if row is not None:
@@ -188,10 +218,20 @@ def verify(token: str) -> str | None:
             except BaseException:
                 _release_last_used(digest, stamp)
                 raise
-        return row["owner"]
+        scope = (row["scope"] or TOKEN_SCOPE_READ_WRITE).strip().lower()
+        if scope not in TOKEN_SCOPES:
+            scope = TOKEN_SCOPE_READ_WRITE
+        return {"owner": row["owner"], "scope": scope, "token_id": row["token_id"], "source": "agent_tokens"}
     # Совместимость с токенами, созданными до появления agent_tokens.
     legacy = db.query_one("SELECT owner FROM api_tokens WHERE token_hash=?", (digest,))
-    return legacy["owner"] if legacy else None
+    if legacy:
+        return {"owner": legacy["owner"], "scope": TOKEN_SCOPE_READ_WRITE, "token_id": None, "source": "legacy"}
+    return None
+
+
+def verify(token: str) -> str | None:
+    info = verify_info(token)
+    return info["owner"] if info else None
 
 
 def list_for_owner(owner: str) -> list[dict]:

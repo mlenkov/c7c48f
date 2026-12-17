@@ -8,10 +8,11 @@
 {% endcall %}
 <div class="filters"><input type="search" class="form-input mais-input" placeholder="Поиск по названию токена" data-filter="token-text"></div>
 {% if tokens %}
-<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Подключение</th><th>Создано</th><th>Срок действия</th><th>Сегодня</th><th>Всего</th><th></th></tr></thead>
+<div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Подключение</th><th>Scope</th><th>Создано</th><th>Срок действия</th><th>Сегодня</th><th>Всего</th><th></th></tr></thead>
 <tbody>{% for t in tokens %}<tr data-token-row data-text="{{ t.name }} {{ t.prefix }}"><td><div class="token-info"><span class="token-name">{{ t.name }}</span><span class="badge badge-neutral mais-badge">Токен</span><span class="token-status">Работает</span></div></td>
+<td>{% if t.scope == 'read_write' %}<span class="badge mais-badge" data-status="warn">read_write</span>{% else %}<span class="badge mais-badge" data-status="ok">read_only</span>{% endif %}</td>
 <td>{{ t.created }}</td><td>{{ t.expires }}</td><td>{{ stats.today }}</td><td>{{ stats.total }}</td>
-<td><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-token-details="{{ t.id }}" data-name="{{ t.name }}" data-prefix="{{ t.prefix }}" data-created="{{ t.created }}" data-expires="{{ t.expires }}">Детали</button>
+<td><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-token-details="{{ t.id }}" data-name="{{ t.name }}" data-prefix="{{ t.prefix }}" data-created="{{ t.created }}" data-expires="{{ t.expires }}" data-scope="{{ t.scope }}">Детали</button>
 <button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-revoke-token="{{ t.id }}">Отозвать</button></td></tr>{% endfor %}</tbody></table></div>
 {% else %}
 {% call empty_state("Подключений пока нет", "Создайте первый MCP-токен, чтобы ваш ассистент мог обращаться к данным через MAIS MCP.", "icon-key.svg") %}
@@ -25,8 +26,19 @@
 <form data-api="/api/tokens" data-method="POST" data-token-create>
 {{ csrf() }}
 {{ field("Название токена *", "name", required=true, placeholder="Мой агент") }}
-{{ checkbox("Ограничение срока действия", "limited", id="token-expiry") }}
-<div class="expiry-field" hidden><input class="form-input mais-input" type="number" name="days" min="1" max="3650" placeholder="Срок действия в днях"></div>
+<div class="field">
+  <label class="form-label mais-label" for="token-scope">Scope</label>
+  <select class="form-input mais-input" id="token-scope" name="scope">
+    <option value="read_only" selected>read_only (по умолчанию)</option>
+    <option value="read_write">read_write</option>
+  </select>
+  <p class="form-hint mais-muted">read_only не может вызывать execute_action в режимах change/execute/write.</p>
+</div>
+<div class="field">
+  <label class="form-label mais-label" for="token-days">Срок действия (дней) *</label>
+  <input class="form-input mais-input" id="token-days" type="number" name="days" min="1" max="3650" value="30" required>
+  <p class="form-hint mais-muted">Для новых токенов срок обязателен. По умолчанию 30 дней.</p>
+</div>
 <button class="btn btn-block mais-btn" type="submit">Создать токен</button>
 <p class="modal-note">Токен не сохраняется в браузере и не попадает в проектные файлы.</p></form>
 {% endcall %}
@@ -41,8 +53,7 @@
 <div class="token-header"><span class="token-name" id="details-name">—</span><span class="token-prefix" id="details-prefix">—</span>
 <button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" id="details-revoke">Отозвать</button></div>
 <div class="metrics-grid"><div class="metric"><small>Создано</small><span id="details-created">—</span></div><div class="metric"><small>Срок действия</small><span id="details-expires">—</span></div>
-<div class="metric"><small>Последнее использование</small><span id="details-last">—</span></div><div class="metric"><small>Последний MCP-вызов</small><span>—</span></div>
-<div class="metric"><small>Сегодня</small><span id="details-today">0</span></div><div class="metric"><small>Всего MCP-вызовов</small><span id="details-total">0</span></div></div>
+<div class="metric"><small>Scope</small><span id="details-scope">—</span></div><div class="metric"><small>Последнее использование</small><span id="details-last">—</span></div><div class="metric"><small>Сегодня</small><span id="details-today">0</span></div><div class="metric"><small>Всего MCP-вызовов</small><span id="details-total">0</span></div></div>
 <div class="usage-block"><h3>Использование по источникам и действиям</h3><p class="empty-text">MCP-вызовов пока нет</p></div>
 <div class="modal-actions"><button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" data-close-modal>Закрыть</button></div>
 {% endcall %}

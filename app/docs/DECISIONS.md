@@ -1858,3 +1858,15 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 - Live: `providers.vk_ads.live.VkAdsBackend` (Bearer token из SecretStore, нормализация ошибок, без утечки секрета). Включение только флагом `MAIS_MCP_VK_ADS_ENABLED=1` (default `0`) до smoke.
 - Owner isolation: `connection_id` проверяется существующей границей handlers/STORE до вызова провайдера (source_mismatch/connection_required); live-адаптер дополнительно не делает HTTP без token_ref.
 - Live smoke: **confirmed_unavailable** в этой среде (нет тестового доступа/токена VK Ads). Адаптер и контракт покрыты мок-HTTP unit-тестами; включение после smoke по runbook `docs/vk-ads.md`.
+
+## T-6.3 — Token policy + impersonation audit (2026-03-17)
+
+### Token TTL / scope policy
+- `agent_tokens.scope` добавлен (`read_only` | `read_write`). Миграция 7 проставляет существующим токенам `read_write` (не ломаем уже выданные интеграции); **новые** токены создаются с `read_only` по умолчанию.
+- `expires_at` обязателен для новых токенов. Дефолт при создании: **30 дней** (`DEFAULT_TOKEN_TTL_DAYS=30`). Неограниченные токены через UI/API больше не создаются; legacy строки с `NULL expires_at` продолжают читаться как раньше.
+- `verify()` сохраняет обратную совместимость (возвращает owner). Для enforcement добавлен `verify_info()` → `{owner, scope, token_id, source}`; HTTP MCP transport прокидывает `token_scope` в `ctx`.
+- Enforcement (MCP `execute_action`): токен `read_only` запрещён для write-class операций. Блокируются mode=`prepare|execute`, а также любой не-read/status/reconcile режим для action с kind=`change|write|execute`. Ответ: `forbidden` (`reason=token_scope_read_only`). Read/status/reconcile/read-mode не блокируются.
+
+### Impersonation audit + forbidden actions
+- Аудит: start/end уже писались (`admin_impersonate_start` / `admin_impersonate_stop` в `audit_events`); сохранено. Добавлен явный UI banner "Вы действуете как X" в cabinet layout (`data-impersonation-banner`) на время impersonation.
+- Опасные действия блокируются server-side при `is_impersonating()` (HTTP 403): создание/отзыв MCP токенов (`POST/DELETE /api/tokens*`), удаление интеграции (`DELETE /api/integrations/*`), удаление проекта (`DELETE /api/projects/*`), изменение security/settings (`POST /api/settings`). Rationale: impersonation — read/support режим; мутации секретов/доступа/настроек должен делать реальный владелец.

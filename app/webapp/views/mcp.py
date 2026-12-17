@@ -6,7 +6,7 @@ import json
 
 from flask import Blueprint, Response, jsonify, request
 
-from auth.api_tokens import verify as verify_api_token
+from auth.api_tokens import verify_info as verify_api_token_info
 from billing import service as billing_service
 from mcp.audit import log_event
 from mcp.protocol import dispatch
@@ -25,18 +25,24 @@ def _truthy(value) -> bool:
     return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def _owner() -> str | None:
+def _token_info() -> dict | None:
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         return None
-    return verify_api_token(header[7:])
+    return verify_api_token_info(header[7:])
+
+
+def _owner() -> str | None:
+    info = _token_info()
+    return info["owner"] if info else None
 
 
 @bp.post("/mcp")
 def rpc():
-    owner = _owner()
-    if not owner:
+    info = _token_info()
+    if not info:
         return jsonify(UNAUTHORIZED), 401, {"WWW-Authenticate": "Bearer"}
+    owner = info["owner"]
     # Extra Usage не принимается и из query: флаг нельзя обойти сменой места.
     if _truthy(request.args.get("extra_usage")) and not billing_service.extra_usage_allowed(
         owner
@@ -49,7 +55,7 @@ def rpc():
     if not isinstance(payload, dict):
         return jsonify({"error": {"code": "parse_error", "message": "Invalid JSON"}}), 400
     log_event("mcp_request", owner=owner, tool=str(payload.get("method")))
-    response = dispatch(payload, owner=owner)
+    response = dispatch(payload, owner=owner, token_scope=info.get("scope"))
     if response is None:
         return "", 202
     if "text/event-stream" in accept and "application/json" not in accept:
@@ -61,6 +67,6 @@ def rpc():
 
 @bp.delete("/mcp")
 def terminate():
-    if not _owner():
+    if not _token_info():
         return jsonify(UNAUTHORIZED), 401
     return "", 204
