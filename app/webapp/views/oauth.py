@@ -41,15 +41,6 @@ def start():
     return redirect(yandex_provider.authorize_url(source, state), code=302)
 
 
-def _direct_login(token: str) -> str:
-    """Логин Direct-аккаунта по токену (clients.get), для account_ref."""
-    from providers.yandex.direct import DirectBackend
-
-    out = DirectBackend(token=token).read("direct.clients.get", {})
-    items = out.get("items") or []
-    return str((items[0] if items else {}).get("Login") or "direct-user")
-
-
 @bp.get("/code")
 def code_page():
     owner = current_owner()
@@ -90,7 +81,21 @@ def code_submit():
                                message="Вставьте код подтверждения, который показал Яндекс."), 400
     try:
         data = yandex_provider.exchange_code(code, source)
-        login_name = _direct_login(data["access_token"]) if source == "direct" else "unknown"
+        login_name = yandex_provider.login_for(data["access_token"])
+        expected = session.get("yandex_login") or owner
+        try:
+            normalized_login = store.enforce_oauth_owner_binding(owner, login_name, expected=expected)
+        except store.OwnerBindingError as exc:
+            log_event("oauth_reject", owner=owner, tool="yandex_provider",
+                      outcome=f"{source}:owner_binding:{exc.source}")
+            if exc.source == "unknown":
+                return render_template("public/error.html", code=502,
+                                       message="Яндекс не вернул логин аккаунта: "
+                                               "принадлежность не подтверждена. "
+                                               "Начните подключение заново."), 502
+            return render_template("public/error.html", code=403,
+                                   message="Аккаунт Яндекса не совпадает с владельцем "
+                                           "сессии."), 403
     except yandex_provider.ProviderOAuthError as exc:
         from providers.yandex.common import redact
 
@@ -106,9 +111,16 @@ def code_submit():
         return render_template("public/error.html", code=502,
                                message=f"Не удалось получить данные аккаунта: {redact(str(exc))}"), 502
     expires = store._expiry(data.get("expires_in"))
-    connection_id = store.add_oauth_connection(
-        owner, source, login_name, data["access_token"], data.get("refresh_token") or "", expires
-    )
+    try:
+        connection_id = store.add_oauth_connection(
+            owner, source, normalized_login, data["access_token"], data.get("refresh_token") or "", expires,
+            expected_login=expected,
+        )
+    except store.OwnerBindingError as exc:
+        log_event("oauth_reject", owner=owner, tool="yandex_provider",
+                  outcome=f"{source}:owner_binding:{exc.source}")
+        return render_template("public/error.html", code=403,
+                               message="Аккаунт Яндекса не совпадает с владельцем сессии."), 403
     if label:
         store.update_connection(owner, connection_id, {"name": label})
     log_event("oauth_connect", owner=owner, tool="yandex_provider", outcome=source)
@@ -140,24 +152,19 @@ def callback():
         # Привязка к владельцу сессии: чужой Яндекс-аккаунт нельзя подключить
         # ни новым connection, ни переподключением существующего. Админ — не
         # исключение: правило одинаково для всех ролей.
-        if login_name == "unknown":
-            # Без логина принадлежность аккаунта не доказана: не создаём связь.
-            log_event("oauth_reject", owner=owner, tool="yandex_provider",
-                      outcome=f"{source}:unknown_login")
-            return render_template("public/error.html", code=502,
-                                   message="Яндекс не вернул логин аккаунта: "
-                                           "у OAuth-приложения нет доступа login:info. "
-                                           "Согласие уже использовано: начните подключение "
-                                           "заново на странице «Интеграции»."), 502
         expected = session.get("yandex_login") or owner
         try:
-            normalized_login = normalize_login(login_name)
-            same_account = normalize_login(expected) == normalized_login
-        except ValueError:
-            # Нестандартный логин не позволяет доказать принадлежность.
-            normalized_login = login_name
-            same_account = False
-        if not same_account:
+            normalized_login = store.enforce_oauth_owner_binding(owner, login_name, expected=expected)
+        except store.OwnerBindingError as exc:
+            if exc.source == "unknown":
+                # Без логина принадлежность аккаунта не доказана: не создаём связь.
+                log_event("oauth_reject", owner=owner, tool="yandex_provider",
+                          outcome=f"{source}:unknown_login")
+                return render_template("public/error.html", code=502,
+                                       message="Яндекс не вернул логин аккаунта: "
+                                               "у OAuth-приложения нет доступа login:info. "
+                                               "Согласие уже использовано: начните подключение "
+                                               "заново на странице «Интеграции»."), 502
             log_event("oauth_reject", owner=owner, tool="yandex_provider",
                       outcome=f"{source}:owner_mismatch")
             return render_template("public/error.html", code=403,
@@ -175,11 +182,13 @@ def callback():
                 refresh_token = store.oauth_tokens(row["integration_id"]).get("refresh_token") or ""
             store.update_oauth_tokens(row["integration_id"], owner, data["access_token"],
                                       refresh_token, expires,
-                                      oauth_client_id=oauth_client_id)
+                                      oauth_client_id=oauth_client_id,
+                                      login=normalized_login, expected_login=expected)
         else:
             store.add_oauth_connection(owner, source, normalized_login, data["access_token"],
                                        data.get("refresh_token") or "", expires,
-                                       oauth_client_id=oauth_client_id)
+                                       oauth_client_id=oauth_client_id,
+                                       expected_login=expected)
         log_event("oauth_connect", owner=owner, tool="yandex_provider", outcome=row["source"])
     except yandex_provider.ProviderOAuthError as exc:
         from providers.yandex.common import redact

@@ -130,7 +130,7 @@ class AdminUsersTest(TemporaryDatabaseTest, unittest.TestCase):
         owner = "list.user"
         at = self._recent_at()
         user_store.upsert(owner)
-        store.add_oauth_connection(owner, "direct", "client", "access", "refresh", "")
+        store.add_oauth_connection(owner, "direct", owner, "access", "refresh", "")
         db.execute(
             "INSERT INTO usage_events(owner,at,action_id,source,units,cost_rub,outcome)"
             " VALUES(?,?,?,?,?,?,?)",
@@ -172,7 +172,7 @@ class AdminUsersTest(TemporaryDatabaseTest, unittest.TestCase):
         first, second = "table.a", "table.b"
         user_store.upsert(first, "a@example.com", "Алиса")
         user_store.upsert(second)
-        store.add_oauth_connection(first, "direct", "client", "a", "r", "")
+        store.add_oauth_connection(first, "direct", first, "a", "r", "")
         db.execute(
             "INSERT INTO usage_events(owner,at,action_id,source,units,cost_rub,outcome)"
             " VALUES(?,?,?,?,?,?,?)",
@@ -219,7 +219,7 @@ class AdminUsersTest(TemporaryDatabaseTest, unittest.TestCase):
     def test_user_detail_shows_integrations_without_secrets(self):
         owner = "detail.user"
         user_store.upsert(owner)
-        cid = store.add_oauth_connection(owner, "direct", "client", "access-secret-token", "refresh", "")
+        cid = store.add_oauth_connection(owner, "direct", owner, "access-secret-token", "refresh", "")
         token_ref = db.query_one(
             "SELECT token_ref FROM connections WHERE connection_id=?", (cid,)
         )["token_ref"]
@@ -227,7 +227,7 @@ class AdminUsersTest(TemporaryDatabaseTest, unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
         self.assertIn(owner, page)
-        row = self._integration_row(page, "client")
+        row = self._integration_row(page, owner)
         self.assertIn("<td>Яндекс Директ</td>", row)
         self.assertIn("<td>OAuth</td>", row)
         self.assertNotIn("access-secret-token", page)

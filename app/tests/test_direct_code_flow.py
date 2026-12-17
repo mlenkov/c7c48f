@@ -90,7 +90,7 @@ class DirectCodeFlowTest(unittest.TestCase):
         with patch.object(yandex_provider, "exchange_code",
                           return_value={"access_token": "direct-token",
                                         "expires_in": 3600}) as exchange, \
-             patch("webapp.views.oauth._direct_login", return_value="demo-owner"):
+             patch.object(yandex_provider, "login_for", return_value="demo-owner"):
             response = self.client.post("/oauth/yandex-provider/code",
                                         data={"source": "direct", "code": "the-code",
                                               "label": "Мой Директ"})

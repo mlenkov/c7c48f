@@ -429,6 +429,35 @@ def _save_validation(connection_id: str, state: str, message: str, checked_at: s
 
 # --------------------------------------------------------------------------- provider OAuth
 
+
+class OwnerBindingError(ValueError):
+    """OAuth login does not belong to the session owner."""
+
+    def __init__(self, source: str):
+        super().__init__("oauth owner binding mismatch")
+        self.source = source
+
+
+def enforce_oauth_owner_binding(owner: str, login: str, *, expected: str | None = None) -> str:
+    """Validate and normalize Yandex login before storing OAuth connection."""
+    from auth.users import normalize_login
+
+    raw = str(login or "").strip()
+    if not raw or raw.lower() == "unknown":
+        raise OwnerBindingError("unknown")
+    try:
+        normalized = normalize_login(raw)
+    except ValueError as exc:
+        raise OwnerBindingError("invalid") from exc
+    expected_login = str(expected or owner or "").strip()
+    try:
+        if normalize_login(expected_login) != normalized:
+            raise OwnerBindingError("mismatch")
+    except ValueError as exc:
+        raise OwnerBindingError("invalid") from exc
+    return normalized
+
+
 def create_oauth_state(owner: str, source: str, integration_id: str | None) -> str:
     state = secrets.token_urlsafe(32)
     db.execute(
@@ -448,11 +477,12 @@ def pop_oauth_state(state: str, owner: str) -> dict | None:
 
 def add_oauth_connection(owner: str, source: str, login: str, access_token: str,
                          refresh_token: str, expires_at: str,
-                         oauth_client_id: str = "") -> str:
+                         oauth_client_id: str = "", *, expected_login: str | None = None) -> str:
     from auth import oauth_apps
 
     if source not in oauth_apps.SOURCES:
         raise ValueError("OAuth поддерживается только для источников из реестра")
+    login = enforce_oauth_owner_binding(owner, login, expected=expected_login)
     label = f"{SOURCES.get(source, {}).get('label', source)} ({login})"[:80]
     token_ref = f"oauth-{uuid.uuid4().hex[:10]}"
     _store_secret(token_ref, {"access_token": access_token, "refresh_token": refresh_token,
@@ -475,17 +505,23 @@ def add_oauth_connection(owner: str, source: str, login: str, access_token: str,
 
 def update_oauth_tokens(connection_id: str, owner: str, access_token: str,
                         refresh_token: str, expires_at: str,
-                        oauth_client_id: str = "") -> None:
+                        oauth_client_id: str = "", *, login: str | None = None,
+                        expected_login: str | None = None) -> None:
     row = db.query_one("SELECT * FROM connections WHERE connection_id=? AND owner=?", (connection_id, owner))
     if row is None:
         raise ValueError("connection not found")
+    if login is not None:
+        bound_login = enforce_oauth_owner_binding(owner, login, expected=expected_login)
+    else:
+        # Refresh path: keep existing stored login; legacy rows may not have a proven login.
+        bound_login = str(row["account_ref"] or "").strip()
     token_ref = row["token_ref"] or f"oauth-{uuid.uuid4().hex[:10]}"
     _store_secret(token_ref, {"access_token": access_token, "refresh_token": refresh_token,
-                              "expires_at": expires_at, "login": row["account_ref"] or ""})
+                              "expires_at": expires_at, "login": bound_login})
     client_id = oauth_client_id or row["oauth_client_id"] or ""
     db.execute("UPDATE connections SET token_ref=?, auth_type='oauth', expires_at=?,"
-               " oauth_client_id=? WHERE connection_id=?",
-               (token_ref, expires_at, client_id, connection_id))
+               " oauth_client_id=?, account_ref=? WHERE connection_id=?",
+               (token_ref, expires_at, client_id, bound_login, connection_id))
 
 
 def oauth_tokens(connection_id: str) -> dict:
