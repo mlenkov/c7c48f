@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mais-mcp"
+version = "0.1.0"
+description = "MAIS MCP server"
+readme = "app/README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "flask>=3.1,<4",
+  "flask-wtf>=1.2,<2",
+  "waitress>=3.0,<4",
+  "cryptography>=42,<45",
+  "PyYAML>=6.0,<7",
+  "jsonschema>=4.22,<5",
+  "mcp>=2,<3",
+  "uvicorn>=0.30,<1",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "ruff>=0.6,<1",
+  "mypy>=1.10,<2",
+  "pip-audit>=2.7,<3",
+  "coverage>=7.6,<8",
+  "types-PyYAML>=6.0.12.20240917",
+  "types-jsonschema>=4.23.0.20240813",
+]
+
+[tool.setuptools]
+package-dir = {"" = "app"}
+
+[tool.setuptools.packages.find]
+where = ["app"]
+include = ["auth*", "billing*", "catalog*", "context*", "deploy*", "integrations*", "mcp*", "providers*", "reports*", "storage*", "ui*", "webapp*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["app/.agents", "app/runs", "app/exports"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app"]
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = false
+warn_redundant_casts = false
+warn_no_return = false
+check_untyped_defs = false
+disallow_untyped_defs = false
+explicit_package_bases = true
+mypy_path = "app"
+exclude = "(^app/\\.agents/|^app/runs/|^app/exports/)"
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+omit = ["app/tests/*", "app/.agents/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

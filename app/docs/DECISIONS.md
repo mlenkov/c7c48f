@@ -1679,3 +1679,21 @@ demo-подключений стало падать с Direct-ошибкой `88
 скорость может превысить 5 rps — на этот случай остаётся повтор на 429.
 Повышение квот — только через поддержку Cloud. Грант 4 000 ₽ ≈ 200 000
 запросов GetTop.
+
+## ADR-01…ADR-11 (аудит 2026-12-16, финализировано)
+
+> Зафиксировано по плану `docs/superpowers/plans/2026-12-16-audit-remediation-plan.md`. Детали/гейты — в плане.
+
+| # | Решение | Статус |
+|---|---|---|
+| ADR-01 | Переход на официальный MCP Python SDK v2 (`MCPServer`), локальный пакет `mcp/` → `mais_mcp/` | accepted (WP-2) |
+| ADR-02 | Два процесса за nginx: Flask+Waitress (кабинет/OAuth/админка) и uvicorn+SDK (`/mcp`, stdio), общая SQLite WAL | accepted (WP-2) |
+| ADR-03 | Streamable HTTP в stateless-режиме на старте; MCP Tasks — отдельной волной за флагом | accepted (WP-2) |
+| ADR-04 | Write-контур staged rollout: W0 всё выключено; W1 после зелёных WP-1/WP-2 + 2 недели стабильного live-read (пилот `direct.campaigns.budget.set`, allowlist owner, dry-run default, read-back); W2 MAX send/edit; delete-класс в v1 никогда | accepted |
+| ADR-05 | Биллинг — dormant-волна WP-B после запуска; сейчас флаг off, роуты disabled, молчаливые except в платежах логируются; reconciliation/копейки — перед `BILLING_ENABLED=true` | accepted |
+| ADR-06 | XMLRiver dormant: адаптер/тесты остаются, backend скрыт из реестра/поиска/list_integrations при выключенном флаге; Wordstat = только Yandex Cloud; убрать из `.env.example`/onboarding docs | accepted (WP-0/2) |
+| ADR-07 | Onboarding: owner-bound self-connect + scoped agent tokens (read-only default, обязательный срок, отзыв). Агентский Client-Login отложен | accepted (WP-5) |
+| ADR-08 | Python 3.11 pinned, uv + lockfile, CI на 3.11 (3.12 informational) | accepted (WP-0) |
+| ADR-09 | VK Ads — первая новая интеграция после WP-3, read-only (кампании/статистика), по integration-standard; запись не раньше W2 | accepted (WP-5) |
+| ADR-10 | Репозиторий: история от текущего root, protected `main`, `feat/T-x.y-*`, PR на задачу, conventional commits, тег `v0.2.0` после WP-2. `.agents/skills` → отдельный репозиторий `mais-agent-skills`; артефакты из git; `connections.json` → `fixtures/`, сидинг только при `MAIS_MCP_DEV_FIXTURES=1` | accepted (WP-0) |
+| ADR-11 | Ёмкость: полный 300-user gate переносится на pre-sales milestone; сейчас WP-4 lite (30 concurrent smoke, Litestream+restore-drill, watchdog/MemoryMax) | accepted (WP-4) |

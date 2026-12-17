@@ -36,3 +36,11 @@ secrets/
 .secrets
 **/.secrets
 **/.secrets/
+
+# agent scratch/artifacts (local)
+app/evidence.json
+app/oc-output.md
+app/PROMPT.md
+app/.agents/
+.superpowers/
+.worktrees/
