@@ -1742,3 +1742,16 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 **Litestream version (pinned).** `v0.3.13` (benbjohnson/litestream). Причина pin: в 0.3.13 исправлен silent replication failure при смене generation/позиции реплики (ошибка могла оставлять репликацию «тихо» неработающей без явного фейла). Обновление только после повторного restore-drill на новой версии.
 
 **Риски/остаток.** Реальный Litestream binary/реплика не поднимаются в CI (drill-логика тестируется на temp sqlite/mock). Перед prod-включением нужен restore-drill на реальной реплике и контроль свежести sync (фактический RPO). `file://` реплика допустима для локального контура, но не заменяет off-host backup.
+
+## T-4.3 — Concurrency smoke + watchdog guidance (2026-12-17)
+
+**Контекст.** WP-4 lite (ADR-11): нужен детерминированный smoke базовой конкурентной живости перед pre-sales; полный gate «300 concurrent» отложен.
+
+**Решение.**
+- Добавлен in-process smoke `app/scripts/load_smoke.py` (fixture backend, temp SQLite, без сети): по умолчанию 30 параллельных `tools/list` + 10 параллельных `execute_action` read (`direct.campaigns.list`). Отчёт JSON/CSV (p50/p95/max latency, error rate, разрез по видам ошибок); exit != 0 при любом 5xx/traceback/timeout (deadlock guard).
+- Rate-limit (`quota_exceeded`, `window=second`) классифицируется как предсказуемый ответ, не 5xx; smoke по умолчанию поднимает in-process лимитер до 1000 rps для детерминизма burst-профиля.
+- Systemd watchdog guidance задокументирован в runbook; в `deploy/mais-mcp.service` зафиксированы `Restart=on-failure`, `RestartSec=3`, `MemoryMax=512M` (консервативная граница, уточняется по профилю).
+- Pre-sales gate «300 concurrent users» **отложен** (ADR-11) — отдельный milestone; текущий smoke покрывает только малый burst (30/10) и отсутствие 5xx/утечек/deadlock.
+
+**Evidence.** `tests/test_concurrency_smoke.py` (красный на parent: script отсутствует; зелёный на head), локальный smoke report (JSON summary в PR).
+

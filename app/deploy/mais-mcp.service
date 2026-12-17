@@ -20,6 +20,7 @@ ExecStart=/srv/mais/mcp/venv/bin/python deploy/serve.py
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
+MemoryMax=512M
 KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
