@@ -1722,3 +1722,8 @@ D4 закрыт CI clean-install + CI-канарейкой, отдельная �
 
 **Решение:** введён единый choke point owner-binding (`storage.cabinet.enforce_oauth_owner_binding` + `OwnerBindingError`), вызываемый из `add_oauth_connection`/`update_oauth_tokens`; оба OAuth-потока (`/oauth/yandex-provider/callback` и `/oauth/yandex-provider/code`) разрешают login через `yandex_provider.login_for()` и отклоняют чужой/недоказуемый login (fail-closed, connection не создаётся).
 **Остаточный риск:** token-paste источники без login-идентичности (callibri/max) не проходят этот OAuth-binding; митигация через confirmation UX/явное подтверждение владельца — отдельной задачей WP-5, не сейчас.
+
+## A5 фикс утечки пула соединений (T-1.7, 2026-12-17)
+
+**Решение:** `auth.users.upsert()` использует явный `try/finally: con.close()` вместо `with db.connect()` (sqlite3 context manager не возвращает соединение в пул). Grep-аудит `with db.connect(` по `app/` — кодовых misuse не осталось.
+Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5.1.
