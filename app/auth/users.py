@@ -72,7 +72,8 @@ def verify_password(login: str, password: str) -> dict | None:
 def upsert(login: str, email: str = "", name: str = "", *, make_owner: bool = False) -> dict:
     owner = normalize_login(login)
     now = _now()
-    with db.connect() as con:
+    con = db.connect()
+    try:
         con.execute("BEGIN IMMEDIATE")
         try:
             existing = con.execute("SELECT * FROM users WHERE owner=?", (owner,)).fetchone()
@@ -96,4 +97,6 @@ def upsert(login: str, email: str = "", name: str = "", *, make_owner: bool = Fa
         except Exception:
             con.rollback()
             raise
+    finally:
+        con.close()
     return get(owner) or {}
