@@ -315,4 +315,23 @@
       }
     });
   }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    var open = t.closest('#setup-modal-open');
+    if (open) {
+      var m = document.getElementById('setup-modal');
+      if (m) { m.hidden = false; }
+      return;
+    }
+    var close = t.closest('#setup-modal-close');
+    if (close) {
+      var m2 = document.getElementById('setup-modal');
+      if (m2) { m2.hidden = true; }
+      return;
+    }
+    var reload = t.closest('[data-action="reload-page"]');
+    if (reload) { location.reload(); }
+  });
 })();

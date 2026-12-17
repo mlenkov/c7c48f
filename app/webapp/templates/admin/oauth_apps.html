@@ -158,7 +158,7 @@
 {% endfor %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (() => {
   // modal fallback (in case vendor ui.js is unavailable)
   document.addEventListener('click', (e) => {

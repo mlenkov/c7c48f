@@ -2,12 +2,46 @@
 
 from __future__ import annotations
 
+import os
+import secrets
 from datetime import datetime, timezone
 
-from flask import Flask, render_template
+from flask import Flask, g, render_template
 
 from webapp.config import ROOT, Config
 from webapp.extensions import csrf
+
+
+def _csp_strict() -> bool:
+    return os.environ.get("MAIS_MCP_CSP_STRICT", "0").lower() in ("1", "true", "yes", "on")
+
+
+def _csp_nonce() -> str:
+    nonce = getattr(g, "csp_nonce", None)
+    if not nonce:
+        nonce = secrets.token_urlsafe(16)
+        g.csp_nonce = nonce
+    return nonce
+
+
+def _build_csp(nonce: str, *, strict: bool) -> str:
+    # script-src: strict rollout removes unsafe-inline and requires per-request nonce.
+    # Transitional mode keeps unsafe-inline for staged rollout (MAIS_MCP_CSP_STRICT=0).
+    script_src = f"'self' 'nonce-{nonce}'" if strict else "'self' 'unsafe-inline'"
+    # style-src keeps unsafe-inline temporarily (tech debt, see DECISIONS T-6.1/A14).
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src {script_src}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+    ])
+
 
 def create_app(config_object: type = Config) -> Flask:
     app = Flask(__name__, static_folder=str(ROOT / "static"),
@@ -28,17 +62,24 @@ def create_app(config_object: type = Config) -> Flask:
                       mcp_bp, billing_bp):
         app.register_blueprint(blueprint)
 
+    @app.before_request
+    def ensure_csp_nonce():
+        _csp_nonce()
+
     @app.context_processor
     def inject_site():
         return {"site_name": "MAIS MCP",
-                "current_year": datetime.now(timezone.utc).year}
+                "current_year": datetime.now(timezone.utc).year,
+                "csp_nonce": _csp_nonce()}
 
     @app.after_request
     def security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers["X-Frame-Options"] = "DENY"
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        response.headers["Content-Security-Policy"] = _build_csp(
+            _csp_nonce(), strict=_csp_strict())
         return response
 
     @app.errorhandler(403)
