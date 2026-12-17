@@ -1818,3 +1818,14 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 **CAPTCHA / email-уведомление:** не реализованы в T-1.6a (deferred). Причина: нет существующего CAPTCHA-провайдера/секретов в owned-контуре и нет email delivery контура в этом PR; минимальная защита (throttle+backoff+audit) закрывает brute-force риск для v1. Следующий шаг при необходимости: CAPTCHA после N lockout-нарушений или уведомление владельцу по email (отдельная задача, потребует секрет/инфра-решение).
 
 **Риски/ограничения:** состояние in-memory (per-process) — сбрасывается при рестарте и не шарится между воркерами; приемлемо как baseline для single-process Waitress, для multi-worker нужен shared store (Redis/DB) отдельной задачей. `remote_addr` за reverse-proxy может быть адресом прокси — корректный per-client IP требует нормализации на proxy-слое.
+
+## T-1.3 атомарное резервирование квоты/units/cost (2026-12-17)
+
+**Решение:** добавлены `billing.service.reserve_usage(...)` и `billing.service.compensate_usage(...)`.
+- Резерв атомарный, schema-aware: в одной `BEGIN IMMEDIATE` транзакции по каждому ограниченному окну (daily/weekly/monthly) выполняется `UPDATE usage_rollups SET units=units+?, calls=calls+1, cost_rub=cost_rub+? WHERE owner=? AND window=? AND bucket=? AND units+?<=limit`; `rowcount==1` — успех, `rowcount==0` — `quota_exceeded` с rollback всей транзакции. При отсутствии строки rollup выполняется ленивая инициализация из истории (как в существующем пути), затем условный UPDATE.
+- Лимит берётся из тарифа/окна (в rollup нет колонок source/limit; сигнатура принимает `source` для совместимости).
+- `mcp.handlers.execute_action` резервирует квоту ДО `call_provider`; успешный вызов записывает только `usage_event` (`increment_rollup=False`), т.к. rollup уже списан резервом.
+- Политика failed calls: любая ошибка после резерва (provider/runtime/ToolError) компенсирует rollup (`units-=`, guard `units>=0`, calls/cost откатываются) и пишет событие с `units=0`, сохраняя реальный `outcome` для аудита. Ошибки до резерва (валидация/plan_required/quota_exceeded) не резервируют и не компенсируются.
+- Инвариант: `usage_rollups.units == Σ usage_events.units` для окна (резерв+событие на успех; компенсированный резерв + событие 0 на сбой).
+
+**Evidence:** `tests/test_billing_quota_reservation.py` (3 теста: параллельный резерв при остатке 1, сходимость rollup к сумме событий, компенсация после крэша между reserve и record) красный на origin/main, зелёный на head; billing regression `tests.test_billing_service tests.test_billing_limits tests.test_billing_mcp` зелёные. Существующий тест provider-failure обновлён под policy compensate-on-failure (units=0, outcome сохранён).

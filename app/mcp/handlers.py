@@ -717,6 +717,52 @@ def _check_billing_limits(
     )
 
 
+def _reserve_billing_limits(
+    owner: str,
+    action_id: str,
+    mode: str,
+    *,
+    source: str | None = None,
+    cost_rub: float = 0.0,
+    context: dict | None = None,
+) -> dict:
+    """Атомарно зарезервировать units тарифа до вызова провайдера.
+
+    Ошибка квоты/тарифа — предсказуемый ToolError (как check_limits).
+    При успехе rollup уже увеличен; запись usage_event финализируется после
+    вызова, а при ошибке выполняется компенсация.
+    """
+    reservation = billing_service.reserve_usage(
+        owner,
+        source=source,
+        units=None,
+        action_id=action_id,
+        mode=mode,
+        cost_rub=cost_rub,
+        context=context,
+    )
+    if reservation.get("allowed"):
+        return reservation
+    if reservation.get("reason") == "plan_required":
+        feature = str(reservation.get("feature") or "feature")
+        raise plan_required(
+            f"Plan {reservation['plan']} does not include {feature} for {action_id}.",
+            reservation["plan"],
+            action_id,
+            feature,
+        )
+    raise quota_exceeded(
+        f"{str(reservation['window']).capitalize()} unit limit exceeded "
+        f"({reservation['used']}/{reservation['limit']}) on plan {reservation['plan']}.",
+        window=reservation["window"],
+        limit=reservation["limit"],
+        used=reservation["used"],
+        reset_at=reservation["reset_at"],
+        plan=reservation["plan"],
+        upgrade_url=UPGRADE_URL,
+    )
+
+
 def _truthy_flag(value) -> bool:
     """Булев флаг из JSON или строки запроса."""
     if isinstance(value, bool):
@@ -762,6 +808,7 @@ def record_usage(
     request_id: str | None = None,
     *,
     context: dict | None = None,
+    increment_rollup: bool = True,
 ) -> None:
     """Записать usage-событие без токенов и входных данных.
 
@@ -781,6 +828,7 @@ def record_usage(
         request_id=request_id,
         source=source,
         context=context,
+        increment_rollup=increment_rollup,
     )
 
 
@@ -839,6 +887,9 @@ def execute_action(params: dict, ctx: dict) -> dict:
     # Контекст check_limits (подписка, окна, rollup-строки) для записи usage:
     # заполняется только успешной проверкой, иначе запись читает всё сама.
     usage_context: dict | None = None
+    # Резерв квоты (атомарный debit rollup до вызова провайдера).
+    usage_reservation: dict | None = None
+    usage_reserved = False
     # Флаг off сохраняет прежнюю запись units=1; при включённом биллинге
     # пишется фактическая стоимость действия из каталога.
     usage_units = units_for(action_id, mode) if billing_on else 1
@@ -851,8 +902,13 @@ def execute_action(params: dict, ctx: dict) -> dict:
                 raise invalid_input("Action input does not match knowledge card", details={"violations": violations})
             if billing_on:
                 context: dict = {}
-                _check_billing_limits(owner, action_id, mode, context=context)
+                reservation = _reserve_billing_limits(
+                    owner, action_id, mode, source=source or action_id,
+                    cost_rub=expected_cost, context=context,
+                )
                 usage_context = context
+                usage_reservation = reservation.get("reservation")
+                usage_reserved = bool(reservation.get("reserved"))
             check_quota(owner, source or action_id, cost_rub=expected_cost)
             usage_checked = True
             usage_cost = expected_cost
@@ -871,8 +927,13 @@ def execute_action(params: dict, ctx: dict) -> dict:
                 raise invalid_input("Action input does not match knowledge card", details={"violations": violations})
             if billing_on:
                 context: dict = {}
-                _check_billing_limits(owner, action_id, mode, context=context)
+                reservation = _reserve_billing_limits(
+                    owner, action_id, mode, source=source or action_id,
+                    cost_rub=expected_cost, context=context,
+                )
                 usage_context = context
+                usage_reservation = reservation.get("reservation")
+                usage_reserved = bool(reservation.get("reserved"))
             check_quota(owner, source or action_id, cost_rub=expected_cost)
             usage_checked = True
             usage_cost = expected_cost
@@ -881,6 +942,9 @@ def execute_action(params: dict, ctx: dict) -> dict:
             )
             if billing_on and not created:
                 # Повтор prepare с тем же idempotency_key не списывает units.
+                if usage_reserved and usage_reservation:
+                    billing_service.compensate_usage(usage_reservation)
+                    usage_reserved = False
                 usage_units = 0
                 usage_cost = 0.0
                 outcome = "idempotent_reuse"
@@ -907,12 +971,17 @@ def execute_action(params: dict, ctx: dict) -> dict:
                 raise intent_not_found(intent_id) from exc
             if connection_id != (intent.get("plan") or {}).get("connection_id"):
                 raise invalid_confirmation("connection_id does not match the prepared plan")
-            # Проверяем квоту до confirm: иначе intent останется в статусе
-            # confirmed, и повтор после сброса лимита будет отклонён.
+            # Проверяем/резервируем квоту до confirm: иначе intent останется в
+            # статусе confirmed, и повтор после сброса лимита будет отклонён.
             if billing_on:
                 context: dict = {}
-                _check_billing_limits(owner, action_id, mode, context=context)
+                reservation = _reserve_billing_limits(
+                    owner, action_id, mode, source=source or action_id,
+                    cost_rub=expected_cost, context=context,
+                )
                 usage_context = context
+                usage_reservation = reservation.get("reservation")
+                usage_reserved = bool(reservation.get("reserved"))
             check_quota(owner, source or action_id, cost_rub=expected_cost)
             try:
                 INTENTS.confirm(intent_id, owner, params["confirmation"])
@@ -975,6 +1044,25 @@ def execute_action(params: dict, ctx: dict) -> dict:
         outcome = "error"
         raise
     finally:
+        # Резерв был атомарно списан до вызова провайдера. При неуспехе
+        # компенсируем rollup и пишем событие с units=0, чтобы не списывать
+        # failed call и сохранить инвариант rollup == Σ usage_events.
+        event_units = usage_units
+        event_cost = usage_cost
+        increment_rollup = not usage_reserved
+        if usage_reserved and usage_reservation and outcome not in ("ok", "idempotent_reuse"):
+            try:
+                billing_service.compensate_usage(usage_reservation)
+            except Exception:
+                log.exception("usage compensation failed owner=%s action=%s", owner, action_id)
+            event_units = 0
+            event_cost = 0.0
+            increment_rollup = False
+        elif usage_reserved and usage_reservation:
+            # Успех: rollup уже зарезервирован, пишем только событие.
+            # Стоимость берём из резерва, чтобы rollup.cost_rub == Σ events.cost_rub.
+            increment_rollup = False
+            event_cost = float(usage_reservation.get("cost_rub") or 0.0)
         if telemetry_writer.telemetry_async():
             # usage и аудит уходят одним queue-item: writer фиксирует их
             # одной транзакцией, поэтому у вызова один барьер/коммит.
@@ -983,9 +1071,10 @@ def execute_action(params: dict, ctx: dict) -> dict:
             if usage_checked:
                 writes.append(
                     billing_service.build_usage_write(
-                        owner, action_id, source or action_id, usage_units,
-                        usage_cost, outcome, correlation_id,
+                        owner, action_id, source or action_id, event_units,
+                        event_cost, outcome, correlation_id,
                         context=usage_context,
+                        increment_rollup=increment_rollup,
                     )
                 )
                 kinds.append("usage")
@@ -996,6 +1085,7 @@ def execute_action(params: dict, ctx: dict) -> dict:
                         owner, action_id, source or action_id, 0, 0.0,
                         outcome, correlation_id,
                         context=usage_context,
+                        increment_rollup=False,
                     )
                 )
                 kinds.append("usage")
@@ -1015,13 +1105,15 @@ def execute_action(params: dict, ctx: dict) -> dict:
             # Синхронный режим: прежние две независимые записи.
             if usage_checked:
                 record_usage(
-                    owner, action_id, source or action_id, usage_units, usage_cost,
+                    owner, action_id, source or action_id, event_units, event_cost,
                     outcome, correlation_id, context=usage_context,
+                    increment_rollup=increment_rollup,
                 )
             elif billing_on and outcome == "plan_required":
                 record_usage(
                     owner, action_id, source or action_id, 0, 0.0,
                     outcome, correlation_id, context=usage_context,
+                    increment_rollup=False,
                 )
             audit.log_event(
                 "execute_action", owner=owner, tool="execute_action",

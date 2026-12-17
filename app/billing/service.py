@@ -1131,6 +1131,342 @@ def check_limits(
     return result
 
 
+def _limited_windows(
+    owner: str, now: datetime, subscription: dict | None = None
+) -> tuple[dict, dict, dict[str, tuple[datetime, str, int]]]:
+    """Окна с лимитом тарифа: (subscription, plan, {window:(start,bucket,limit)})."""
+    owner = _owner(owner)
+    now = _now(now)
+    if subscription is None:
+        subscription = current_subscription(owner, now, expire=False)
+    plan = _plan_for(subscription)
+    period_start = _parse_stamp(subscription.get("period_start"))
+    monthly_start = _monthly_anchor(period_start, now)
+    targets = _rollup_targets(owner, now, subscription=subscription)
+    limited: dict[str, tuple[datetime, str, int]] = {}
+    for window in LIMIT_WINDOWS:
+        limit = window_limit(plan, window)
+        if limit is None:
+            continue
+        if window == WINDOW_MONTHLY and monthly_start is None:
+            continue
+        start, bucket = targets[window]
+        limited[window] = (start, bucket, int(limit))
+    return subscription, plan, limited
+
+
+def reserve_usage(
+    owner: str,
+    source: str | None = None,
+    units: int | None = None,
+    *,
+    action_id: str = "",
+    mode: str = "read",
+    now: datetime | None = None,
+    cost_rub: float = 0.0,
+    context: dict | None = None,
+    window: str | None = None,
+    bucket: str | None = None,
+    limit: int | None = None,
+) -> dict:
+    """Атомарно зарезервировать units в rollup ДО вызова провайдера.
+
+    Для каждого ограниченного окна выполняется условный UPDATE:
+    `units = units + ? WHERE ... AND units + ? <= limit`.
+    rowcount==1 => окно зарезервировано; rowcount==0 => quota_exceeded.
+    Все окна резервируются в одной IMMEDIATE-транзакции; при отказе
+    предыдущие инкременты откатываются.
+
+    Схема rollup — (owner, window, bucket) без колонки source/limit,
+    поэтому `source` принимается для совместимости сигнатуры, а лимит
+    берётся из тарифа (как в check_limits). На успех возвращается
+    reservation-контекст для compensate_usage/finalize_usage.
+
+    Поддерживает прямой режим (window/bucket/limit заданы явно) и режим
+    по action_id/mode (лимиты и окна берутся из тарифа).
+    """
+    owner = _owner(owner)
+    now = _now(now)
+    if units is None:
+        units = units_for(action_id, mode)
+    units = max(int(units or 0), 0)
+    cost = float(cost_rub or 0.0)
+    action = str(action_id or source or "")
+    source_code = str(source or action_id or "").split(".")[0]
+
+    # Прямой режим: явный window/bucket/limit (используется тестами/низкоуровнево).
+    if window is not None and bucket is not None and limit is not None:
+        reservation = {
+            "owner": owner,
+            "units": units,
+            "cost_rub": cost,
+            "source": source_code,
+            "action_id": action,
+            "at": _iso(now),
+            "windows": [{"window": window, "bucket": bucket, "limit": int(limit)}],
+        }
+        if units <= 0:
+            return {"allowed": True, "reserved": False, "units": units, "reservation": reservation}
+        with _write_transaction() as con:
+            row = con.execute(
+                "SELECT units FROM usage_rollups WHERE owner=? AND window=? AND bucket=?",
+                (owner, window, bucket),
+            ).fetchone()
+            if row is None:
+                con.execute(
+                    "INSERT INTO usage_rollups(owner,window,bucket,units,calls,cost_rub)"
+                    " VALUES(?,?,?,?,?,?) ON CONFLICT(owner,window,bucket) DO NOTHING",
+                    (owner, window, bucket, 0, 0, 0.0),
+                )
+                row = con.execute(
+                    "SELECT units FROM usage_rollups WHERE owner=? AND window=? AND bucket=?",
+                    (owner, window, bucket),
+                ).fetchone()
+            used = int((row["units"] if row is not None else 0) or 0)
+            cur = con.execute(
+                "UPDATE usage_rollups SET units=units+?, calls=calls+1, cost_rub=cost_rub+?"
+                " WHERE owner=? AND window=? AND bucket=? AND units+?<=?",
+                (units, cost, owner, window, bucket, units, int(limit)),
+            )
+            if cur.rowcount != 1:
+                con.rollback()
+                return {
+                    "allowed": False,
+                    "reserved": False,
+                    "window": window,
+                    "limit": int(limit),
+                    "used": used,
+                    "units": units,
+                    "reservation": reservation,
+                }
+        return {
+            "allowed": True,
+            "reserved": True,
+            "window": window,
+            "limit": int(limit),
+            "used": used + units,
+            "units": units,
+            "reservation": reservation,
+        }
+
+    expire_subscriptions(now)
+    subscription = current_subscription(owner, now, expire=False)
+    plan = _plan_for(subscription)
+    _notify_renewal(owner, subscription, now)
+
+    result = {
+        "allowed": True,
+        "reserved": False,
+        "plan": plan["code"],
+        "window": None,
+        "limit": None,
+        "used": 0,
+        "reset_at": None,
+        "units": units,
+        "cost_rub": cost,
+        "owner": owner,
+        "source": source_code,
+        "action_id": action,
+        "mode": mode,
+        "at": _iso(now),
+    }
+    if context is not None:
+        context.update(result, subscription=subscription)
+
+    if units <= 0:
+        return result
+
+    feature = _required_feature(plan["code"], action, mode)
+    if feature is not None:
+        result.update({"allowed": False, "reason": "plan_required", "feature": feature})
+        if context is not None:
+            context.update(result)
+        return result
+
+    period_start = _parse_stamp(subscription.get("period_start"))
+    monthly_start = _monthly_anchor(period_start, now)
+    targets = _rollup_targets(owner, now, subscription=subscription)
+
+    limited: list[tuple[str, datetime, str, int]] = []
+    for win in LIMIT_WINDOWS:
+        lim = window_limit(plan, win)
+        if lim is None:
+            continue
+        if win == WINDOW_MONTHLY and monthly_start is None:
+            continue
+        start, buck = targets[win]
+        limited.append((win, start, buck, int(lim)))
+
+    # Нет ограниченных окон (безлимитный план) — резерв не нужен.
+    if not limited:
+        if context is not None:
+            context.update(result, targets=targets, buckets={w: b for w, (_s, b) in targets.items()})
+        return result
+
+    with _write_transaction() as con:
+        for win, start, buck, lim in limited:
+            row = con.execute(
+                "SELECT units FROM usage_rollups WHERE owner=? AND window=? AND bucket=?",
+                (owner, win, buck),
+            ).fetchone()
+            if row is None:
+                totals = _window_totals_on(con, owner, start)
+                con.execute(
+                    "INSERT INTO usage_rollups(owner,window,bucket,units,calls,cost_rub)"
+                    " VALUES(?,?,?,?,?,?) ON CONFLICT(owner,window,bucket) DO NOTHING",
+                    (owner, win, buck, totals[0], totals[1], totals[2]),
+                )
+                row = con.execute(
+                    "SELECT units FROM usage_rollups WHERE owner=? AND window=? AND bucket=?",
+                    (owner, win, buck),
+                ).fetchone()
+            used = int((row["units"] if row is not None else 0) or 0)
+            # Атомарный debit: условие в WHERE не даёт превысить лимит.
+            cur = con.execute(
+                "UPDATE usage_rollups SET units=units+?, calls=calls+1, cost_rub=cost_rub+?"
+                " WHERE owner=? AND window=? AND bucket=? AND units+?<=?",
+                (units, cost, owner, win, buck, units, lim),
+            )
+            if cur.rowcount != 1:
+                con.rollback()
+                # used может быть stale, если row был None и totals были вставлены конкурентно;
+                # перечитаем best-effort вне транзакции не нужно - мы в rollback.
+                result.update(
+                    {
+                        "allowed": False,
+                        "reserved": False,
+                        "window": win,
+                        "limit": lim,
+                        "used": used,
+                        "reset_at": next_reset(win, now, monthly_start),
+                    }
+                )
+                would_be = min(used + units, lim)
+                _notify_limits(owner, [(win, would_be, lim)], now)
+                if context is not None:
+                    context.update(result)
+                return result
+
+    reservation = {
+        "owner": owner,
+        "units": units,
+        "cost_rub": cost,
+        "source": source_code,
+        "action_id": action,
+        "at": _iso(now),
+        "windows": [
+            {"window": w, "bucket": b, "start": _iso(s), "limit": lim}
+            for (w, s, b, lim) in limited
+        ],
+        "targets": {w: (_iso(s), b) for (w, s, b, _lim) in limited},
+    }
+    first = limited[0]
+    first_row = _rollup_row(owner, first[0], first[2])
+    first_used = int((first_row["units"] if first_row else 0) or 0)
+    result.update(
+        {
+            "allowed": True,
+            "reserved": True,
+            "window": first[0],
+            "limit": first[3],
+            "used": first_used,
+            "reset_at": next_reset(first[0], now, monthly_start),
+            "reservation": reservation,
+        }
+    )
+    if context is not None:
+        context.update(result, targets=targets, buckets={w: b for w, (_s, b) in targets.items()})
+    return result
+
+
+def compensate_usage(
+    reservation_or_owner: dict | str | None = None,
+    source: str | None = None,
+    units: int | None = None,
+    *,
+    owner: str | None = None,
+    reservation: dict | None = None,
+    windows: list[dict] | None = None,
+    cost_rub: float | None = None,
+    window: str | None = None,
+    bucket: str | None = None,
+) -> dict:
+    """Компенсировать резерв: откатить units в rollup с guard `units>=0`.
+
+    Принимает reservation dict от reserve_usage или явные аргументы
+    (owner/source/units/window/bucket). Возвращает число компенсированных окон.
+    """
+    if reservation is None and isinstance(reservation_or_owner, dict):
+        reservation = reservation_or_owner
+        reservation_or_owner = None
+    if reservation is None:
+        reservation = {}
+    owner = _owner(str(owner or reservation.get("owner") or reservation_or_owner or ""))
+    units = max(int((reservation.get("units") if units is None else units) or 0), 0)
+    cost = float((reservation.get("cost_rub") if cost_rub is None else cost_rub) or 0.0)
+    entries = windows or reservation.get("windows") or []
+    if not entries and window and bucket:
+        entries = [{"window": window, "bucket": bucket}]
+    if units <= 0 or not entries:
+        return {"compensated": 0, "owner": owner, "units": units}
+
+    compensated = 0
+    with _write_transaction() as con:
+        for entry in entries:
+            window = entry["window"]
+            bucket = entry["bucket"]
+            cur = con.execute(
+                "UPDATE usage_rollups SET units=units-?, calls=CASE WHEN calls>0 THEN calls-1 ELSE 0 END,"
+                " cost_rub=CASE WHEN cost_rub>=? THEN cost_rub-? ELSE 0 END"
+                " WHERE owner=? AND window=? AND bucket=? AND units>=?",
+                (units, cost, cost, owner, window, bucket, units),
+            )
+            if cur.rowcount == 1:
+                compensated += 1
+    return {"compensated": compensated, "owner": owner, "units": units}
+
+
+def finalize_usage(
+    reservation: dict,
+    *,
+    outcome: str,
+    request_id: str | None = None,
+) -> None:
+    """Записать usage_event после резерва без повторного инкремента rollup.
+
+    Инвариант: reserve увеличил rollup на units, finalize добавляет событие
+    на те же units => rollup == Σ events. При провале вызывается
+    compensate_usage (rollup -= units) и finalize_usage с units=0.
+    """
+    owner = _owner(str(reservation.get("owner") or ""))
+    units = max(int(reservation.get("units") or 0), 0)
+    cost = float(reservation.get("cost_rub") or 0.0)
+    action_id = str(reservation.get("action_id") or "")
+    source_code = str(reservation.get("source") or action_id.split(".")[0])
+    stamp = str(reservation.get("at") or _iso(_now(None)))
+    with _write_transaction() as con:
+        con.execute(
+            "INSERT INTO usage_events(owner,at,action_id,source,units,cost_rub,outcome,"
+            "request_id) VALUES(?,?,?,?,?,?,?,?)",
+            (owner, stamp, action_id, source_code, units, cost, outcome, request_id),
+        )
+
+
+def _window_totals_on(con: sqlite3.Connection, owner: str, start: datetime) -> tuple[int, int, float]:
+    """История окна (units,calls,cost) внутри переданного соединения."""
+    row = con.execute(
+        "SELECT COALESCE(SUM(units), 0) AS units, COUNT(*) AS calls,"
+        " COALESCE(SUM(cost_rub), 0) AS cost FROM usage_events"
+        " WHERE owner=? AND at>=?",
+        (owner, _iso(start)),
+    ).fetchone()
+    return (
+        int(row["units"] or 0),
+        int(row["calls"] or 0),
+        float(row["cost"] or 0.0),
+    )
+
+
 def _usage_rollup_plan(
     owner: str, now: datetime, context: dict | None
 ) -> tuple[
@@ -1166,6 +1502,7 @@ def build_usage_write(
     request_id: str | None = None,
     *,
     context: dict | None = None,
+    increment_rollup: bool = True,
 ) -> Callable[[sqlite3.Connection], None]:
     """Собрать write-функцию usage без обращений к БД в writer-потоке.
 
@@ -1173,6 +1510,8 @@ def build_usage_write(
     инициализации) выполняются здесь, при построении. Возвращённая функция
     только пишет `usage_events` и UPSERT'ит `usage_rollups`, поэтому её можно
     объединить с аудитом в один `submit_many` и один коммит.
+
+    `increment_rollup=False` — только событие (rollup уже зарезервирован).
 
     `context` — результат `check_limits(context=...)`: подписка, bucket'ы и
     наличие rollup-строк уже прочитаны, повторные SELECT'ы не нужны. Если
@@ -1190,20 +1529,31 @@ def build_usage_write(
     source_code = str(source or action_id or "").split(".")[0]
     now = datetime.now(timezone.utc)
     stamp = _iso(now)
-    targets, prepared = _usage_rollup_plan(owner, now, context)
+    targets, prepared = (None, [])
+    if increment_rollup:
+        targets, prepared = _usage_rollup_plan(owner, now, context)
 
     def write(con: sqlite3.Connection) -> None:
-        _write_usage_on(
-            con,
-            owner=owner,
-            stamp=stamp,
-            action_id=action_id,
-            source_code=source_code,
-            units=units,
-            cost=cost,
-            outcome=outcome,
-            request_id=request_id,
-            prepared=prepared,
+        if increment_rollup:
+            _write_usage_on(
+                con,
+                owner=owner,
+                stamp=stamp,
+                action_id=action_id,
+                source_code=source_code,
+                units=units,
+                cost=cost,
+                outcome=outcome,
+                request_id=request_id,
+                prepared=prepared,
+            )
+            return
+        # Rollup уже зарезервирован до вызова провайдера: пишем только событие,
+        # чтобы сохранить инвариант rollup == Σ usage_events.
+        con.execute(
+            "INSERT INTO usage_events(owner,at,action_id,source,units,cost_rub,outcome,"
+            "request_id) VALUES(?,?,?,?,?,?,?,?)",
+            (owner, stamp, action_id, source_code, units, cost, outcome, request_id),
         )
 
     return write
@@ -1220,6 +1570,7 @@ def record_usage(
     source: str | None = None,
     *,
     context: dict | None = None,
+    increment_rollup: bool = True,
 ) -> None:
     """Записать usage-событие и инкремент rollup одной транзакцией.
 
@@ -1259,6 +1610,7 @@ def record_usage(
         outcome,
         request_id=request_id,
         context=context,
+        increment_rollup=increment_rollup,
     )
     if telemetry_writer.telemetry_async():
         telemetry_writer.get_writer().submit(write, wait=True)
