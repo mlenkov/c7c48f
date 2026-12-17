@@ -224,39 +224,26 @@ def _request(
     timeout: int = DEFAULT_TIMEOUT,
 ) -> dict:
     """HTTP-вызов MAX с JSON; ошибки маппятся в коды публичного контракта."""
+    from providers.yandex.common import urllib_json_request
+
     url = BASE + path
-    if params:
-        url = f"{url}?{urllib.parse.urlencode(params)}"
-    body = json.dumps(data, ensure_ascii=False).encode("utf-8") if data is not None else None
     headers = {"Authorization": token, "Accept": "application/json"}
-    if body is not None:
+    body = None
+    if data is not None:
         headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(url, data=body, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        try:
-            detail = exc.read().decode("utf-8", errors="replace")
-        except Exception:
-            detail = str(exc)
-        raise map_http_error(exc.code, detail, getattr(exc, "headers", None)) from exc
-    except urllib.error.URLError as exc:
-        raise ProviderError(
-            "provider_unavailable",
-            redact(f"MAX network error: {exc.reason}"),
-            retryable=True,
-            request_state="sent",
-            stage="provider",
-        ) from exc
-    except (TimeoutError, socket.timeout) as exc:
-        raise ProviderError(
-            "provider_unavailable",
-            redact(f"MAX timeout: {exc}"),
-            retryable=True,
-            request_state="sent",
-            stage="provider",
-        ) from exc
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    # Only idempotent reads are retried by the unified policy.
+    idempotent = method.upper() in {"GET", "HEAD", "OPTIONS"}
+    _, _, raw = urllib_json_request(
+        method.upper(),
+        url,
+        params=params,
+        data=body,
+        headers=headers,
+        timeout=timeout,
+        idempotent=idempotent,
+        transport_label="MAX",
+    )
 
     if not raw.strip():
         return {}

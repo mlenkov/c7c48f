@@ -14,15 +14,17 @@ import contextvars
 import json
 import os
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from auth.secrets import SecretStore
 from mcp import evidence
-from providers.yandex.common import ProviderUnavailable, map_http_error
+from providers.yandex.common import (
+    ProviderUnavailable,
+    redact,
+    urllib_json_request,
+)
 
 ACTIVE_USER_EMAIL = contextvars.ContextVar("callibri_user_email", default="")
 ACTIVE_SITE_ID = contextvars.ContextVar("callibri_site_id", default=0)
@@ -31,14 +33,6 @@ ACTIVE_TOKEN_REF = contextvars.ContextVar("callibri_token_ref", default="callibr
 ROOT = Path(__file__).resolve().parents[2]
 KEY_FILE = ROOT / ".secrets" / "encryption.key"
 API_URL = "https://api.callibri.ru/site_get_statistics"
-
-
-def _http_error(exc: urllib.error.HTTPError):
-    try:
-        detail = exc.read().decode("utf-8", errors="replace")
-    except Exception:
-        detail = str(exc)
-    return map_http_error(exc.code, detail, getattr(exc, "headers", None))
 
 
 def _token(token_ref: str | None = None) -> str:
@@ -83,31 +77,43 @@ def _throttle() -> None:
     _last_call[0] = time.monotonic()
 
 
+def _get_json(url: str, *, params: dict, action: str) -> dict:
+    """GET JSON через единый wrapper с retry/backoff (urllib-совместимый)."""
+    _throttle()
+    _, _, raw = urllib_json_request(
+        "GET",
+        url,
+        params=params,
+        idempotent=True,
+        transport_label="Callibri",
+    )
+    try:
+        import json as _json
+        payload = _json.loads(raw)
+    except Exception as exc:
+        raise ProviderUnavailable(
+            redact(f"Callibri returned invalid JSON for {action}"),
+            request_state="sent",
+            stage="provider",
+        ) from exc
+    if not isinstance(payload, dict):
+        raise ProviderUnavailable(
+            redact(f"Callibri returned invalid JSON for {action}"),
+            request_state="sent",
+            stage="provider",
+        )
+    return payload
+
+
 def fetch_sites(user_email: str, token: str) -> list[dict]:
     """Проверка доступа и список проектов. Лимит Callibri — 1 запрос/сек."""
     if not user_email or not token:
         raise ProviderUnavailable("user_email and token are required")
-    _throttle()
-    url = "https://api.callibri.ru/get_sites?" + urllib.parse.urlencode(
-        {"user_email": user_email, "user_token": token}
+    payload = _get_json(
+        "https://api.callibri.ru/get_sites",
+        params={"user_email": user_email, "user_token": token},
+        action="get_sites",
     )
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise _http_error(exc) from exc
-    except urllib.error.URLError as exc:
-        raise ProviderUnavailable(
-            f"Callibri network error: {exc.reason}",
-            request_state="sent",
-            stage="provider",
-        ) from exc
-    except json.JSONDecodeError as exc:
-        raise ProviderUnavailable(
-            "Callibri returned invalid JSON",
-            request_state="sent",
-            stage="provider",
-        ) from exc
     if payload.get("code") not in (200, None):
         raise ProviderUnavailable(f"Callibri error: {payload.get('message', payload.get('code'))}")
     return payload.get("sites", [])
@@ -121,37 +127,13 @@ def _statistics_payload(
     date2: str,
 ) -> dict:
     params = {
-        "user_email": user_email, "user_token": token,
-        "site_id": site_id, "date1": date1, "date2": date2,
+        "user_email": user_email,
+        "user_token": token,
+        "site_id": site_id,
+        "date1": date1,
+        "date2": date2,
     }
-    url = API_URL + "?" + urllib.parse.urlencode(params)
-    _throttle()
-    for attempt in range(5):
-        try:
-            with urllib.request.urlopen(url, timeout=30) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429 and attempt < 4:
-                time.sleep(5 * (attempt + 1))
-                continue
-            raise _http_error(exc) from exc
-        except urllib.error.URLError as exc:
-            raise ProviderUnavailable(
-                f"Callibri network error: {exc.reason}",
-                request_state="sent",
-                stage="provider",
-            ) from exc
-        except json.JSONDecodeError as exc:
-            raise ProviderUnavailable(
-                "Callibri returned invalid JSON",
-                request_state="sent",
-                stage="provider",
-            ) from exc
-    raise ProviderUnavailable(
-        "Callibri rate limit persisted after retries",
-        request_state="sent",
-        stage="provider",
-    )
+    return _get_json(API_URL, params=params, action="site_get_statistics")
 
 
 def _masked(row: dict, kind: str | None = None) -> dict:
@@ -258,8 +240,6 @@ class LiveBackend:
             "evidence": self._ev("callibri.site_get_statistics", limitations),
             "content_trust": "untrusted",
         }
-
-
 class CallibriBackend:
     """Единая read-точка Callibri; оборачивает LiveBackend.
 
