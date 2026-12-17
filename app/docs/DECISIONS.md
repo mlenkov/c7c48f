@@ -1870,3 +1870,27 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 ### Impersonation audit + forbidden actions
 - Аудит: start/end уже писались (`admin_impersonate_start` / `admin_impersonate_stop` в `audit_events`); сохранено. Добавлен явный UI banner "Вы действуете как X" в cabinet layout (`data-impersonation-banner`) на время impersonation.
 - Опасные действия блокируются server-side при `is_impersonating()` (HTTP 403): создание/отзыв MCP токенов (`POST/DELETE /api/tokens*`), удаление интеграции (`DELETE /api/integrations/*`), удаление проекта (`DELETE /api/projects/*`), изменение security/settings (`POST /api/settings`). Rationale: impersonation — read/support режим; мутации секретов/доступа/настроек должен делать реальный владелец.
+
+## D075 — D070 / T-5.5: Direct code-flow UX truthfulness (keep code-flow in v1) (2026-12-17)
+
+**Контекст:** T-5.5 зафиксировал расхождение UX и фактического механизма Direct: в
+интерфейсе/формулировках мог читаться browser OAuth, тогда как Direct уже подключается
+через код подтверждения (D070). Это создавало ложное ожидание redirect/callback.
+
+**Решение:** Direct в v1 остаётся на code-flow (поток «код подтверждения»), без
+browser OAuth callback. Причина техническая и продуктовая: одобренное приложение
+`yandex-direct-api` имеет тип «Для доступа к API», у него нет Web-callback/Redirect URI
+на наш сайт (Redirect URI фиксирован `https://oauth.yandex.ru/verification_code`),
+группа прав `login` недоступна; Яндекс требует одно приложение/одну одобренную заявку
+на сервис. Поэтому callback-OAuth для Direct в v1 невозможен без смены типа/одобрения
+приложения; code-flow — честный и поддерживаемый механизм.
+
+**UX-правило (T-5.5):** UI Direct code-flow должен явно говорить «Получить код» /
+«вставить код», давать deep-link на страницу выдачи кода Яндекса и напоминать о
+post-submit проверке статуса в «Интеграции». Формулировка «Войти через Яндекс»
+(browser OAuth) для code-flow режима не используется.
+
+**Последствия:** обновлён `cabinet/direct_code.html` (инструкции/CTA/check),
+добавлены регрессионные тесты `test_direct_code_flow.py` (no browser-OAuth wording,
+foreign login refusal, provider error без утечки токена). Callback/core OAuth не
+менялись; Web-callback источники (`metrica`/`disk`/`audience`) сохраняют browser OAuth.

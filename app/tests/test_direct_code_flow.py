@@ -131,6 +131,56 @@ class DirectCodeFlowTest(unittest.TestCase):
         self.assertNotIn("/oauth/yandex-provider/start?source=direct", page)
         self.assertIn("/oauth/yandex-provider/start?source=metrica", page)
 
+    def test_code_flow_ui_unambiguous_no_browser_oauth(self):
+        """T-5.1 regression: code-flow mode UI must not say 'Войти через Яндекс'
+        and must make 'Получить код / вставить код' flow explicit."""
+        # Direct code page: no browser OAuth wording, explicit code instructions.
+        page = self.client.get("/oauth/yandex-provider/code?source=direct")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        self.assertNotIn("Войти через Яндекс", body)
+        self.assertIn("Получить код", body)
+        self.assertIn("встав", body.lower())  # вставить/вставьте код
+        # Deep-link to Yandex code-issuance page present.
+        self.assertIn("oauth.yandex.ru/authorize", body)
+        # Post-submit check hint present.
+        self.assertIn("Проверьте", body)
+        # Integrations page: direct uses code-flow CTA, not browser OAuth.
+        integrations = self.client.get("/integrations").get_data(as_text=True)
+        self.assertIn("/oauth/yandex-provider/code?source=direct", integrations)
+        self.assertNotIn("/oauth/yandex-provider/start?source=direct", integrations)
+
+    def test_foreign_login_in_direct_flow_refused_no_connection(self):
+        """D5 regression: foreign code/login in Direct flow => refusal, no connection created."""
+        with patch.object(yandex_provider, "exchange_code",
+                          return_value={"access_token": "tok-foreign",
+                                        "expires_in": 3600}) as exchange, \
+             patch.object(yandex_provider, "login_for", return_value="stranger-login"):
+            response = self.client.post("/oauth/yandex-provider/code",
+                                        data={"source": "direct", "code": "foreign-code"})
+        exchange.assert_called_once()
+        self.assertEqual(response.status_code, 403)
+        body = response.get_data(as_text=True)
+        self.assertIn("не совпадает", body)
+        self.assertNotIn("tok-foreign", body)
+        self.assertEqual(self._connections(), [])
+
+    def test_provider_error_during_code_exchange_has_no_token_leak(self):
+        """Provider error during code exchange => clear error without token leak."""
+        secret = "secret-token-LEAK-123"
+        with patch.object(yandex_provider, "exchange_code",
+                          side_effect=yandex_provider.ProviderOAuthError(
+                              f"bad token={secret}")):
+            response = self.client.post("/oauth/yandex-provider/code",
+                                        data={"source": "direct", "code": "bad"})
+        self.assertEqual(response.status_code, 502)
+        body = response.get_data(as_text=True)
+        self.assertNotIn(secret, body)
+        self.assertNotIn("tok-foreign", body)
+        # Clear error surfaced (sanitized)
+        self.assertTrue(len(body) > 0)
+        self.assertEqual(self._connections(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
