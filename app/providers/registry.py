@@ -92,6 +92,19 @@ ACTION_METHOD = {
     "max.messages.send": "read",
     "max.messages.edit": "read",
     "max.messages.delete": "read",
+    # VK Ads: read-only (T-5.4 / ADR-09). Все действия идут через VkAdsBackend.read.
+    "vk_ads.account.get": "read",
+    "vk_ads.clients.list": "read",
+    "vk_ads.campaigns.list": "read",
+    "vk_ads.campaigns.get": "read",
+    "vk_ads.ad_groups.list": "read",
+    "vk_ads.ad_groups.get": "read",
+    "vk_ads.ads.list": "read",
+    "vk_ads.ads.get": "read",
+    "vk_ads.statistics.get": "read",
+    "vk_ads.demographics.get": "read",
+    "vk_ads.countries.list": "read",
+    "vk_ads.regions.list": "read",
 }
 
 # source -> (модуль, имя класса). Ленивый импорт не даёт реестру зависеть от
@@ -104,6 +117,7 @@ _BACKENDS = {
     "disk": ("providers.yandex.disk", "DiskBackend"),
     "audience": ("providers.yandex.audience", "AudienceBackend"),
     "max": ("providers.max.live", "MaxBackend"),
+    "vk_ads": ("providers.vk_ads.live", "VkAdsBackend"),
 }
 
 

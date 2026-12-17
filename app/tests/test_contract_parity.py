@@ -110,7 +110,7 @@ class ListIntegrationsParityTest(_DbTestCase):
 
         fourth = self.call("list_integrations", {"limit": 2, "cursor": third["next_cursor"]})
         self.assertEqual(
-            [i["integration_id"] for i in fourth["integrations"]], ["max"]
+            [i["integration_id"] for i in fourth["integrations"]], ["max", "vk_ads"]
         )
         self.assertIsNone(fourth["next_cursor"])
         self.assertFalse(fourth["partial"])
