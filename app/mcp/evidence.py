@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-RETRIEVED_AT = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+def _now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def make(
@@ -20,7 +22,7 @@ def make(
     """Формирует обязательный конверт доказательства."""
     return {
         "source": source,
-        "retrieved_at": retrieved_at or RETRIEVED_AT,
+        "retrieved_at": retrieved_at or _now(),
         "authority": authority,
         "confidence": confidence,
         "limitations": limitations or [],
