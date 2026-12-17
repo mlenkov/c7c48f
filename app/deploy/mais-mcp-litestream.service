@@ -1,0 +1,36 @@
+[Unit]
+Description=MAIS MCP Litestream SQLite replication
+Documentation=file:///srv/mais/mcp/app/docs/runbook.md
+After=network-online.target
+Wants=network-online.target
+# Fail closed in prod when backup is enabled but replica DSN/credentials are missing.
+# Config is validated by the restore-drill script (no secrets in unit).
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+# S3 credentials are read by litestream from AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY (or LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY
+# exported by the environment/secret store). Never store secrets in this unit.
+ExecStartPre=/srv/mais/mcp/venv/bin/python scripts/backup_restore_drill.py --check-config
+ExecStart=/usr/local/bin/litestream replicate -config /srv/mais/mcp/app/deploy/litestream.yml
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/srv/data/mcp/runs
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -133,6 +133,8 @@ cd /srv/mais/mcp/app
 
 ## Backup
 
+### Локальный snapshot (минимум)
+
 Скрипт `scripts/backup_db.sh` делает согласованную копию SQLite через `sqlite3 .backup`
 (корректно при WAL) и архив `.secrets/` с правами `u+rwX,go-rwx` (каталоги остаются
 проходимыми после restore). Содержимое секретов не печатается.
@@ -151,6 +153,79 @@ scripts/backup_db.sh /var/backups/mais-mcp
 30 3 * * * cd /srv/mais/mcp/app && scripts/backup_db.sh /var/backups/mais-mcp
 ```
 
+### Litestream (непрерывная репликация, ADR-11)
+
+Конфиг: `deploy/litestream.yml` (читает `MAIS_MCP_DB_PATH` и `LITESTREAM_REPLICA_URL`;
+секреты только через env/secret store, не в репозитории). Systemd unit:
+`deploy/mais-mcp-litestream.service`.
+
+Флаг `MAIS_MCP_BACKUP_ENABLED`:
+- по умолчанию **включён в prod** (`MAIS_MCP_ENV=prod|production`);
+- в не-prod по умолчанию выключен;
+- явное значение `1/0` переопределяет default.
+
+Fail-fast: в prod-режиме (и вообще при включённом бэкапе) отсутствие
+`LITESTREAM_REPLICA_URL` / требуемых credentials для s3-реплики
+(`LITESTREAM_ACCESS_KEY_ID`/`LITESTREAM_SECRET_ACCESS_KEY` или `AWS_*`) — это явная
+ошибка конфигурации, не «тихий no-backup». Проверка:
+
+```bash
+cd /srv/mais/mcp/app
+MAIS_MCP_ENV=prod MAIS_MCP_BACKUP_ENABLED=1 \
+  LITESTREAM_REPLICA_URL= LITESTREAM_ACCESS_KEY_ID= LITESTREAM_SECRET_ACCESS_KEY= \
+  .venv/bin/python scripts/backup_restore_drill.py --check-config
+# ожидается ненулевой exit и сообщение об отсутствующем DSN/credentials
+```
+
+Установка unit (секреты задаются в `/etc/mais/mcp.env` или secret store, не в unit):
+
+```bash
+sudo cp deploy/mais-mcp-litestream.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mais-mcp-litestream
+systemctl status mais-mcp-litestream --no-pager
+journalctl -u mais-mcp-litestream -n 50 --no-pager
+```
+
+Версия Litestream pinned: `0.3.13` (фикс silent replication failure при смене
+generation/позиции реплики; см. DECISIONS T-4.2/ADR-11). Обновление версии — только с
+повторным restore-drill.
+
+### Restore-drill (обязательная проверка восстановимости)
+
+`scripts/backup_restore_drill.py` восстанавливает/копирует БД во временный путь,
+выполняет `PRAGMA integrity_check`, проверяет наличие ключевых таблиц
+(`users`, `connections`, `usage_events`, `schema_migrations`) и печатает контрольные
+счётчики. Любая ошибка — ненулевой exit.
+
+Drill на локальной копии/бэкапе (без Litestream binary):
+
+```bash
+cd /srv/mais/mcp/app
+.venv/bin/python scripts/backup_restore_drill.py --source /var/backups/mais-mcp/mais-mcp-<UTC>.sqlite3
+```
+
+Drill на текущей production-схеме (копия текущей БД в temp + проверка):
+
+```bash
+cd /srv/mais/mcp/app
+.venv/bin/python scripts/backup_restore_drill.py --source "${MAIS_MCP_DB_PATH:-runs/mais-mcp.sqlite3}"
+```
+
+Ожидаемый результат: `restore-drill: OK`, `integrity_check: ok`, непустой
+`schema_migrations`, контрольные счётчики users/connections/usage_events.
+
+### RPO / RTO (малый VPS)
+
+- **RPO (цель): ≤ 1 секунды** при включённом Litestream (`sync-interval: 1s`) и здоровой
+  реплике. Фактический RPO = время последнего подтверждённого sync; контролировать по
+  логам/метрикам Litestream. При работе только по локальному cron-backup RPO = период
+  cron (например 24ч) — это деградация, не норма prod.
+- **RTO (цель): ≤ 15 минут** для малого VPS: остановка сервиса + restore последнего
+  снапшота/реплики + integrity-check + старт + smoke (`/healthz`, `/mcp` 401, один
+  read). Время доминируется оператором и размером БД; для текущего размера SQLite (<100MB)
+  restore/copy укладывается в минуты.
+
 Проверка целостности копии (без раскрытия данных):
 
 ```bash
@@ -163,6 +238,7 @@ sqlite3 /var/backups/mais-mcp/mais-mcp-<UTC>.sqlite3 "PRAGMA integrity_check;"
 sudo systemctl stop mais-mcp
 cp /var/backups/mais-mcp/mais-mcp-<UTC>.sqlite3 runs/mais-mcp.sqlite3
 rm -f runs/mais-mcp.sqlite3-wal runs/mais-mcp.sqlite3-shm
+.venv/bin/python scripts/backup_restore_drill.py --source runs/mais-mcp.sqlite3
 sudo systemctl start mais-mcp
 ```
 
