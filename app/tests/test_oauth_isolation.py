@@ -200,7 +200,7 @@ class OAuthIsolationTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_other_owner_connection_is_forbidden(self):
         cid = cabinet.add_oauth_connection(
-            OTHER_OWNER, "direct", "client", "a", "r", "2030-01-01T00:00:00Z")
+            OTHER_OWNER, "direct", OTHER_OWNER, "a", "r", "2030-01-01T00:00:00Z")
         with self.assertRaises(ToolError) as caught:
             STORE.resolve(cid, OWNER, "direct")
         self.assertEqual(caught.exception.code, "forbidden")
@@ -209,7 +209,7 @@ class OAuthIsolationTest(TemporaryDatabaseTest, unittest.TestCase):
         own = cabinet.add_oauth_connection(
             OWNER, "direct", OWNER, "a", "r", "2030-01-01T00:00:00Z")
         foreign = cabinet.add_oauth_connection(
-            OTHER_OWNER, "direct", "client", "b", "r", "2030-01-01T00:00:00Z")
+            OTHER_OWNER, "direct", OTHER_OWNER, "b", "r", "2030-01-01T00:00:00Z")
         out = self._call("list_integrations", {})
         ids = [
             connection["connection_id"]
@@ -221,7 +221,7 @@ class OAuthIsolationTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_owner_connection_resolves(self):
         cid = cabinet.add_oauth_connection(
-            OWNER, "direct", "client", "a", "r", "2030-01-01T00:00:00Z")
+            OWNER, "direct", OWNER, "a", "r", "2030-01-01T00:00:00Z")
         row = STORE.resolve(cid, OWNER, "direct")
         self.assertEqual(row["connection_id"], cid)
         self.assertEqual(row["owner"], OWNER)

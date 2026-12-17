@@ -203,7 +203,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_callback_reconnect_persists_oauth_client_id(self):
         cid = cabinet.add_oauth_connection(
-            OWNER, "direct", "client", "old", "old-refresh",
+            OWNER, "direct", OWNER, "old", "old-refresh",
             "2020-01-01T00:00:00Z", oauth_client_id="old-id")
         state = cabinet.create_oauth_state(OWNER, "direct", cid)
         with patch.object(yandex_provider, "exchange", return_value={
@@ -223,7 +223,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         self.assertIn("state", response.get_data(as_text=True).lower())
 
     def test_refresh_updates_token(self):
-        cid = cabinet.add_oauth_connection(OWNER, "direct", "client",
+        cid = cabinet.add_oauth_connection(OWNER, "direct", OWNER,
                                            "old-access", "refresh-1", "2020-01-01T00:00:00Z")
         with patch.object(yandex_provider, "refresh",
                           return_value={"access_token": "new-access",
@@ -238,7 +238,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_refresh_uses_connection_application(self):
         cid = cabinet.add_oauth_connection(
-            OWNER, "direct", "client", "old", "r1", "2020-01-01T00:00:00Z",
+            OWNER, "direct", OWNER, "old", "r1", "2020-01-01T00:00:00Z",
             oauth_client_id="cid-direct")
         with patch.object(yandex_provider, "refresh",
                           return_value={"access_token": "new", "expires_in": 3600}) as refresh:
@@ -282,7 +282,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_update_oauth_tokens_empty_client_id_does_not_overwrite(self):
         cid = cabinet.add_oauth_connection(
-            OWNER, "direct", "client", "old", "r1", "2020-01-01T00:00:00Z",
+            OWNER, "direct", OWNER, "old", "r1", "2020-01-01T00:00:00Z",
             oauth_client_id="keep-id")
         cabinet.update_oauth_tokens(cid, OWNER, "new", "r2", "2030-01-01T00:00:00Z",
                                     oauth_client_id="")
@@ -317,7 +317,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_refresh_failure_needs_reauth(self):
         cid = cabinet.add_oauth_connection(
-            OWNER, "direct", "client", "old", "r1", "2020-01-01T00:00:00Z")
+            OWNER, "direct", OWNER, "old", "r1", "2020-01-01T00:00:00Z")
         with patch.object(yandex_provider, "refresh",
                           side_effect=yandex_provider.ProviderOAuthError("denied")):
             result = cabinet.verify_connection(OWNER, cid)

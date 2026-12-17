@@ -82,7 +82,7 @@ class P5OAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         for source in ("disk", "audience"):
             with self.subTest(source=source):
                 cid = cabinet.add_oauth_connection(
-                    "p5.owner", source, "login", "access", "refresh",
+                    "p5.owner", source, "p5.owner", "access", "refresh",
                     "2030-01-01T00:00:00Z",
                 )
                 self.assertTrue(cid)

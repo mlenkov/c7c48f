@@ -1717,3 +1717,8 @@ demo-подключений стало падать с Direct-ошибкой `88
 **Evidence:** `tests/test_evidence_timestamp.py` (красный на parent, зелёный на head), grep по `providers/`/`mcp/` — замороженных timestamp не найдено.
 
 D4 закрыт CI clean-install + CI-канарейкой, отдельная канарейка избыточна.
+
+## D5 owner-binding в manual-code OAuth (T-1.4, 2026-12-17)
+
+**Решение:** введён единый choke point owner-binding (`storage.cabinet.enforce_oauth_owner_binding` + `OwnerBindingError`), вызываемый из `add_oauth_connection`/`update_oauth_tokens`; оба OAuth-потока (`/oauth/yandex-provider/callback` и `/oauth/yandex-provider/code`) разрешают login через `yandex_provider.login_for()` и отклоняют чужой/недоказуемый login (fail-closed, connection не создаётся).
+**Остаточный риск:** token-paste источники без login-идентичности (callibri/max) не проходят этот OAuth-binding; митигация через confirmation UX/явное подтверждение владельца — отдельной задачей WP-5, не сейчас.
