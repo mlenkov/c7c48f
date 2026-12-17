@@ -1783,3 +1783,26 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 - Существующий тест `tests/test_public_data.py::test_status_states` обновлён под новый контракт: fixture-источник с реальными успешными событиями в окне = `operational` (не `demo`), а `not_checked` применяется при отсутствии данных.
 - `test_status_blocked_without_credential` сохранён по смыслу (metrica blocked без credential); общий level допускает `degraded`, если другой источник реально деградирован в том же окне.
 - Не менялись OAuth-flow/billing/mcp/providers/intents/evidence бизнес-логика.
+
+## T-4.1 — Единая HTTP retry/backoff политика провайдеров (2026-12-17)
+
+**Контекст.** Исходящие вызовы провайдеров использовали разрозненные `urllib.request.urlopen` без единой политики таймаутов/ретраев/лимитов (Callibri имел ручной retry только для 429).
+
+**Решение.** В `providers/yandex/common.py` добавлен единый слой (additive, без изменения redact/_REDACTIONS/requestState classification/map_http_error):
+- httpx wrapper: `httpx_request`/`httpx_json` с `httpx.Client` + явные лимиты/таймауты: `connect=5s, read=30s, write=30s, pool=5s`, `max_connections=20`, `max_keepalive_connections=10`, `trust_env=False`.
+- urllib-совместимый wrapper: `urllib_json_request` с той же retry-политикой (для совместимости с существующими urllib-mocked тестами/адаптерами).
+- `request_json` (yandex/common) получил retry только для idempotent GET (data=None) по той же политике; POST/submit по умолчанию без ретрая.
+
+**Retryable operations table (по умолчанию):**
+
+| Операция / метод | Идемпотентность | Retry на connect/DNS | Retry на 429/502/503/504 | Retry на timeout | Примечание |
+|---|---:|---:|---:|---:|---|
+| GET/HEAD/OPTIONS (read) | да | да | да | нет | Callibri read, MAX read, yandex `request_json` GET |
+| POST read-like (Direct/Yandex JSON get) | нет по умолчанию | нет | нет | нет | Можно включить явно `idempotent=True` при доказанной безопасности; массовая правка call-sites вне scope T-4.1 |
+| POST/PUT/DELETE submit/mutation | нет | нет | нет | нет | Ровно 1 попытка; timeout/transport => `provider_unavailable`, `request_state=sent` (unknown) |
+
+**Backoff params:** max_attempts=3 (только idempotent), exponential backoff `base=0.5s * 2^(attempt-1)`, cap `8s`, jitter `<=0.25s` (и `<=delay/4`), `Retry-After` (секунды/HTTP-date) имеет приоритет. Retryable statuses: 429,502,503,504. Retryable transport: connect/DNS (`httpx.ConnectError`, DNS/connection refused/reset/unreachable/no-route); timeout не ретраится (ambiguous sent state).
+
+**Evidence:** `tests/test_http_client_retry.py` (red on parent: missing retry/wrapper; green on head), targeted contract tests green (`test_provider_errors`, `test_callibri*`, `test_max_live`, `test_live_transport`). Red log: `/tmp/t41-red-parent.log`.
+
+**Риски/совместимость.** Существующие yandex POST-read call-sites (Direct/Metrica/Wordstat/Disk/Audience) остаются no-retry по умолчанию, чтобы не нарушить non-idempotent контракт; включение точечно — отдельным follow-up при явной маркировке. В провайдерах вне ownership (`xmlriver/live.py`, `yandex/disk.py`, `yandex/wordstat.py`) остаются прямые `urllib.request.urlopen` (pre-existing, не в ownership T-4.1).
