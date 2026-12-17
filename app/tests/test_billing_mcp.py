@@ -682,8 +682,11 @@ class BillingFlagOnTest(_HandlerTest):
 
         rows = self.usage_rows()
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["units"], 5)
+        # T-1.3: failed provider call is compensated (not charged) but recorded for audit.
+        self.assertEqual(rows[0]["units"], 0)
         self.assertEqual(rows[0]["outcome"], "provider_unavailable")
+        # Инвариант: rollup не расходует лимит на компенсированный сбой.
+        self.assertEqual(check_limits(OWNER, ACTION_HEAVY, "read")["used"], 0)
 
     def test_status_and_reconcile_record_zero_units(self):
         from reports.intents import STORE as INTENTS
