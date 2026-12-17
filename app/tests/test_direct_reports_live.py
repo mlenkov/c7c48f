@@ -375,7 +375,7 @@ class ReportsEndToEndTest(TemporaryDatabaseTest, unittest.TestCase):
             with patch.dict(
                 os.environ,
                 {
-                    "MAIS_MCP_OWNER": "analytics.mais",
+                    "MAIS_MCP_OWNER": "demo-owner",
                     "MAIS_MCP_PROVIDER_BACKEND": "live",
                 },
             ):

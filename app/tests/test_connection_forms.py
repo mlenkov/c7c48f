@@ -18,7 +18,7 @@ from auth.secrets import SecretStore, generate_key
 from storage import cabinet, db
 from webapp import create_app
 
-OWNER = "analytics.mais"
+OWNER = "demo-owner"
 
 
 class ConnectionFormsTest(unittest.TestCase):
@@ -127,11 +127,11 @@ class ConnectionFormsTest(unittest.TestCase):
 
     def test_metrica_matches_previous_behaviour(self):
         connection_id = cabinet.add_connection(OWNER, "metrica", "Метрика", {
-            "counter_id": " 44147844 ", "token": "metrica-token",
+            "counter_id": " 12345678 ", "token": "metrica-token",
         })
 
         row = self._row(connection_id)
-        self.assertEqual(row["account_ref"], "44147844")
+        self.assertEqual(row["account_ref"], "12345678")
         self.assertEqual(row["shared_account_id"], "")
         self.assertEqual(self._secret(row["token_ref"])["token"], "metrica-token")
 
@@ -160,17 +160,17 @@ class ConnectionFormsTest(unittest.TestCase):
 
     def test_callibri_keeps_access_token_and_user_email(self):
         connection_id = cabinet.add_connection(OWNER, "callibri", "Callibri", {
-            "user_email": "teplit-ads@yandex.ru",
+            "user_email": "demo@example.com",
             "token": "real-callibri-token",
             "site_id": "999001",
         })
 
         row = self._row(connection_id)
-        self.assertEqual(row["account_ref"], "teplit-ads@yandex.ru")
+        self.assertEqual(row["account_ref"], "demo@example.com")
         self.assertEqual(row["site_id"], 999001)
         secret = self._secret(row["token_ref"])
         self.assertEqual(secret["access_token"], "real-callibri-token")
-        self.assertEqual(secret["user_email"], "teplit-ads@yandex.ru")
+        self.assertEqual(secret["user_email"], "demo@example.com")
         self.assertIsNone(secret["token"])
 
     def test_site_id_only_for_verify_then_select_flow(self):

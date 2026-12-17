@@ -12,7 +12,7 @@ dependencies = [
   "flask>=3.1,<4",
   "flask-wtf>=1.2,<2",
   "waitress>=3.0,<4",
-  "cryptography>=42,<45",
+  "cryptography>=46.0.6,<51",
   "PyYAML>=6.0,<7",
   "jsonschema>=4.22,<5",
   "mcp>=2,<3",
@@ -60,8 +60,8 @@ exclude = "(^\\.agents/|^runs/|^exports/|^venv/|^\\.venv/)"
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
-omit = ["app/tests/*", "app/.agents/*"]
+source = ["."]
+omit = ["tests/*", ".agents/*", "venv/*", ".venv/*"]
 
 [tool.coverage.report]
 show_missing = true

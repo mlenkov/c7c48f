@@ -41,12 +41,12 @@ class PublicDataTest(unittest.TestCase):
         for at, action, outcome in rows:
             db.execute("INSERT INTO audit_events(at,event,owner,tool,action_id,mode,connection_id,outcome,input_sha256)"
                        " VALUES(?,?,?,?,?,?,?,?,?)",
-                       (at, "mcp_request", "analytics.mais", "execute_action", action, "read", "", outcome, ""))
+                       (at, "mcp_request", "demo-owner", "execute_action", action, "read", "", outcome, ""))
         # Live-источнику для operational нужен сохранённый credential.
         db.execute(
             "INSERT INTO connections(connection_id,source,owner,label,account_ref,site_id,"
             "token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",
-            ("conn-metrica", "metrica", "analytics.mais", "Metrica", "44147844", None,
+            ("conn-metrica", "metrica", "demo-owner", "Metrica", "12345678", None,
              "metrica-test-ref", 0),
         )
 
@@ -90,7 +90,7 @@ class PublicDataTest(unittest.TestCase):
         db.execute("INSERT INTO audit_events(at,event,owner,tool,action_id,mode,connection_id,outcome,input_sha256)"
                    " VALUES(?,?,?,?,?,?,?,?,?)",
                    ((datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "mcp_request", "analytics.mais", "execute_action",
+                    "mcp_request", "demo-owner", "execute_action",
                     "metrica.reports.get", "read", "", "provider_unavailable", ""))
         snap = public_status.overview()
         metrica = next(s for s in snap["sources"] if s["code"] == "metrica")
@@ -107,7 +107,7 @@ class PublicDataTest(unittest.TestCase):
         at = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         db.execute("INSERT INTO audit_events(at,event,owner,tool,action_id,mode,connection_id,outcome,input_sha256)"
                    " VALUES(?,?,?,?,?,?,?,?,?)",
-                   (at, "mcp_request", "analytics.mais", "execute_action",
+                   (at, "mcp_request", "demo-owner", "execute_action",
                     "metrica.reports.get", "read", "", "reauth_required", ""))
         try:
             snap = public_status.overview()
@@ -123,14 +123,14 @@ class AdminsTest(unittest.TestCase):
         from storage import db
         old = os.environ.get("MAIS_MCP_ADMIN_OWNERS")
         old_db = os.environ.get("MAIS_MCP_DB_PATH")
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais, mllenkov ; third.user"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner, mllenkov ; third.user"
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-admins.sqlite3"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-admins.sqlite3" + suffix).unlink(missing_ok=True)
         db.reset_pool(); db.reset_busy_retries()
         try:
             self.assertEqual(admins.env_owners(),
-                             ["analytics.mais", "mllenkov", "third.user"])
+                             ["demo-owner", "mllenkov", "third.user"])
             self.assertTrue(admins.is_admin("mllenkov"))
             self.assertTrue(admins.is_admin("THIRD.USER"))
             self.assertFalse(admins.is_admin("plainuser"))

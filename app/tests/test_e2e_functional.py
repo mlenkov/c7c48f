@@ -328,7 +328,7 @@ class E2EFunctionalTest(unittest.TestCase):
             label="Callibri e2e",
             user_email="e2e-callibri@example.com",
             token=CALLIBRI_TOKEN,
-            site_id="83901",
+            site_id="100001",
         )
         wordstat_id = self._add(
             self.web, source="wordstat", label="Wordstat e2e"
@@ -343,7 +343,7 @@ class E2EFunctionalTest(unittest.TestCase):
         self.assertEqual(rows[direct_id]["account_ref"], "e2e-direct")
         self.assertEqual(rows[metrica_id]["account_ref"], "12345678")
         self.assertEqual(rows[callibri_id]["account_ref"], "e2e-callibri@example.com")
-        self.assertEqual(rows[callibri_id]["site_id"], 83901)
+        self.assertEqual(rows[callibri_id]["site_id"], 100001)
         self.assertEqual(rows[wordstat_id]["token_ref"], "")
         secret_rows = db.query("SELECT ref, payload_enc FROM secrets WHERE ref IN (?,?,?)",
                                 (rows[direct_id]["token_ref"], rows[metrica_id]["token_ref"], rows[callibri_id]["token_ref"]))
@@ -407,7 +407,7 @@ class E2EFunctionalTest(unittest.TestCase):
             label="Callibri e2e",
             user_email="e2e-callibri@example.com",
             token=CALLIBRI_TOKEN,
-            site_id="83901",
+            site_id="100001",
         )
         self._add(self.web, source="wordstat", label="Wordstat e2e")
         other_id = self._add_direct(self.other_web, "Other direct", "e2e-other-login")

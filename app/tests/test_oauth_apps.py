@@ -46,7 +46,7 @@ class RegistryTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_saved_app_wins_and_secret_is_encrypted(self):
         oauth_apps.save("direct", client_id="cid", secret="super-secret",
-                        scopes="direct:api login:info", updated_by="analytics.mais")
+                        scopes="direct:api login:info", updated_by="demo-owner")
         row = db.query_one("SELECT secret_enc FROM oauth_apps WHERE source='direct'")
         self.assertNotIn("super-secret", row["secret_enc"])
         app = oauth_apps.get("direct")

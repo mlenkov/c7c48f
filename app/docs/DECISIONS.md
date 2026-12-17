@@ -271,12 +271,12 @@ SecretStore; при отсутствии прав возвращают пред�
 
 ## D018 — Доступ к клиентским аккаунтам предоставляется в Яндексе (2026-11-30)
 
-**Контекст:** вопрос пользователя: можно ли с личного аккаунта дать доступ к `analytics.mais`.
+**Контекст:** вопрос пользователя: можно ли с личного аккаунта дать доступ к `demo-owner`.
 
 **Решение:** да, но это делается на стороне Яндекса, а не кодом:
 - Директ: «Представители» → добавить логин и права (или агентский доступ);
 - Метрика: счётчик → «Доступ» → добавить логин;
-- после этого OAuth-токен `analytics.mais` видит клиентские данные, а `Client-Login`
+- после этого OAuth-токен `demo-owner` видит клиентские данные, а `Client-Login`
   выбирает конкретный кабинет.
 
 ---
@@ -357,12 +357,12 @@ eval 10/10.
 ## D023 — Callibri и демо-счётчик Метрики (2026-11-30)
 
 **Контекст:** владелец явно попросил добавить Callibri и подключить демо-Метрику
-`https://metrika.yandex.ru/overview?id=44147844` для отладки; боевые аккаунты — позже.
+`https://metrika.yandex.ru/overview?id=12345678` для отладки; боевые аккаунты — позже.
 
 **Решение:** Callibri добавлен как 4-й источник (`callibri.calls.list`,
 `callibri.leads.list`) с фикстурами и живым адаптером `site_get_statistics`;
 это прямое изменение скоупа «только Яндекс», зафиксировано в AGENTS.md и SCOPE.md.
-Демо-счётчик Метрики 44147844 добавлен как owner-scoped connection, живые цели и
+Демо-счётчик Метрики 12345678 добавлен как owner-scoped connection, живые цели и
 визиты проверены через OAuth-токен (EV-31); ссылка на счётчик — в context/project.yaml
 и docs/connecting-agents.md.
 
@@ -525,17 +525,17 @@ Yandex → callback → `/dashboard`.
 ## D033 — Multi-user: регистрация через Яндекс и owner-scoped данные (2026-12-01)
 
 **Контекст:** разные пользователи должны регистрироваться как в Atlas и создавать
-свои подключения и токены; `analytics.mais` — администратор.
+свои подключения и токены; `demo-owner` — администратор.
 
 **Решение:** `auth/users.py` — реестр пользователей (первая авторизация через Яндекс
-= регистрация). Owner = Яндекс-логин, поэтому `analytics.mais` видит свои подключения.
+= регистрация). Owner = Яндекс-логин, поэтому `demo-owner` видит свои подключения.
 `/signup` ведёт в OAuth, callback делает upsert пользователя и создаёт сессию.
-`/users` доступен `MAIS_MCP_ADMIN_OWNERS` (по умолчанию `analytics.mais`).
+`/users` доступен `MAIS_MCP_ADMIN_OWNERS` (по умолчанию `demo-owner`).
 Подключения и API-токены уже хранят owner, поэтому изоляция не требует изменения фасада.
-Существующие подключения мигрированы на `analytics.mais`.
+Существующие подключения мигрированы на `demo-owner`.
 
 **Последствия:** `auth/users.py`, `auth/yandex.py`, `mcp/server.py`, `ui/render.py`,
-`tests/test_users.py`; 66 тестов; preview token теперь принадлежит `analytics.mais`.
+`tests/test_users.py`; 66 тестов; preview token теперь принадлежит `demo-owner`.
 
 ---
 
@@ -561,7 +561,7 @@ intents; для multi-user продукта нужна нормальная БД
 **Контекст:** после перехода на SQLite следующий шаг — живой read-контур.
 
 **Решение:** добавлен выборочный live `MAIS_MCP_LIVE_SOURCES` (сейчас `metrica`),
-чтобы Метрика работала на реальном демо-счётчике 44147844, а Direct/Wordstat/Callibri
+чтобы Метрика работала на реальном демо-счётчике 12345678, а Direct/Wordstat/Callibri
 оставались на фикстурах без падения. Добавлены `/reports` (недельный отчёт:
 live-визиты/лиды Метрики + fixture-расход Директа) и `/status` (live/fixture,
 подключения, блокеры). Есть Markdown-версии `/reports.md` и `/status.md`.
@@ -597,7 +597,7 @@ live-визиты/лиды Метрики + fixture-расход Директа)
 
 **Решение:** добавлено действие `callibri.sites.list` (live `/get_sites`) и
 live-адаптер собирает `calls`, `feedbacks` и `chats`, маскируя PII
-(`phone/email/name/comment`). По токену получены проекты; **Берит — site_id 83901**
+(`phone/email/name/comment`). По токену получены проекты; **Демо-сайт — site_id 100001**
 (active, `berit.ru`), подключение обновлено. Недельный отчёт теперь включает
 Callibri: 67 обращений и 48 лидов за демо-период.
 Старый D036 оставлен как история; его вывод про отсутствие списка сайтов отменён.
@@ -744,13 +744,13 @@ scope задаётся per-source в реестре `oauth_apps`; в production 
 
 ## D045 — Несколько администраторов (2026-12-03)
 
-**Контекст:** администратор был один — дефолт `analytics.mais`; роль хранилась только в env,
+**Контекст:** администратор был один — дефолт `demo-owner`; роль хранилась только в env,
 добавить второго можно было лишь правкой строки.
 
 **Решение:** `auth/admins.py`: env-список `MAIS_MCP_ADMIN_OWNERS` (разделители `, ; пробел`)
 объединяется с таблицей `admins`. Добавлять/убирать администраторов можно на `/admin/system`
 (только для админов), env-админов из UI убрать нельзя. `/admin/users` показывает роль.
-`mllenkov` добавлен в env-дефолт (`deploy/*.sh`, `.env.example`) и в таблицу `admins`.
+`admin` добавлен в env-дефолт (`deploy/*.sh`, `.env.example`) и в таблицу `admins`.
 
 **Последствия:** `auth/admins.py`, `storage/db.py` (`admins`), `mcp/server.py`
 (`/admin/system`, POST `/admin/system/admins`), `ui/render.py` (`users_page` c ролью),
@@ -1569,7 +1569,7 @@ demo-подключений стало падать с Direct-ошибкой `88
 
 **Проверено (evidence, 2026-12-09):**
 - `Client-Login: demo-direct-1` → `8800`; без заголовка → OK; реальный логин
-  `teplit-ads` → OK (2 живые кампании). `OBSERVED`, прямые вызовы Direct API.
+  `demo-account` → OK (2 живые кампании). `OBSERVED`, прямые вызовы Direct API.
 - В коде нет молчаливого fallback на fixture: `call_provider` при ошибке
   провайдера поднимает предсказуемый `ToolError` (`INFERRED` чтением кода).
 
@@ -1697,3 +1697,16 @@ demo-подключений стало падать с Direct-ошибкой `88
 | ADR-09 | VK Ads — первая новая интеграция после WP-3, read-only (кампании/статистика), по integration-standard; запись не раньше W2 | accepted (WP-5) |
 | ADR-10 | Репозиторий: история от текущего root, protected `main`, `feat/T-x.y-*`, PR на задачу, conventional commits, тег `v0.2.0` после WP-2. `.agents/skills` → отдельный репозиторий `mais-agent-skills`; артефакты из git; `connections.json` → `fixtures/`, сидинг только при `MAIS_MCP_DEV_FIXTURES=1` | accepted (WP-0) |
 | ADR-11 | Ёмкость: полный 300-user gate переносится на pre-sales milestone; сейчас WP-4 lite (30 concurrent smoke, Litestream+restore-drill, watchdog/MemoryMax) | accepted (WP-4) |
+
+## Mypy baseline (WP-0, 2026-12-17)
+
+**Решение:** mypy в CI запускается в non-blocking режиме (`continue-on-error`) как baseline.
+- Текущее состояние: 154 ошибки на legacy-коде (зафиксировано при PR #1).
+- Правило: рост числа ошибок запрещён; burn-down планируется в WP-3.
+- Новые модули/изменённые файлы должны проходить mypy без новых ошибок (целевое правило для ревью).
+- После снижения до 0 mypy становится блокирующим.
+
+## pip-audit (WP-0, 2026-12-17)
+
+**Решение:** уязвимые пины поднимаются немедленно; allowlist допускается только с issue+expiry в DECISIONS.
+- PR #1: `cryptography` поднят с `>=42,<45` до `>=46.0.6,<51` (lock: 50.0.2) из-за PYSEC-2026-2141/35/3552/3553/3554 и GHSA-537c-gmf6-5ccf.

@@ -78,7 +78,7 @@ def _page_body(path: str, owner: str | None, integrations: list[dict], actions: 
         return "".join(lines)
     if path == "/reports":
         from reports.live_report import weekly
-        r = weekly(owner or "analytics.mais")
+        r = weekly(owner or "demo-owner")
         m, d, c = r.get("metrica", {}), r.get("direct", {}), r.get("callibri", {})
         return _header("Недельный отчёт") + (
             f"- Период: {r['period']['from']} — {r['period']['to']}"
@@ -92,7 +92,7 @@ def _page_body(path: str, owner: str | None, integrations: list[dict], actions: 
         )
     if path == "/status":
         from reports.health import sources
-        rows = sources(owner or "analytics.mais")
+        rows = sources(owner or "demo-owner")
         return _header("Статус источников") + "".join(
             f"- `{x['code']}` — {x['kind']}; подключений {x['connections']}; {x['note']}\n" for x in rows
         )

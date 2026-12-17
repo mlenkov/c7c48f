@@ -90,7 +90,7 @@ class RegistryTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_saved_app_wins_and_secret_is_encrypted(self):
         oauth_apps.save("direct", client_id="cid", secret="super-secret",
-                        scopes="direct:api login:info", updated_by="analytics.mais")
+                        scopes="direct:api login:info", updated_by="demo-owner")
         row = db.query_one("SELECT secret_enc FROM oauth_apps WHERE source='direct'")
         self.assertNotIn("super-secret", row["secret_enc"])
         app = oauth_apps.get("direct")
@@ -234,16 +234,16 @@ def test_authorize_url_uses_source_application(self):
     self.assertNotIn("direct:api", parsed["scope"][0])
 
 def test_callback_exchanges_with_state_source(self):
-    state = cabinet.create_oauth_state("analytics.mais", "metrica", None)
+    state = cabinet.create_oauth_state("demo-owner", "metrica", None)
     with patch.object(yandex_provider, "exchange", return_value={
             "access_token": "a", "refresh_token": "r", "expires_in": 3600}) as exchange, \
-         patch.object(yandex_provider, "login_for", return_value="analytics-mais"):
+         patch.object(yandex_provider, "login_for", return_value="demo-owner"):
         self.client.get(f"/oauth/yandex-provider/callback?code=abc&state={state}")
     exchange.assert_called_once_with("abc", "metrica")
 
 def test_refresh_uses_connection_application(self):
     cid = cabinet.add_oauth_connection(
-        "analytics.mais", "direct", "client", "old", "r1", "2020-01-01T00:00:00Z",
+        "demo-owner", "direct", "client", "old", "r1", "2020-01-01T00:00:00Z",
         oauth_client_id="cid-direct")
     with patch.object(yandex_provider, "refresh",
                       return_value={"access_token": "new", "expires_in": 3600}) as refresh:
@@ -421,16 +421,16 @@ git commit -m "fix: force account choice on Yandex login and explain OAuth error
 
 ```python
 def test_callback_rejects_foreign_yandex_account(self):
-    state = cabinet.create_oauth_state("analytics.mais", "direct", None)
+    state = cabinet.create_oauth_state("demo-owner", "direct", None)
     with patch.object(yandex_provider, "exchange", return_value={"access_token": "a"}), \
          patch.object(yandex_provider, "login_for", return_value="someone-else"):
         response = self.client.get(f"/oauth/yandex-provider/callback?code=abc&state={state}")
     self.assertEqual(response.status_code, 403)
-    self.assertEqual([c for c in cabinet.connections("analytics.mais")
+    self.assertEqual([c for c in cabinet.connections("demo-owner")
                       if c["source"] == "direct"], [])
 
 def test_callback_unknown_login_is_502(self):
-    state = cabinet.create_oauth_state("analytics.mais", "direct", None)
+    state = cabinet.create_oauth_state("demo-owner", "direct", None)
     with patch.object(yandex_provider, "exchange", return_value={"access_token": "a"}), \
          patch.object(yandex_provider, "login_for", return_value="unknown"):
         response = self.client.get(f"/oauth/yandex-provider/callback?code=abc&state={state}")
@@ -439,7 +439,7 @@ def test_callback_unknown_login_is_502(self):
 def test_other_owner_connection_is_forbidden(self):
     cid = cabinet.add_oauth_connection("other.owner", "direct", "client", "a", "r", "")
     with self.assertRaises(ToolError) as caught:
-        STORE.resolve(cid, "analytics.mais", "direct")
+        STORE.resolve(cid, "demo-owner", "direct")
     self.assertEqual(caught.exception.code, "forbidden")
 ```
 

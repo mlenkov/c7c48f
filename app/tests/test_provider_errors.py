@@ -254,7 +254,7 @@ class ProviderErrorThroughExecuteActionTest(TemporaryDatabaseTest, unittest.Test
         super().setUp()
         self.old_owner = os.environ.get("MAIS_MCP_OWNER")
         self.old_backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND")
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         os.environ["MAIS_MCP_PROVIDER_BACKEND"] = "live"
         from auth.store import STORE
 

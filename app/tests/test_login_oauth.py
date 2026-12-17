@@ -26,7 +26,7 @@ class LoginOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         self.log_path = Path(self._temp_db_dir.name) / "oauth-log.jsonl"
         os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
         os.environ["MAIS_MCP_SKIP_LEGACY"] = "1"
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner"
         os.environ["MAIS_MCP_OAUTH_LOG"] = str(self.log_path)
         os.environ.pop("MAIS_MCP_YANDEX_OWNER", None)
         self.app = create_app()
@@ -109,14 +109,14 @@ class LoginOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         self.assertNotIn("A" * 176, body)
 
     def test_session_stores_real_login_even_with_dev_override(self):
-        with patch.dict(os.environ, {"MAIS_MCP_YANDEX_OWNER": "analytics.mais"}), \
+        with patch.dict(os.environ, {"MAIS_MCP_YANDEX_OWNER": "demo-owner"}), \
              patch.object(yandex_auth, "exchange", return_value="access-token"), \
              patch.object(yandex_auth, "user_info",
                           return_value={"login": "mllenkov", "default_email": "m@yandex.ru"}):
             response = self._callback("code-override")
         self.assertEqual(response.status_code, 303)
         with self.client.session_transaction() as sess:
-            self.assertEqual(sess["owner"], "analytics.mais")
+            self.assertEqual(sess["owner"], "demo-owner")
             self.assertEqual(sess["yandex_login"], "mllenkov")
 
     def test_no_state_but_session_keeps_known_yandex_login(self):

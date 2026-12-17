@@ -162,10 +162,10 @@ BASE = "https://api-audience.yandex.ru"
 def test_segments_list_is_whitelisted_and_paginated():
     payload = {"segments": [
         {"type": "uploading", "id": 7, "name": "crm", "status": "processed",
-         "create_time": "2026-12-01T00:00:00Z", "owner": "analytics.mais",
+         "create_time": "2026-12-01T00:00:00Z", "owner": "demo-owner",
          "hashed": True, "used_hashing_alg": "SHA256", "content_type": "crm"},
         {"type": "geo", "id": 8, "name": "msk", "status": "processed",
-         "create_time": "2026-12-01T00:00:00Z", "owner": "analytics.mais",
+         "create_time": "2026-12-01T00:00:00Z", "owner": "demo-owner",
          "polygons": [{"points": [{"latitude": 1, "longitude": 2}] * 4}]},
     ]}
     with patch("urllib.request.urlopen", return_value=_json(payload)) as call:

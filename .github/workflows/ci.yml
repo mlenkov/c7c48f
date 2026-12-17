@@ -20,17 +20,17 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: uv sync --extra dev
+        run: uv sync --extra dev --no-install-project
       - name: Ruff
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
       - name: Mypy (baseline, non-blocking)
         working-directory: app
         continue-on-error: true
-        run: uv run mypy .
+        run: uv run --no-sync mypy .
       - name: Unit tests + coverage
         working-directory: app
         run: |
-          uv run coverage run - <<'PY'
+          uv run --no-sync coverage run - <<'PY'
           import glob, os, unittest
           loader = unittest.TestLoader()
           suite = unittest.TestSuite()
@@ -41,8 +41,8 @@ jobs:
           res = unittest.TextTestRunner(verbosity=1).run(suite)
           raise SystemExit(0 if res.wasSuccessful() else 1)
           PY
-          uv run coverage xml -o ../coverage.xml
-          uv run coverage report
+          uv run --no-sync coverage xml -o ../coverage.xml
+          uv run --no-sync coverage report
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:
@@ -68,9 +68,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install
-        run: uv sync --extra dev
+        run: uv sync --extra dev --no-install-project
       - name: Pip audit
-        run: uv run pip-audit
+        run: uv run --no-sync pip-audit
 
   live-tests:
     if: ${{ vars.MAIS_MCP_RUN_LIVE_TESTS == '1' }}
@@ -82,9 +82,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install
-        run: uv sync --extra dev
+        run: uv sync --extra dev --no-install-project
       - name: Live tests (gated)
         working-directory: app
         env:
           MAIS_MCP_LIVE_TESTS: "1"
-        run: uv run python -m unittest discover -s tests -p '*_live.py'
+        run: uv run --no-sync python -m unittest discover -s tests -p '*_live.py'

@@ -24,21 +24,21 @@ class TemplateRenderTest(unittest.TestCase):
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-templates.sqlite3"
         os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
         os.environ["MAIS_MCP_SKIP_LEGACY"] = "1"
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais"
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         os.environ["MAIS_MCP_LIVE_SOURCES"] = "metrica,callibri"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-templates.sqlite3" + suffix).unlink(missing_ok=True)
-        users.upsert("analytics.mais", "analytics@yandex.ru", "Analytics")
-        store.add_connection("analytics.mais", "wordstat", "Wordstat тест", {})
-        store.create_token("analytics.mais", "Тестовый агент", None)
-        store.create_project("analytics.mais", "Тестовый проект", "Описание", "", [])
-        store.create_feedback("analytics.mais", "bug", "Тестовый заголовок",
+        users.upsert("demo-owner", "analytics@yandex.ru", "Analytics")
+        store.add_connection("demo-owner", "wordstat", "Wordstat тест", {})
+        store.create_token("demo-owner", "Тестовый агент", None)
+        store.create_project("demo-owner", "Тестовый проект", "Описание", "", [])
+        store.create_feedback("demo-owner", "bug", "Тестовый заголовок",
                               "Что-то сломалось", "", "")
         db.execute(
             "INSERT INTO audit_events(at,event,owner,tool,action_id,mode,connection_id,outcome,input_sha256)"
             " VALUES(?,?,?,?,?,?,?,?,?)",
-            ("2026-12-03T09:00:00Z", "mcp_request", "analytics.mais", "execute_action",
+            ("2026-12-03T09:00:00Z", "mcp_request", "demo-owner", "execute_action",
              "wordstat.regions.tree.get", "read", "", "ok", ""))
         cls.app = create_app()
         cls.app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
@@ -46,7 +46,7 @@ class TemplateRenderTest(unittest.TestCase):
         cls.anon = cls.app.test_client()
         cls.admin = cls.app.test_client()
         with cls.admin.session_transaction() as sess:
-            sess["owner"] = "analytics.mais"
+            sess["owner"] = "demo-owner"
             sess.permanent = True
 
     @classmethod
@@ -88,7 +88,7 @@ class TemplateRenderTest(unittest.TestCase):
                       self.admin.get("/activity").get_data(as_text=True))
 
     def test_admin_pages_render_strictly(self):
-        for path in ("/admin/users", "/admin/users/analytics.mais", "/admin/system",
+        for path in ("/admin/users", "/admin/users/demo-owner", "/admin/system",
                      "/admin/oauth-apps", "/admin/logs", "/admin/data"):
             response = self.admin.get(path)
             self.assertEqual(response.status_code, 200, path)

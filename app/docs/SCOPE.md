@@ -8,7 +8,7 @@
 | Источник | Код | Учётность | `connection_id` | Действия | Статус на 2026-12-05 |
 | --- | --- | --- | --- | --- | --- |
 | Яндекс Директ | `direct` | аккаунтный | обязателен | 39 read + 1 simulated write; live-транспорт v5 и core-чтения | `live-код готов / blocked` — заявка API не одобрена (error 58), в worktree нет ключа шифрования |
-| Яндекс Метрика | `metrica` | аккаунтный | обязателен | счётчики/цели/отчёты | `live-код готов / blocked`, фикстуры = `demo`; демо-счётчик 44147844 требует OAuth-ключ |
+| Яндекс Метрика | `metrica` | аккаунтный | обязателен | счётчики/цели/отчёты | `live-код готов / blocked`, фикстуры = `demo`; демо-счётчик 12345678 требует OAuth-ключ |
 | Яндекс Wordstat | `wordstat` | безаккаунтный | `null` | 13 действий: regions tree/resolve/distribution, dynamics, glossary, capabilities, session context, 4× semantics, 2× XmlRiver | `live-код готов / blocked` — Cloud без платёжного аккаунта (403); XmlRiver — отдельный backend |
 | Callibri | `callibri` | аккаунтный | обязателен | `callibri.sites.list`, `callibri.calls.list`, `callibri.leads.list` | `live-код готов / blocked` — в worktree нет `user_token`/`site_id` |
 
@@ -115,7 +115,7 @@ MAX (`max`) — не OAuth-приложение: подключение ручн
 | Источник | Live-адаптер | Smoke 2026-12-05 | Credential в worktree | Внешний блокер | Fallback |
 | --- | --- | --- | --- | --- | --- |
 | `direct` | `providers/yandex/direct.py` (API v5, JSON body) | `blocked` | нет (`.secrets` без ключа шифрования) | заявка Direct API не одобрена, error 58; sandbox не резолвится | fixture, `local-fixture` |
-| `metrica` | `providers/yandex/metrica.py` | `blocked` | нет | 0 счётчиков в аккаунте `analytics.mais`; демо-счётчик 44147844 доступен только с OAuth | fixture / demo-счётчик |
+| `metrica` | `providers/yandex/metrica.py` | `blocked` | нет | 0 счётчиков в аккаунте `demo-owner`; демо-счётчик 12345678 доступен только с OAuth | fixture / demo-счётчик |
 | `wordstat` | `providers/yandex/wordstat.py` + XmlRiver | `blocked` | нет (`YANDEX_FOLDER_ID` не задан) | Cloud без платёжного аккаунта: `getRegionsTree` → 403 PermissionDenied | fixture; XmlRiver — отдельный backend |
 | `callibri` | `providers/callibri/live.py` | `blocked` | нет (`user_token`, `site_id`) | нужен токен и `site_id` проекта | fixture, `content_trust: untrusted` |
 

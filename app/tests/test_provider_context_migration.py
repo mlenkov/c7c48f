@@ -69,7 +69,7 @@ class DirectContextTest(_AmbientMixin, unittest.TestCase):
 
         context = ConnectionContext(
             source="direct",
-            owner="analytics.mais",
+            owner="demo-owner",
             connection_id="conn-direct",
             account_ref="explicit-login",
             token_ref="explicit-token",

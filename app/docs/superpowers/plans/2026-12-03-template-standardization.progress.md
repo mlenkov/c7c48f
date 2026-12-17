@@ -33,7 +33,7 @@ Baseline: 99 tests OK; theme.css hash recorded.
 ## Task 7: complete
 - docs/templates.md, ADR D054.
 - Full suite: 113 OK; build --check OK; stylelint OK.
-- Public check: /, /login, /docs, /status 200; mllenkov cabinet/admin 200.
+- Public check: /, /login, /docs, /status 200; admin cabinet/admin 200.
 
 ## Rulings
 - No git repository: native execution without commits; ledger is the record.

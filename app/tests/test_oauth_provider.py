@@ -16,7 +16,7 @@ from storage import cabinet, db
 from tests.db_isolation import TemporaryDatabaseTest
 from webapp import create_app
 
-OWNER = "analytics.mais"
+OWNER = "demo-owner"
 _YANDEX_ENV = tuple(
     f"YANDEX_{source.upper()}_{suffix}"
     for source in ("direct", "metrica", "disk", "audience")
@@ -53,7 +53,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         with self.client.session_transaction() as sess:
             sess["owner"] = OWNER
             # Реальный Яндекс-логин из /info (Task 4): owner — mapped-значение.
-            sess["yandex_login"] = "analytics-mais"
+            sess["yandex_login"] = "demo-owner"
 
     def tearDown(self):
         cabinet.ROOT = self._old_root
@@ -151,7 +151,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
                           return_value={"access_token": "ya-access",
                                         "refresh_token": "ya-refresh",
                                         "expires_in": 3600}) as exchange, \
-             patch.object(yandex_provider, "login_for", return_value="analytics-mais"):
+             patch.object(yandex_provider, "login_for", return_value="demo-owner"):
             response = self.client.get(
                 f"/oauth/yandex-provider/callback?code=abc&state={state}")
         exchange.assert_called_once_with("abc", "metrica")
@@ -159,7 +159,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         self.assertEqual(response.headers["Location"], "/integrations?connected=metrica")
         row = next(r for r in cabinet.connections(OWNER)
                    if r["source"] == "metrica" and r["auth_type"] == "oauth")
-        self.assertIn("analytics-mais", row["label"])
+        self.assertIn("demo-owner", row["label"])
         self.assertEqual(row["oauth_client_id"], "test-client")
         tokens = cabinet.oauth_tokens(row["connection_id"])
         self.assertEqual(tokens["access_token"], "ya-access")
@@ -171,7 +171,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         state = cabinet.create_oauth_state(OWNER, "metrica", None)
         with patch.object(yandex_provider, "exchange", return_value={
                 "access_token": "a", "refresh_token": "r", "expires_in": 3600}) as exchange, \
-             patch.object(yandex_provider, "login_for", return_value="analytics-mais"):
+             patch.object(yandex_provider, "login_for", return_value="demo-owner"):
             self.client.get(
                 f"/oauth/yandex-provider/callback?code=abc&state={state}&source=direct")
         exchange.assert_called_once_with("abc", "metrica")
@@ -209,7 +209,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
         with patch.object(yandex_provider, "exchange", return_value={
                 "access_token": "new", "refresh_token": "new-refresh",
                 "expires_in": 3600}), \
-             patch.object(yandex_provider, "login_for", return_value="analytics-mais"):
+             patch.object(yandex_provider, "login_for", return_value="demo-owner"):
             response = self.client.get(
                 f"/oauth/yandex-provider/callback?code=abc&state={state}")
         self.assertEqual(response.status_code, 303)

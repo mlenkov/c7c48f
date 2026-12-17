@@ -26,7 +26,7 @@ FAKE_ACTION = {
 class ProtocolTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
         super().setUp()
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         STORE._knowledge.clear()
 
     @staticmethod

@@ -16,7 +16,7 @@ from providers.yandex.common import ProviderError
 from storage import cabinet, db
 from webapp import create_app
 
-OWNER = "analytics.mais"
+OWNER = "demo-owner"
 
 
 class ConnectionLifecycleTest(unittest.TestCase):
@@ -236,9 +236,9 @@ class ConnectionLifecycleTest(unittest.TestCase):
     def test_verify_callibri_calls_fetch_sites(self):
         connection_id, _ = self._insert_connection(
             "callibri", secret={"access_token": "callibri-token"},
-            account_ref="test@example.com", site_id=83901)
+            account_ref="test@example.com", site_id=100001)
         with patch("providers.callibri.live.fetch_sites",
-                   return_value=[{"site_id": 83901}]) as fetch:
+                   return_value=[{"site_id": 100001}]) as fetch:
             result = cabinet.verify_connection(OWNER, connection_id)
         fetch.assert_called_once_with("test@example.com", "callibri-token")
         self.assertEqual(result["state"], "verified")

@@ -44,3 +44,7 @@ app/PROMPT.md
 app/.agents/
 .superpowers/
 .worktrees/
+
+# build artifacts
+*.egg-info/
+app/*.egg-info/

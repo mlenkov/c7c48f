@@ -20,7 +20,7 @@ class SafetyTest(TemporaryDatabaseTest, unittest.TestCase):
         super().setUp()
         self.old_owner = os.environ.get("MAIS_MCP_OWNER")
         self.old_write = os.environ.get("MAIS_MCP_WRITE_ENABLED")
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         os.environ["MAIS_MCP_WRITE_ENABLED"] = "false"
         CONNECTIONS._knowledge.clear()
 

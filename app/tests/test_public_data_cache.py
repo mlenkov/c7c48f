@@ -54,7 +54,7 @@ class PublicDataCacheTest(unittest.TestCase):
         db.execute(
             "INSERT INTO connections(connection_id,source,owner,label,account_ref,site_id,"
             "token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",
-            ("conn-cache", "metrica", "private.owner@example.com", "Metrica", "44147844",
+            ("conn-cache", "metrica", "private.owner@example.com", "Metrica", "12345678",
              None, "secret-token-ref", 0),
         )
 
@@ -197,7 +197,7 @@ class PublicDataCacheTest(unittest.TestCase):
 
     def test_no_pii_in_payload(self):
         dumped = json.dumps(public_data.overview(7), ensure_ascii=False)
-        for needle in ("private.owner@example.com", "secret-token-ref", "44147844"):
+        for needle in ("private.owner@example.com", "secret-token-ref", "12345678"):
             self.assertNotIn(needle, dumped)
 
 
