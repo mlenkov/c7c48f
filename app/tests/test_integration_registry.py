@@ -123,9 +123,7 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": True,
         "default_scopes": (
-            "cloud_api:disk.read",
-            "cloud_api:disk.write",
-            "cloud_api:disk.info",
+            "yadisk:disk",
             "login:info",
         ),
         "default_units": 1,
@@ -446,7 +444,7 @@ class OAuthRegistryParityTest(unittest.TestCase):
         )
         self.assertEqual(
             oauth_apps._DEFAULT_SCOPES["disk"],
-            ("cloud_api:disk.read", "cloud_api:disk.write", "cloud_api:disk.info", "login:info"),
+            ("yadisk:disk", "login:info"),
         )
         self.assertIsNone(oauth_apps.allowed_scopes("audience"))
         self.assertEqual(

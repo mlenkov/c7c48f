@@ -15,7 +15,7 @@ PERIOD = {"from": "2026-11-23", "to": "2026-11-29"}
 class ScenarioTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
         super().setUp()
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
 
     @staticmethod
     def call(name: str, arguments: dict) -> dict:
@@ -67,7 +67,7 @@ class ScenarioTest(TemporaryDatabaseTest, unittest.TestCase):
         )
         metrica = self.chain(
             "metrica.reports.get",
-            {"counter_id": 44147844, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
+            {"counter_id": 12345678, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
             "a1b2c3d4-e5f6-4789-8abc-1234567890de",
         )
         report = scenarios.weekly_report(direct["rows"], metrica["rows"], PERIOD)
@@ -83,7 +83,7 @@ class ScenarioTest(TemporaryDatabaseTest, unittest.TestCase):
         )
         metrica = self.chain(
             "metrica.reports.get",
-            {"counter_id": 44147844, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
+            {"counter_id": 12345678, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
             "a1b2c3d4-e5f6-4789-8abc-1234567890de",
         )
         report = scenarios.lead_price(direct["rows"], metrica["rows"], PERIOD)

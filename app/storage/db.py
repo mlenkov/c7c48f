@@ -479,12 +479,14 @@ def _init(con: sqlite3.Connection) -> None:
 
 
 def _seed_fixture_connections(con: sqlite3.Connection) -> None:
-    """Дев-фикстуры подключений из auth/connections.json (только пустая БД)."""
+    """Дев-фикстуры подключений (только пустая БД и явный opt-in)."""
     if os.environ.get("MAIS_MCP_SKIP_LEGACY") == "1":
+        return
+    if os.environ.get("MAIS_MCP_DEV_FIXTURES") != "1":
         return
     if con.execute("SELECT COUNT(*) FROM connections").fetchone()[0] != 0:
         return
-    path = ROOT / "auth" / "connections.json"
+    path = ROOT / "fixtures" / "demo_connections.json"
     if not path.is_file():
         return
     try:
@@ -503,7 +505,8 @@ def _seed_fixture_connections(con: sqlite3.Connection) -> None:
             )
         con.commit()
     except Exception:
-        pass
+        import logging
+        logging.getLogger(__name__).warning("Failed to seed demo fixture connections", exc_info=True)
 
 
 def _is_lock_error(exc: sqlite3.OperationalError) -> bool:

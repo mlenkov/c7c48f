@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: uv sync --extra dev --no-install-project
+      - name: Ruff
+        run: uv run --no-sync ruff check .
+      - name: Mypy (baseline, non-blocking)
+        working-directory: app
+        continue-on-error: true
+        run: uv run --no-sync mypy .
+      - name: Unit tests + coverage
+        working-directory: app
+        run: |
+          cat > /tmp/_run_unit.py <<'PY'
+          import glob, os, sys, unittest
+          sys.path.insert(0, os.getcwd())
+          loader = unittest.TestLoader()
+          suite = unittest.TestSuite()
+          for path in sorted(glob.glob('tests/test_*.py')):
+              if 'live' in os.path.basename(path):
+                  continue
+              suite.addTests(loader.loadTestsFromName('tests.' + os.path.basename(path)[:-3]))
+          res = unittest.TextTestRunner(verbosity=1).run(suite)
+          raise SystemExit(0 if res.wasSuccessful() else 1)
+          PY
+          uv run --no-sync coverage run --source=. --omit='tests/*,.agents/*,venv/*,.venv/*' /tmp/_run_unit.py
+          uv run --no-sync coverage xml -o ../coverage.xml
+          uv run --no-sync coverage report
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: uv sync --extra dev --no-install-project
+      - name: Pip audit
+        run: uv run --no-sync pip-audit
+
+  live-tests:
+    if: ${{ vars.MAIS_MCP_RUN_LIVE_TESTS == '1' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: uv sync --extra dev --no-install-project
+      - name: Live tests (gated)
+        working-directory: app
+        env:
+          MAIS_MCP_LIVE_TESTS: "1"
+        run: uv run --no-sync python -m unittest discover -s tests -p '*_live.py'

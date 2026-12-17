@@ -68,8 +68,8 @@ class ContextMixin:
 
     def setUp(self):
         self._marks = [
-            ACTIVE_USER_EMAIL.set("teplit-ads@yandex.ru"),
-            ACTIVE_SITE_ID.set(83901),
+            ACTIVE_USER_EMAIL.set("demo@example.com"),
+            ACTIVE_SITE_ID.set(100001),
             ACTIVE_TOKEN_REF.set("callibri-token"),
         ]
 
@@ -206,8 +206,8 @@ class CallsTest(ContextMixin, unittest.TestCase):
         self.assertEqual(call.call_count, 3)
         for args in call.call_args_list:
             query = parse_qs(urlparse(args.args[0]).query)
-            self.assertEqual(query["site_id"], ["83901"])
-            self.assertEqual(query["user_email"], ["teplit-ads@yandex.ru"])
+            self.assertEqual(query["site_id"], ["100001"])
+            self.assertEqual(query["user_email"], ["demo@example.com"])
             self.assertEqual(query["user_token"], [DUMMY])
             start = query["date1"][0].split(".")
             end = query["date2"][0].split(".")
@@ -239,8 +239,8 @@ class CallsTest(ContextMixin, unittest.TestCase):
             out = CallibriBackend().read("callibri.calls.list", PERIOD)
 
         query = parse_qs(urlparse(call.call_args.args[0]).query)
-        self.assertEqual(query["user_email"], ["teplit-ads@yandex.ru"])
-        self.assertEqual(query["site_id"], ["83901"])
+        self.assertEqual(query["user_email"], ["demo@example.com"])
+        self.assertEqual(query["site_id"], ["100001"])
         self.assertEqual(query["user_token"], [DUMMY])
         self.assertIsNone(seen["token_ref"], "contextvars token_ref must be used")
         self.assertEqual(out["total"], 1)
@@ -314,11 +314,11 @@ class ExplicitContextTest(unittest.TestCase):
 
         context = ConnectionContext(
             source="callibri",
-            owner="analytics.mais",
+            owner="demo-owner",
             connection_id=CONNECTION_ID,
             account_ref="explicit@example.com",
             token_ref="explicit-token",
-            site_id=83901,
+            site_id=100001,
         )
         try:
             with patch("providers.callibri.live._token", side_effect=token), \
@@ -333,7 +333,7 @@ class ExplicitContextTest(unittest.TestCase):
 
         query = parse_qs(urlparse(call.call_args.args[0]).query)
         self.assertEqual(query["user_email"], ["explicit@example.com"])
-        self.assertEqual(query["site_id"], ["83901"])
+        self.assertEqual(query["site_id"], ["100001"])
         self.assertEqual(query["user_token"], [DUMMY])
         self.assertEqual(seen["token_ref"], "explicit-token")
         self.assertEqual(out["total"], 1)
@@ -372,7 +372,7 @@ class ExplicitContextTest(unittest.TestCase):
 
 class SitesTest(ContextMixin, unittest.TestCase):
     def test_sites_uses_get_sites(self):
-        body = _json({"sites": [{"site_id": 83901, "sitename": "Берит"}]})
+        body = _json({"sites": [{"site_id": 100001, "sitename": "Демо-сайт"}]})
         with patch("providers.callibri.live._token", return_value=DUMMY), \
                 patch("providers.callibri.live._throttle"), \
                 patch("urllib.request.urlopen", return_value=body) as call:
@@ -380,7 +380,7 @@ class SitesTest(ContextMixin, unittest.TestCase):
 
         request_url = call.call_args.args[0]
         self.assertEqual(urlparse(request_url).path, "/get_sites")
-        self.assertEqual(out["items"][0]["site_id"], 83901)
+        self.assertEqual(out["items"][0]["site_id"], 100001)
         self.assertNotIn(DUMMY, json.dumps(out, ensure_ascii=False))
 
 
@@ -393,7 +393,7 @@ class HandlerContextTest(TemporaryDatabaseTest, unittest.TestCase):
             key: os.environ.get(key)
             for key in ("MAIS_MCP_OWNER", "MAIS_MCP_PROVIDER_BACKEND", "MAIS_MCP_LIVE_SOURCES")
         }
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         os.environ["MAIS_MCP_PROVIDER_BACKEND"] = "live"
         os.environ.pop("MAIS_MCP_LIVE_SOURCES", None)
         STORE._knowledge.clear()
@@ -445,8 +445,8 @@ class HandlerContextTest(TemporaryDatabaseTest, unittest.TestCase):
 
         self.assertNotIn("error", out)
         self.assertEqual(seen, {
-            "email": "teplit-ads@yandex.ru",
-            "site_id": 83901,
+            "email": "demo@example.com",
+            "site_id": 100001,
             "token_ref": "callibri-token",
             "explicit_token_ref": "callibri-token",
         })
@@ -478,10 +478,10 @@ class HandlerContextTest(TemporaryDatabaseTest, unittest.TestCase):
         context = kwargs["context"]
         self.assertIsInstance(context, ConnectionContext)
         self.assertEqual(context.source, "callibri")
-        self.assertEqual(context.owner, "analytics.mais")
+        self.assertEqual(context.owner, "demo-owner")
         self.assertEqual(context.connection_id, CONNECTION_ID)
-        self.assertEqual(context.account_ref, "teplit-ads@yandex.ru")
-        self.assertEqual(context.site_id, 83901)
+        self.assertEqual(context.account_ref, "demo@example.com")
+        self.assertEqual(context.site_id, 100001)
         self.assertEqual(context.token_ref, "callibri-token")
 
 

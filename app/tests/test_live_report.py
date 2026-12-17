@@ -24,7 +24,7 @@ class LiveReportTest(unittest.TestCase):
             with patch.object(live_report, "_direct_connection", return_value=None), \
                  patch.object(live_report, "_metrica_connection", return_value=None), \
                  patch.object(live_report, "_callibri_connection", return_value=None):
-                report = live_report.weekly("analytics.mais")
+                report = live_report.weekly("demo-owner")
         self.assertEqual(report["direct"]["kind"], "blocked")
         self.assertIn("Direct", report["direct"]["reason"])
 
@@ -33,7 +33,7 @@ class LiveReportTest(unittest.TestCase):
             with patch.object(live_report, "_direct_connection", return_value=None), \
                  patch.object(live_report, "_metrica_connection", return_value=None), \
                  patch.object(live_report, "_callibri_connection", return_value=None):
-                report = live_report.weekly("analytics.mais")
+                report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "blocked")
         self.assertEqual(report["callibri"]["kind"], "blocked")
 
@@ -49,7 +49,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_direct_connection", return_value={"connection_id": "d1"}), \
              patch.object(live_report, "_callibri_connection", return_value=None), \
              patch.object(live_report, "_read", side_effect=responses):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "live")
         self.assertEqual(report["metrica"]["visits"], 4)
         self.assertEqual(report["metrica"]["leads"], 2)
@@ -62,7 +62,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_metrica_connection", return_value=None), \
              patch.object(live_report, "_direct_connection", return_value=None), \
              patch.object(live_report, "_callibri_connection", return_value=None):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         for code in ("metrica", "direct", "callibri"):
             self.assertEqual(report[code]["kind"], "fixture")
             self.assertIn("не от провайдера", report[code]["reason"])
@@ -75,7 +75,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read",
                           side_effect=ToolError("provider_error", "boom",
                                                 details={"retryable": True})):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "error")
         self.assertEqual(report["metrica"]["code"], "provider_error")
         self.assertTrue(report["metrica"]["retryable"])
@@ -88,7 +88,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read",
                           side_effect=ToolError("provider_unavailable",
                                                 "Direct API error 58: Незавершенная регистрация")):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["direct"]["kind"], "blocked")
         self.assertIn("Direct", report["direct"]["reason"])
 
@@ -122,7 +122,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_direct_connection", return_value={"connection_id": "d1"}), \
              patch.object(live_report, "_callibri_connection", return_value=None), \
              patch.object(live_report, "_read", side_effect=read):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "live")
         self.assertEqual(report["metrica"]["visits"], 0)
         self.assertEqual(report["metrica"]["leads"], 0)
@@ -144,7 +144,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_direct_connection", return_value=None), \
              patch.object(live_report, "_callibri_connection", return_value=None), \
              patch.object(live_report, "_read", side_effect=responses):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["visits"], 7)
         self.assertIsNone(report["metrica"]["leads"])
         self.assertTrue(any("Goals" in x for x in report["metrica"]["limitations"]))
@@ -164,7 +164,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_direct_connection", return_value={"connection_id": "d1"}), \
              patch.object(live_report, "_callibri_connection", return_value=None), \
              patch.object(live_report, "_read", side_effect=responses) as read:
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         return report, read
 
     def test_direct_report_running_is_pending_not_data(self):
@@ -246,12 +246,12 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "weekly", side_effect=[pending, live, live]) as weekly:
             live_report.clear_cache()
             try:
-                self.assertEqual(live_report.weekly_cached("analytics.mais")["direct"]["kind"], "pending")
+                self.assertEqual(live_report.weekly_cached("demo-owner")["direct"]["kind"], "pending")
                 # Pending не закэширован: следующий запрос снова спрашивает провайдера.
-                self.assertEqual(live_report.weekly_cached("analytics.mais")["direct"]["kind"], "live")
+                self.assertEqual(live_report.weekly_cached("demo-owner")["direct"]["kind"], "live")
                 self.assertEqual(weekly.call_count, 2)
                 # Live-результат кэшируется как обычно.
-                self.assertEqual(live_report.weekly_cached("analytics.mais")["direct"]["kind"], "live")
+                self.assertEqual(live_report.weekly_cached("demo-owner")["direct"]["kind"], "live")
                 self.assertEqual(weekly.call_count, 2)
             finally:
                 live_report.clear_cache()
@@ -291,7 +291,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read", side_effect=read), \
              patch.object(live_report, "last_completed_week",
                           return_value=live_report.last_completed_week(fixed)) as derived:
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         # Без явного period неделя выводится от текущего момента.
         derived.assert_called_once_with()
         self.assertEqual(report["period"], {"from": "2026-11-30", "to": "2026-12-06"})
@@ -317,7 +317,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_callibri_connection",
                           return_value={"connection_id": "c1"}), \
              patch.object(live_report, "_read", side_effect=read):
-            report = live_report.weekly("analytics.mais",
+            report = live_report.weekly("demo-owner",
                                         period={"from": "2026-10-05", "to": "2026-10-11"})
         self.assertEqual(report["period"], {"from": "2026-10-05", "to": "2026-10-11"})
         for action_id in ("metrica.reports.get", "direct.reports.submit",
@@ -341,10 +341,10 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "weekly", side_effect=fake_weekly):
             live_report.clear_cache()
             try:
-                live_report.weekly_cached("analytics.mais", period=first)
-                live_report.weekly_cached("analytics.mais", period=second)
-                live_report.weekly_cached("analytics.mais", period=first)
-                live_report.weekly_cached("analytics.mais", period=second)
+                live_report.weekly_cached("demo-owner", period=first)
+                live_report.weekly_cached("demo-owner", period=second)
+                live_report.weekly_cached("demo-owner", period=first)
+                live_report.weekly_cached("demo-owner", period=second)
             finally:
                 live_report.clear_cache()
         self.assertEqual(len(reports), 2)
@@ -377,7 +377,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_callibri_connection",
                           return_value={"connection_id": "c1"}), \
              patch.object(live_report, "_read", side_effect=read):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(actions, ["callibri.calls.list", "callibri.leads.list"])
         callibri = report["callibri"]
         self.assertEqual(callibri["kind"], "live")
@@ -400,7 +400,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_callibri_connection",
                           return_value={"connection_id": "c1"}), \
              patch.object(live_report, "_read", side_effect=read):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["callibri"]["kind"], "error")
 
     def test_callibri_partial_leads_are_reported(self):
@@ -416,7 +416,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_callibri_connection",
                           return_value={"connection_id": "c1"}), \
              patch.object(live_report, "_read", side_effect=read):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["callibri"]["leads"], 9)
         self.assertTrue(any("не полностью" in x for x in report["callibri"]["limitations"]))
 
@@ -432,7 +432,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read",
                           side_effect=ToolError("invalid_input",
                                                 "counter_id is required for metrica.reports.get")):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "error")
         self.assertEqual(report["metrica"]["code"], "invalid_input")
         self.assertFalse(report["metrica"]["retryable"])
@@ -447,7 +447,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read",
                           side_effect=ToolError("provider_error",
                                                 "FieldNames is required")):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "error")
         self.assertEqual(report["metrica"]["code"], "provider_error")
 
@@ -460,7 +460,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(live_report, "_read",
                           side_effect=ToolError("provider_unavailable",
                                                 "Provider token 'x' is not configured")):
-            report = live_report.weekly("analytics.mais")
+            report = live_report.weekly("demo-owner")
         self.assertEqual(report["metrica"]["kind"], "blocked")
 
     def test_health_marks_live_sources(self):
@@ -474,7 +474,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(health, "handler_integrations", return_value=INTEGRATIONS), \
              patch.object(health.STORE, "connections_for", side_effect=connections), \
              patch.object(health, "_last", return_value=(now, None)):
-            rows = {r["code"]: r for r in health.sources("analytics.mais")}
+            rows = {r["code"]: r for r in health.sources("demo-owner")}
         self.assertEqual(rows["metrica"]["kind"], "live")
         self.assertEqual(rows["direct"]["kind"], "fixture")
 
@@ -484,7 +484,7 @@ class LiveReportTest(unittest.TestCase):
              patch.object(health, "handler_integrations", return_value=INTEGRATIONS), \
              patch.object(health.STORE, "connections_for", return_value=[]), \
              patch.object(health, "_last", return_value=(None, None)):
-            rows = {r["code"]: r for r in health.sources("analytics.mais")}
+            rows = {r["code"]: r for r in health.sources("demo-owner")}
         for code in ("direct", "metrica", "callibri"):
             self.assertEqual(rows[code]["kind"], "blocked")
 

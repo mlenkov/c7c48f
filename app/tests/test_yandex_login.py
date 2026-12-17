@@ -22,7 +22,7 @@ class YandexLoginTest(unittest.TestCase):
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-yandex-login.sqlite3"
         os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
         os.environ["MAIS_MCP_SKIP_LEGACY"] = "1"
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner"
         os.environ["MAIS_MCP_OAUTH_LOG"] = "/tmp/opencode/test-oauth-log.jsonl"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-yandex-login.sqlite3" + suffix).unlink(missing_ok=True)

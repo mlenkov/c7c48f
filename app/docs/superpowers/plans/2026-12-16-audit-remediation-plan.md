@@ -78,7 +78,7 @@ T-1.1 «Evidence timestamp» (D1)
 Шаги: make() вычисляет retrieved_at в момент вызова; удалить модульную константу RETRIEVED_AT.
 Негативные тесты: подмена часов между двумя вызовами → разные retrieved_at;
       мутация «вернуть константу импорта» обязана падать.
-Гейт: ни один вызов make() в providers не传ает замороженное время; тест свежести зелёный.
+Гейт: ни один вызов make() в providers не передаёт замороженное время; тест свежести зелёный.
 Evidence: diff + лог теста с двумя timestamp.
 ```
 
@@ -293,9 +293,10 @@ T-3.6 Центральный Settings (pydantic-settings), fail-fast в prod (SE
 ## Примечания по аудиту (добавлено при фиксации)
 
 - Карта кода: `app/docs/CODE_MAP.md`.
-- Фактические подтверждения из аудита: MCP ядро работает (4 tools, owner isolation, evidence, rate limit); live Direct/Metrica routing подтверждён до уровня валидации/connection gate; `direct/metrica/wordstat/callibri` = live, `disk/audience` = fixture, connections=0.
+- Фактические подтверждения из аудита (runtime smoke, 2026-12-16): MCP ядро работает (4 tools, owner isolation, evidence, rate limit); live Direct/Metrica routing подтверждён до уровня валидации/connection gate (`connection_id is required` без вызова провайдера). `list_integrations` в runtime показал `direct/metrica/wordstat/callibri` = live, `disk/audience` = fixture, connections=0.
+- **Расхождение статусов (исправлено по приёмке):** `.env.example` (`MAIS_MCP_LIVE_SOURCES=metrica,callibri,direct`) не включает `wordstat`; `docs/INTEGRATIONS_STATUS.md` (2026-12-14) помечает источники как stubbed/live-unknown; `docs/SMOKE.md` — пустой чек-лист без evidence. По протоколу это `not_done` до реального live-smoke evidence по каждому источнику.
 - Открытые операционные долги вне плана (сделать до/параллельно WP-1): отозвать временный MCP токен, сменить owner пароль, заполнить `SMOKE.md`/`INTEGRATIONS_STATUS.md` реальными подключениями.
-- Несоответствие ADR-06 текущему коду: Direct сейчас использует code-flow (не web browser OAuth в `/integrations`) — это нужно явно решить в WP-5/ADR-07 реализации (UX+документация или смена flow). 
-- Несоответствие ADR-10 текущему состоянию: `.agents/skills` уже попал в initial import; нужен T-0.1 для вынесения. 
-- D5 в плане закрывается T-1.4; текущий код уже содержит owner-binding проверку в `code_submit` — нужна верификация негативным тестом (возможно уже частично закрыто, но gate обязателен).
+- Несоответствие ADR-06 текущему коду: Direct сейчас использует code-flow (не web browser OAuth в `/integrations`) — это нужно явно решить в WP-5/ADR-07 реализации (UX+документация или смена flow).
+- Несоответствие ADR-10 текущему состоянию: `.agents/skills` уже попал в initial import; нужен T-0.1 для вынесения.
+- **D5 (исправлено по приёмке):** `code_submit` в `webapp/views/oauth.py` **не** проверяет owner-binding (для non-direct ставит `login_name="unknown"`, сравнения с владельцем сессии нет; `storage/cabinet.add_oauth_connection` тоже не проверяет). Owner-binding есть только в `callback`. D5 открыт полностью; закрывается T-1.4 + негативные тесты.
 - `mais_mcp/` переименование (ADR-01/T-2.1) затронет все импорты/тесты/deploy; делать только отдельной задачей.

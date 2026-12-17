@@ -14,7 +14,7 @@ from auth.secrets import generate_key
 from storage import cabinet, db
 from webapp import create_app
 
-OWNER = "analytics.mais"
+OWNER = "demo-owner"
 
 
 class DirectCodeFlowTest(unittest.TestCase):
@@ -90,7 +90,7 @@ class DirectCodeFlowTest(unittest.TestCase):
         with patch.object(yandex_provider, "exchange_code",
                           return_value={"access_token": "direct-token",
                                         "expires_in": 3600}) as exchange, \
-             patch("webapp.views.oauth._direct_login", return_value="analytics-mais"):
+             patch("webapp.views.oauth._direct_login", return_value="demo-owner"):
             response = self.client.post("/oauth/yandex-provider/code",
                                         data={"source": "direct", "code": "the-code",
                                               "label": "Мой Директ"})
@@ -99,7 +99,7 @@ class DirectCodeFlowTest(unittest.TestCase):
         self.assertEqual(exchange.call_args.args[0], "the-code")
         rows = self._connections()
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["account_ref"], "analytics-mais")
+        self.assertEqual(rows[0]["account_ref"], "demo-owner")
         self.assertEqual(rows[0]["label"], "Мой Директ")
         self.assertEqual(cabinet.oauth_tokens(rows[0]["connection_id"])["access_token"],
                          "direct-token")

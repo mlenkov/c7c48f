@@ -513,13 +513,13 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
 
 
 class LegacyFixtureJsonTest(unittest.TestCase):
-    """Источник фикстурных логинов: auth/connections.json не содержит их."""
+    """Источник фикстурных логинов: demo fixtures не содержат fabricated Client-Login."""
 
     def test_direct_rows_carry_no_fabricated_login(self):
         import json
         from pathlib import Path
 
-        path = Path(__file__).resolve().parents[1] / "auth" / "connections.json"
+        path = Path(__file__).resolve().parents[1] / "fixtures" / "demo_connections.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         direct = [c for c in data["connections"] if c["source"] == "direct"]
         self.assertTrue(direct, "в fixture-файле есть direct-подключения")

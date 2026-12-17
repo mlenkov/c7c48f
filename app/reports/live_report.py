@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from auth.store import STORE
 from mcp.handlers import execute_action as handler_execute
 
-DEMO_COUNTER = 44147844
+DEMO_COUNTER = 12345678
 DEMO_GOAL_ID = 258951409
 DEFAULT_CACHE_TTL = 60
 CALLIBRI_PAGE_LIMIT = 5000

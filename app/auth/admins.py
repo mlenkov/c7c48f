@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from storage import db
 
-DEFAULT = "analytics.mais"
+DEFAULT = "demo-owner"
 _SPLIT = re.compile(r"[,;\s]+")
 
 

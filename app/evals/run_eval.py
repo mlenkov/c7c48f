@@ -51,7 +51,7 @@ def checks() -> list[str]:
     direct_reports = read("direct.reports.get", {"report_id": submitted["report_id"], "limit": 1000}, direct)
     metrica_reports = read(
         "metrica.reports.get",
-        {"counter_id": 44147844, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
+        {"counter_id": 12345678, "date_from": PERIOD["from"], "date_to": PERIOD["to"], "goal_name": "lead"},
         metrica,
     )
     budgets = read("direct.budgets.get", {}, direct)

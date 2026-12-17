@@ -12,11 +12,13 @@ from mcp.ratelimit import LIMITER
 class TemporaryDatabaseTest:
     """Миксин: каждый тест получает временную БД вместо ``runs/``.
 
-    Legacy-фикстуры (auth/connections.json) мигрируют в неё как обычно,
-    поэтому тесты, ожидающие демо-подключения, продолжают работать.
+    Тесты работают в изолированной temp DB. Демо-фикстуры подключений
+    сидируются только при явном opt-in (MAIS_MCP_DEV_FIXTURES=1), поэтому
+    тестовый harness включает его по умолчанию; тесты, проверяющие поведение
+    "без сидинга", должны явно снять/переопределить env.
     """
 
-    _DB_ENV = ("MAIS_MCP_DB_PATH", "MAIS_MCP_SKIP_LEGACY")
+    _DB_ENV = ("MAIS_MCP_DB_PATH", "MAIS_MCP_SKIP_LEGACY", "MAIS_MCP_DEV_FIXTURES")
 
     def setUp(self):
         self._temp_db_dir = tempfile.TemporaryDirectory()
@@ -25,6 +27,7 @@ class TemporaryDatabaseTest:
             Path(self._temp_db_dir.name) / "mais-mcp-test.sqlite3"
         )
         os.environ.pop("MAIS_MCP_SKIP_LEGACY", None)
+        os.environ.setdefault("MAIS_MCP_DEV_FIXTURES", "1")
         # Лимитер живёт в процессе и не должен протекать между тестами.
         LIMITER.reset()
         super().setUp()

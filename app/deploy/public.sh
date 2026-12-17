@@ -2,10 +2,10 @@
 # Публичный HTTPS через Tailscale Funnel (весь продукт).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export MAIS_MCP_OWNER="${MAIS_MCP_OWNER:-analytics.mais}"
+export MAIS_MCP_OWNER="${MAIS_MCP_OWNER:-demo-owner}"
 export MAIS_MCP_API_TOKEN="$(cat /srv/mais/mcp/secrets/preview-token.txt)"
 export MAIS_MCP_COOKIE_SECURE="${MAIS_MCP_COOKIE_SECURE:-1}"
-export MAIS_MCP_ADMIN_OWNERS="${MAIS_MCP_ADMIN_OWNERS:-analytics.mais,mllenkov}"
+export MAIS_MCP_ADMIN_OWNERS="${MAIS_MCP_ADMIN_OWNERS:-demo-owner,admin}"
 export MAIS_MCP_LIVE_SOURCES="${MAIS_MCP_LIVE_SOURCES:-metrica,callibri}"
 export MAIS_MCP_PUBLIC_BASE="${MAIS_MCP_PUBLIC_BASE:-https://ocs-vps.tailde2bf2.ts.net}"
 export MAIS_MCP_ALLOWED_ORIGINS="${MAIS_MCP_ALLOWED_ORIGINS:-ocs-vps.tailde2bf2.ts.net}"

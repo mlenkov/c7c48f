@@ -127,7 +127,7 @@ class FixtureBackend:
     def callibri_sites(self, arguments: dict) -> dict:
         return {
             "items": [
-                {"site_id": 83901, "sitename": "Берит", "domains": "berit.ru", "active": "true"},
+                {"site_id": 100001, "sitename": "Демо-сайт", "domains": "berit.ru", "active": "true"},
                 {"site_id": 33489, "sitename": "ООО \"ПСО \"Теплит\"", "domains": "twinblock.ru", "active": "true"},
             ],
             "evidence": self._envelope("callibri.get_sites", ["Демо-список проектов Callibri"]),

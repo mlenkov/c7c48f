@@ -16,7 +16,7 @@ PERIOD = {"date_from": "2026-11-23", "date_to": "2026-11-29"}
 class CallibriTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
         super().setUp()
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         STORE._knowledge.clear()
 
     @staticmethod

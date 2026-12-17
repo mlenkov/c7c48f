@@ -253,7 +253,7 @@ sqlite3 runs/mais-mcp.sqlite3 \
 
 ```bash
 sqlite3 runs/mais-mcp.sqlite3 \
-  "SELECT at,event,tool,outcome FROM audit_events WHERE owner='analytics.mais' ORDER BY id DESC LIMIT 20;"
+  "SELECT at,event,tool,outcome FROM audit_events WHERE owner='demo-owner' ORDER BY id DESC LIMIT 20;"
 ```
 
 ## OAuth-приложения (провайдерские)

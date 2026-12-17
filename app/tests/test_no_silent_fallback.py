@@ -47,7 +47,7 @@ class NoSilentFallbackTest(TemporaryDatabaseTest, unittest.TestCase):
             for key in ("MAIS_MCP_OWNER", "MAIS_MCP_PROVIDER_BACKEND",
                         "MAIS_MCP_LIVE_SOURCES")
         }
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         os.environ["MAIS_MCP_PROVIDER_BACKEND"] = "live"
         os.environ["MAIS_MCP_LIVE_SOURCES"] = ""
         from auth.store import STORE

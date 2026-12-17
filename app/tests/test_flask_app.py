@@ -24,19 +24,19 @@ class FlaskAppTest(unittest.TestCase):
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-flask.sqlite3"
         os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
         os.environ["MAIS_MCP_SKIP_LEGACY"] = "1"
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner"
         os.environ["MAIS_MCP_API_TOKEN"] = "test-token"
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-flask.sqlite3" + suffix).unlink(missing_ok=True)
-        users.upsert("analytics.mais", "analytics@yandex.ru", "Analytics")
+        users.upsert("demo-owner", "analytics@yandex.ru", "Analytics")
         cls.app = create_app()
         cls.app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
         cls.client = cls.app.test_client()
 
         cls.admin = cls.app.test_client()
         with cls.admin.session_transaction() as sess:
-            sess["owner"] = "analytics.mais"
+            sess["owner"] = "demo-owner"
             sess.permanent = True
 
         cls.plain = cls.app.test_client()
@@ -79,7 +79,7 @@ class FlaskAppTest(unittest.TestCase):
         owner = self.admin.get("/").get_data(as_text=True)
         self.assertNotIn(">Войти<", owner)
         self.assertIn('href="/integrations"', owner)
-        self.assertIn("analytics.mais", owner)
+        self.assertIn("demo-owner", owner)
 
     def test_login_pages_content(self):
         login = self.client.get("/login").get_data(as_text=True)
@@ -217,7 +217,7 @@ class FlaskAppTest(unittest.TestCase):
     def test_logout(self):
         client = self.app.test_client()
         with client.session_transaction() as sess:
-            sess["owner"] = "analytics.mais"
+            sess["owner"] = "demo-owner"
         response = client.post("/logout")
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["Location"], "/login?reset=1")
@@ -298,7 +298,7 @@ class FlaskAppTest(unittest.TestCase):
                 db.execute(
                     "INSERT INTO connections(connection_id,source,owner,label,account_ref,"
                     "site_id,token_ref,full_access) VALUES(?,?,?,?,?,?,?,0)",
-                    (connection_id, source, "analytics.mais", source, account_ref, site_id,
+                    (connection_id, source, "demo-owner", source, account_ref, site_id,
                      f"token-{source}"),
                 )
             live_report.clear_cache()
@@ -407,9 +407,9 @@ class CsrfTest(unittest.TestCase):
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-csrf.sqlite3"
         os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
         os.environ["MAIS_MCP_SKIP_LEGACY"] = "1"
-        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "analytics.mais"
+        os.environ["MAIS_MCP_ADMIN_OWNERS"] = "demo-owner"
         os.environ["MAIS_MCP_API_TOKEN"] = "test-token"
-        os.environ["MAIS_MCP_OWNER"] = "analytics.mais"
+        os.environ["MAIS_MCP_OWNER"] = "demo-owner"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-csrf.sqlite3" + suffix).unlink(missing_ok=True)
         cls.app = create_app()
@@ -437,11 +437,11 @@ class CsrfTest(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["Location"], "/integrations")
         with self.client.session_transaction() as sess:
-            self.assertEqual(sess["owner"], "analytics.mais")
+            self.assertEqual(sess["owner"], "demo-owner")
 
     def test_api_without_csrf_rejected(self):
         with self.client.session_transaction() as sess:
-            sess["owner"] = "analytics.mais"
+            sess["owner"] = "demo-owner"
         response = self.client.post("/api/tokens", json={"name": "x"})
         self.assertEqual(response.status_code, 400)
 

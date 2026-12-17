@@ -20,9 +20,9 @@ class UsersTest(unittest.TestCase):
         try:
             for suffix in ("", "-wal", "-shm"):
                 Path("/tmp/opencode/test-users.sqlite3" + suffix).unlink(missing_ok=True)
-            first = users.upsert("Analytics.Mais", email="analytics.mais@yandex.ru")
-            second = users.upsert("analytics.mais", name="Analytics")
-            self.assertEqual(first["owner"], "analytics.mais")
+            first = users.upsert("Demo.Owner", email="demo-owner@yandex.ru")
+            second = users.upsert("demo.owner", name="Demo")
+            self.assertEqual(first["owner"], "demo.owner")
             self.assertEqual(second["created_at"], first["created_at"])
             self.assertEqual(len(users.list_users()), 1)
         finally:
@@ -40,10 +40,10 @@ class UsersTest(unittest.TestCase):
             from storage import db
             db.reset_pool(); db.reset_busy_retries()
             db.execute("INSERT OR REPLACE INTO connections(connection_id,source,owner,label,account_ref,site_id,token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",
-                       ("3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071","direct","analytics.mais","Direct","","", "ref-a",0))
+                       ("3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071","direct","demo-owner","Direct","","", "ref-a",0))
             db.execute("INSERT OR REPLACE INTO connections(connection_id,source,owner,label,account_ref,site_id,token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",
                        ("b2c3d4e5-f6a7-4b89-9cde-2345678901ef","direct","other-owner","Direct other","","", "ref-b",0))
-            analytics = list_integrations({}, {"owner": "analytics.mais"})["integrations"]
+            analytics = list_integrations({}, {"owner": "demo-owner"})["integrations"]
             other = list_integrations({}, {"owner": "other-owner"})["integrations"]
             analytics_ids = [c["connection_id"] for i in analytics for c in i["connections"]]
             other_ids = [c["connection_id"] for i in other for c in i["connections"]]
@@ -78,13 +78,13 @@ class CallibriConnectionTest(unittest.TestCase):
         try:
             for suffix in ("", "-wal", "-shm"):
                 Path("/tmp/opencode/test-callibri.sqlite3" + suffix).unlink(missing_ok=True)
-            cabinet.add_connection("analytics.mais", "callibri", "Berit", {
-                "user_email": "teplit-ads@yandex.ru", "site_id": "999001",
+            cabinet.add_connection("demo-owner", "callibri", "Berit", {
+                "user_email": "demo@example.com", "site_id": "999001",
                 "token": "real-callibri-token",
             })
-            conns = ConnectionStore().connections_for("analytics.mais", "callibri")
+            conns = ConnectionStore().connections_for("demo-owner", "callibri")
             self.assertEqual(conns[0]["site_id"], 999001)
-            self.assertEqual(conns[0]["account_ref"], "teplit-ads@yandex.ru")
+            self.assertEqual(conns[0]["account_ref"], "demo@example.com")
             self.assertTrue(conns[0]["token_ref"].startswith("cab-"))
             from storage import db
             row = db.query_one("SELECT payload_enc FROM secrets WHERE ref=?", (conns[0]["token_ref"],))

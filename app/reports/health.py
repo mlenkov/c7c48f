@@ -62,8 +62,8 @@ def sources(owner: str) -> list[dict]:
         ok_at, err_at = _last(owner, code) if is_live else (None, None)
         note = ""
         if code == "metrica":
-            demo = any(str(c.get("account_ref") or "") == "44147844" for c in conns)
-            note = "демо-счётчик 44147844" if demo else "нет демо-счётчика"
+            demo = any(str(c.get("account_ref") or "") == "12345678" for c in conns)
+            note = "демо-счётчик 12345678" if demo else "нет демо-счётчика"
         elif code == "direct":
             note = os.environ.get("MAIS_MCP_DIRECT_STATUS", "заявка API на рассмотрении")
         elif code == "wordstat":

@@ -13,7 +13,7 @@ from storage import cabinet, db
 from webapp import create_app
 
 SITES = [
-    {"site_id": 83901, "sitename": "Берит", "domains": "berit.ru", "active": "true"},
+    {"site_id": 100001, "sitename": "Демо-сайт", "domains": "berit.ru", "active": "true"},
     {"site_id": 33489, "sitename": "Теплит", "domains": "twinblock.ru", "active": "true"},
 ]
 
@@ -32,7 +32,7 @@ class CallibriFlowTest(unittest.TestCase):
         cls.app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
         cls.client = cls.app.test_client()
         with cls.client.session_transaction() as sess:
-            sess["owner"] = "analytics.mais"
+            sess["owner"] = "demo-owner"
 
     def setUp(self):
         db.execute("DELETE FROM account_meta WHERE connection_id IN"
@@ -53,7 +53,7 @@ class CallibriFlowTest(unittest.TestCase):
     def verify(self):
         with patch("providers.callibri.live.fetch_sites", return_value=SITES):
             response = self.client.post("/api/callibri/verify", json={
-                "email": "teplit-ads@yandex.ru", "token": "secret-token",
+                "email": "demo@example.com", "token": "secret-token",
                 "label": "Callibri",
             })
         return response
@@ -62,11 +62,11 @@ class CallibriFlowTest(unittest.TestCase):
         response = self.verify()
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
-        self.assertEqual(data["sites"][0]["site_id"], 83901)
+        self.assertEqual(data["sites"][0]["site_id"], 100001)
         self.assertNotIn("secret-token", response.get_data(as_text=True))
         self.assertTrue(data["token_ref"].startswith("callibri-"))
-        pending = cabinet.callibri_pending("analytics.mais", data["token_ref"])
-        self.assertEqual(pending["email"], "teplit-ads@yandex.ru")
+        pending = cabinet.callibri_pending("demo-owner", data["token_ref"])
+        self.assertEqual(pending["email"], "demo@example.com")
         row = db.query_one("SELECT payload_enc FROM secrets WHERE ref=?", (data["token_ref"],))
         self.assertIsNotNone(row)
         self.assertNotIn("secret-token", row["payload_enc"])
@@ -76,13 +76,13 @@ class CallibriFlowTest(unittest.TestCase):
         response = self.client.post("/api/callibri/connect",
                                     json={"token_ref": token_ref, "site_id": 33489})
         self.assertEqual(response.status_code, 200)
-        conns = cabinet.connections("analytics.mais")
+        conns = cabinet.connections("demo-owner")
         row = next(c for c in conns if c["connection_id"] == response.get_json()["id"])
         self.assertEqual(row["site_id"], 33489)
         self.assertEqual(row["source"], "callibri")
-        self.assertEqual(row["account_ref"], "teplit-ads@yandex.ru")
+        self.assertEqual(row["account_ref"], "demo@example.com")
         self.assertEqual(row["token_ref"], token_ref)
-        self.assertIsNone(cabinet.callibri_pending("analytics.mais", token_ref))
+        self.assertIsNone(cabinet.callibri_pending("demo-owner", token_ref))
 
     def test_delete_connection_removes_secret(self):
         token_ref = self.verify().get_json()["token_ref"]
@@ -109,14 +109,14 @@ class CallibriFlowTest(unittest.TestCase):
         with other.session_transaction() as sess:
             sess["owner"] = "other.user"
         response = other.post("/api/callibri/connect",
-                              json={"token_ref": token_ref, "site_id": 83901})
+                              json={"token_ref": token_ref, "site_id": 100001})
         self.assertEqual(response.status_code, 400)
 
     def test_verify_failure_returns_502_and_no_pending(self):
         with patch("providers.callibri.live.fetch_sites",
                    side_effect=ProviderUnavailable("Callibri HTTP 401")):
             response = self.client.post("/api/callibri/verify", json={
-                "email": "teplit-ads@yandex.ru", "token": "bad", "label": "Callibri"})
+                "email": "demo@example.com", "token": "bad", "label": "Callibri"})
         self.assertEqual(response.status_code, 502)
         self.assertIn("401", response.get_json()["error"])
         self.assertEqual(db.query_one("SELECT COUNT(*) n FROM pending_callibri")["n"], 0)
@@ -131,7 +131,7 @@ class CallibriFlowTest(unittest.TestCase):
             ),
         ):
             response = self.client.post("/api/callibri/verify", json={
-                "email": "teplit-ads@yandex.ru", "token": "bad", "label": "Callibri"})
+                "email": "demo@example.com", "token": "bad", "label": "Callibri"})
         self.assertEqual(response.status_code, 502)
         self.assertIn("Callibri token expired", response.get_json()["error"])
         self.assertEqual(db.query_one("SELECT COUNT(*) n FROM pending_callibri")["n"], 0)

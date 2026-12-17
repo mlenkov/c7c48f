@@ -23,7 +23,7 @@ from storage import cabinet, db
 from tests.db_isolation import TemporaryDatabaseTest
 from webapp import create_app
 
-OWNER = "analytics.mais"
+OWNER = "demo-owner"
 OTHER_OWNER = "other.owner"
 _YANDEX_ENV = tuple(
     f"YANDEX_{source.upper()}_{suffix}"

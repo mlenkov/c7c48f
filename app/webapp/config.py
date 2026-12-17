@@ -40,4 +40,4 @@ class Config:
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024
     WTF_CSRF_TIME_LIMIT = None
     PUBLIC_BASE = os.environ.get("MAIS_MCP_PUBLIC_BASE", "").rstrip("/")
-    ADMIN_OWNERS = os.environ.get("MAIS_MCP_ADMIN_OWNERS", "analytics.mais")
+    ADMIN_OWNERS = os.environ.get("MAIS_MCP_ADMIN_OWNERS", "demo-owner")
