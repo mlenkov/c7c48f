@@ -18,8 +18,21 @@ from billing.plans import get_plan
 from storage import db
 
 PAYMENT_PENDING = "pending"
-PAYMENT_SUCCEEDED = "succeeded"
+PAYMENT_SUCCEEDED = "succeeded"  # legacy alias: treated as applied
 PAYMENT_REFUNDED = "refunded"
+
+# Explicit D6 state machine (created/pending/paid/applied/failed/refunded/unknown).
+# `paid` means provider confirmed money; `applied` means subscription activated.
+# `succeeded` remains accepted as legacy alias for already-applied payments.
+PAYMENT_CREATED = "created"
+PAYMENT_PAID = "paid"
+PAYMENT_APPLIED = "applied"
+PAYMENT_FAILED = "failed"
+PAYMENT_UNKNOWN = "unknown"
+
+PAID_STATES = frozenset({PAYMENT_PAID, PAYMENT_APPLIED, PAYMENT_SUCCEEDED})
+APPLIED_STATES = frozenset({PAYMENT_APPLIED, PAYMENT_SUCCEEDED})
+TERMINAL_FAILURE_STATES = frozenset({PAYMENT_FAILED, PAYMENT_REFUNDED})
 
 # `register.do` ограничивает orderNumber 32 символами и требует уникальности.
 PAYMENT_ID_PREFIX = "pay-"

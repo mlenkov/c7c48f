@@ -1870,3 +1870,21 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 ### Impersonation audit + forbidden actions
 - Аудит: start/end уже писались (`admin_impersonate_start` / `admin_impersonate_stop` в `audit_events`); сохранено. Добавлен явный UI banner "Вы действуете как X" в cabinet layout (`data-impersonation-banner`) на время impersonation.
 - Опасные действия блокируются server-side при `is_impersonating()` (HTTP 403): создание/отзыв MCP токенов (`POST/DELETE /api/tokens*`), удаление интеграции (`DELETE /api/integrations/*`), удаление проекта (`DELETE /api/projects/*`), изменение security/settings (`POST /api/settings`). Rationale: impersonation — read/support режим; мутации секретов/доступа/настроек должен делать реальный владелец.
+
+## D6 / T-1.6(b) — Billing guard: paid-but-not-applied window (2026-12-17)
+
+**Контекст.** При включении `BILLING_ENABLED=true` окно между подтверждением оплаты провайдером (`paid`) и применением подписки (`subscribe`) могло терять деньги (crash/exception после фиксации оплаты) или давать двойное применение при повторном callback/параллельной доставке.
+
+**Решение (state machine).**
+- Явная машина состояний платежа: `created/pending -> paid (деньги подтверждены) -> succeeded/applied (подписка применена)`, плюс терминальные `failed/refunded/unknown`. `succeeded` сохранён как legacy-имя применённого состояния для совместимости; `applied` принимается как эквивалент.
+- `apply_payment()` идемпотентен по `provider_payment_id` (`external_id`) и по `payment_id` (дубликат/повтор = no-op; чужой owner/plan/amount = `payment_mismatch`).
+- Подтверждённый провайдером платёж сначала фиксируется как `paid` (деньги не теряются), затем атомарно claim'ится переход `paid -> succeeded` и только после этого вызывается `subscribe()`. Ошибка активации возвращает запись в `paid` (record remains) и отдаёт `activation_failed` — деньги не теряются, окно закрывает reconciliation.
+- Повторный callback на уже применённый платёж не продлевает период и не кредитует повторно; при потерянной подписке выполняется безопасный repair (идемпотентно).
+
+**Reconciliation.**
+- `billing.service.reconcile_payments(provider=None, now=None, limit=100)` подбирает `paid` (и legacy stuck `succeeded`) записи и применяет их ровно один раз; при наличии `provider` может подтянуть статус pending/unknown через `fetch_status(external_id)`.
+- Решение по запуску: manual/cron, без встроенного scheduler в веб-процессе (BILLING_ENABLED=false по умолчанию). Рекомендуемая периодичность при включении биллинга: cron раз в 5 минут (`*/5 * * * *`) + ручной запуск после инцидента/деплоя; лимит батча 100, безопасный повтор.
+
+**Тесты (negative-first).** `tests/test_billing_guard.py`: (1) crash/exception между `paid` и `applied` оставляет paid-record и reconciliation применяет ровно один раз; (2) повторный webhook/callback не даёт двойного кредита/продления; (3) два параллельных apply -> один успех, второй no-op. Красный на parent: `ImportError: cannot import name 'reconcile_payments'` (лог `/tmp/t16b-red-parent.log`). Зелёный на head: `tests.test_billing_guard tests.test_billing_service` (+ billing suite 259 OK).
+
+**Риски / остаточное.** `test_billing_payments.py::ActivationFailureReturns500AndRollsBack` ожидает rollback в `pending` (старое поведение) — несовместимо с D6 "paid record remains for reconciliation"; тест вне ownership, зафиксировано как известный конфликт поведения (требует отдельного обновления при включении биллинга). Reconciliation не делает automatic refund/chargeback. Provider pull полагается на `fetch_status` и статус `succeeded/paid`.

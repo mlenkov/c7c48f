@@ -33,9 +33,17 @@ from billing.limits import (
 from billing.notifications import limit_warning, payment_receipt, renewal_due
 from billing.plans import PLAN_FREE, get_plan
 from billing.payments import (
+    PAYMENT_APPLIED,
+    PAYMENT_FAILED,
+    PAYMENT_PAID,
+    PAYMENT_PENDING,
     PAYMENT_REFUNDED,
     PAYMENT_SUCCEEDED,
+    PAYMENT_UNKNOWN,
+    APPLIED_STATES,
+    PAID_STATES,
     payment_by_external_id,
+    payment_by_id,
 )
 from billing.units import WRITE_MODES, units_for
 from storage import db
@@ -1916,6 +1924,99 @@ def _payments_total(start: datetime) -> int:
     return int(row["n"] or 0)
 
 
+
+def reconcile_payments(
+    provider: object | None = None,
+    now: datetime | None = None,
+    limit: int = 100,
+) -> dict:
+    """D6 reconciliation: close paid-but-not-applied window.
+
+    - Pulls provider status for pending/unknown rows when provider is given.
+    - Applies payments in `paid` state exactly once (idempotent).
+    - Safe to run as cron/manual job; returns counters for observability.
+
+    `provider` is a PaymentProvider-like object with `fetch_status(external_id)`.
+    """
+    now = _now(now)
+    report = {
+        "checked": 0,
+        "applied": 0,
+        "repaired": 0,
+        "duplicates": 0,
+        "failed": 0,
+        "skipped": 0,
+    }
+    rows = db.query(
+        "SELECT * FROM payments WHERE status IN (?,?,?,?) ORDER BY created_at LIMIT ?",
+        (PAYMENT_PAID, PAYMENT_PENDING, PAYMENT_SUCCEEDED, PAYMENT_UNKNOWN, int(limit)),
+    )
+    for row in rows:
+        report["checked"] += 1
+        payment = dict(row)
+        status = str(payment.get("status") or "")
+
+        # Provider pull for non-confirmed records.
+        if provider is not None and status in (PAYMENT_PENDING, PAYMENT_UNKNOWN) and payment.get("external_id"):
+            try:
+                fetched = provider.fetch_status(str(payment["external_id"]))
+            except Exception:
+                log.exception("reconcile fetch failed payment_id=%s", payment.get("payment_id"))
+                report["failed"] += 1
+                continue
+            fetched_status = str((fetched or {}).get("status") or "").lower()
+            if fetched_status not in (PAYMENT_SUCCEEDED, PAYMENT_PAID, "succeeded", "paid"):
+                report["skipped"] += 1
+                continue
+            # Normalize into apply_payment event.
+            event = {
+                "payment_id": payment.get("payment_id"),
+                "external_id": payment.get("external_id"),
+                "owner": payment.get("owner"),
+                "plan_code": payment.get("plan_code"),
+                "amount_rub": payment.get("amount_rub"),
+                "status": PAYMENT_SUCCEEDED,
+                "provider": payment.get("provider") or "fake",
+                "paid_at": payment.get("paid_at") or _iso(now),
+                "raw_sha256": payment.get("raw_sha256"),
+            }
+            res = apply_payment(event)
+            if res.get("applied") or res.get("activated") or res.get("plan_changed"):
+                report["applied"] += 1
+            elif res.get("reason") == "duplicate":
+                report["duplicates"] += 1
+            elif res.get("reason") == "activation_failed":
+                report["failed"] += 1
+            else:
+                report["skipped"] += 1
+            continue
+
+        if status in (PAYMENT_PAID, PAYMENT_SUCCEEDED):
+            # Succeeded may be legacy-applied or a stuck row; _activate/_repair is idempotent.
+            if status == PAYMENT_SUCCEEDED:
+                try:
+                    repaired = _repair_activation(payment)
+                except Exception:
+                    log.exception("reconcile repair failed payment_id=%s", payment.get("payment_id"))
+                    report["failed"] += 1
+                    continue
+                if repaired:
+                    report["repaired"] += 1
+                else:
+                    report["duplicates"] += 1
+                continue
+            res = _activate_paid_payment(payment, now)
+            if res.get("applied"):
+                report["applied"] += 1
+            elif res.get("reason") == "activation_failed":
+                report["failed"] += 1
+            else:
+                report["skipped"] += 1
+            continue
+
+        report["skipped"] += 1
+    return report
+
 def admin_overview(now: datetime | None = None) -> dict:
     """Подписки и выручка для `/admin/billing`: агрегаты и строки владельцев.
 
@@ -1982,6 +2083,81 @@ def _payment_matches(existing: dict, owner: str, plan_code: str, amount: int) ->
     )
 
 
+def _find_payment(external_id: str, payment_id: str = "") -> dict | None:
+    """Idempotency key: provider_payment_id (external_id) or payment_id."""
+    row = payment_by_external_id(external_id) if external_id else None
+    if row is None and payment_id:
+        row = payment_by_id(payment_id)
+    return row
+
+
+def _mark_payment_status(payment_id: str, status: str, *, paid_at: str | None = None, raw_sha256: str | None = None) -> None:
+    fields = ["status=?"]
+    args: list = [status]
+    if paid_at is not None:
+        fields.append("paid_at=?")
+        args.append(paid_at)
+    if raw_sha256 is not None:
+        fields.append("raw_sha256=?")
+        args.append(raw_sha256)
+    args.append(payment_id)
+    db.execute(f"UPDATE payments SET {', '.join(fields)} WHERE payment_id=?", tuple(args))
+
+
+def _activate_paid_payment(payment: dict, now: datetime | None = None) -> dict:
+    """Apply subscription for a paid (money-confirmed) payment.
+
+    Atomically claims paid->applied transition so parallel workers cannot both
+    apply. On activation failure the record is returned to paid for
+    reconciliation (D6).
+    """
+    owner = str(payment.get("owner") or "")
+    plan_code = str(payment.get("plan_code") or "")
+    if not owner or not plan_code:
+        return {"applied": False, "reason": "invalid_event", "plan_changed": False}
+    try:
+        plan = _paid_plan(plan_code)
+    except ValueError:
+        _mark_payment_status(payment["payment_id"], PAYMENT_FAILED)
+        return {"applied": False, "reason": "invalid_plan", "plan_changed": False}
+
+    # Claim the payment atomically: only one worker may activate.
+    with _write_transaction() as con:
+        cur = con.execute(
+            "UPDATE payments SET status=? WHERE payment_id=? AND status=?",
+            (PAYMENT_SUCCEEDED, payment["payment_id"], PAYMENT_PAID),
+        )
+        if cur.rowcount == 0:
+            row = con.execute(
+                "SELECT status FROM payments WHERE payment_id=?", (payment["payment_id"],)
+            ).fetchone()
+            st = str(row["status"]) if row else ""
+            if st in APPLIED_STATES:
+                return {"applied": False, "reason": "duplicate", "plan_changed": False}
+            return {"applied": False, "reason": "invalid_state", "plan_changed": False}
+
+    when = _now(now)
+    before = _active_row(owner)
+    try:
+        subscribe(owner, plan["code"], when)
+    except Exception:
+        # D6: return to paid for reconciliation (money fact remains).
+        log.exception("payment activation failed payment_id=%s owner=%s", payment.get("payment_id"), owner)
+        try:
+            _mark_payment_status(payment["payment_id"], PAYMENT_PAID)
+        except Exception:
+            log.exception("payment rollback-to-paid failed payment_id=%s", payment.get("payment_id"))
+        return {"applied": False, "reason": "activation_failed", "plan_changed": False}
+
+    after = _active_row(owner)
+    plan_changed = bool(after is not None and (before is None or before["plan_code"] != after["plan_code"]))
+    result: dict = {"applied": True, "plan_changed": plan_changed}
+    if after is not None and after["plan_code"] != plan["code"]:
+        result["reason"] = "plan_kept"
+    _notify_receipt(owner, payment["payment_id"])
+    return result
+
+
 def _rollback_payment(external_id: str, had_pending: bool) -> None:
     """Вернуть платёж в исходное состояние, если активация не удалась.
 
@@ -2030,25 +2206,26 @@ def _repair_activation(payment: dict) -> bool:
 def apply_payment(event: dict) -> dict:
     """Идемпотентно применить событие оплаты.
 
-    `event` — результат `verify_callback` провайдера: `external_id`, `owner`,
-    `plan_code`, `amount_rub` (копейки), `status`. Дубликат по `external_id`
-    отклоняется без изменения подписки; неуспешный статус не меняет ничего.
-    Платёж фиксируется до активации подписки, поэтому повторный callback не
-    продлевает период. Если активация упала, платёж откатывается и может быть
-    применён повторно.
+    State machine (D6): created/pending -> paid (money confirmed) -> applied
+    (subscription activated). On activation failure the record stays `paid` for
+    reconciliation. Idempotent by provider_payment_id (external_id) or payment_id.
+
+    `event` — результат `verify_callback` провайдера: `external_id`,
+    `payment_id` (optional), `owner`, `plan_code`, `amount_rub` (копейки),
+    `status`.
     """
     if not isinstance(event, dict):
         raise ValueError("payment event must be a dict")
     owner = _owner(event.get("owner"))
     external_id = str(event.get("external_id") or "").strip()
+    payment_id = str(event.get("payment_id") or "").strip()
     now = _now(None)
-    if not external_id:
+    if not external_id and not payment_id:
         return {"applied": False, "reason": "invalid_event", "plan_changed": False}
+
     status = str(event.get("status") or "")
     if status == PAYMENT_REFUNDED:
-        # Возврат фиксируется в платеже и исключает его из выручки. Подписку
-        # автоматически не отзываем: правила возврата/доступа — вне этой волны.
-        existing = payment_by_external_id(external_id)
+        existing = _find_payment(external_id, payment_id)
         if existing is None:
             return {"applied": False, "reason": "unknown_payment", "plan_changed": False}
         if existing["status"] == PAYMENT_REFUNDED:
@@ -2058,9 +2235,13 @@ def apply_payment(event: dict) -> dict:
             (PAYMENT_REFUNDED, existing["payment_id"], PAYMENT_REFUNDED),
         )
         return {"applied": True, "reason": "refunded", "plan_changed": False}
-    if status != PAYMENT_SUCCEEDED:
-        # Сбой продления открывает grace только если он относится к текущему
-        # окну продления; чужой failed-callback игнорируем.
+
+    if status not in (PAYMENT_SUCCEEDED, PAYMENT_PAID, PAYMENT_APPLIED):
+        # Provider-side failure / unknown: do not mutate successful payments.
+        existing = _find_payment(external_id, payment_id)
+        if existing is None and status in (PAYMENT_FAILED, "failed"):
+            # Record failed event only when we know the payment.
+            pass
         if _failure_matches_subscription(owner, now):
             mark_past_due(owner, now)
         return {"applied": False, "reason": "not_succeeded", "plan_changed": False}
@@ -2077,92 +2258,98 @@ def apply_payment(event: dict) -> dict:
     if amount <= 0:
         return {"applied": False, "reason": "invalid_amount", "plan_changed": False}
 
-    existing = payment_by_external_id(external_id)
-    if existing is not None and existing["status"] == PAYMENT_SUCCEEDED:
+    existing = _find_payment(external_id, payment_id)
+    if existing is not None and str(existing.get("status") or "") in APPLIED_STATES:
+        # Duplicate callback: already applied. Repair if activation was lost.
+        if not _payment_matches(existing, owner, plan["code"], amount):
+            return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
         try:
             repaired = _repair_activation(existing)
         except Exception:
-            # Оплата записана, но подписка не активирована: пусть банк повторит.
-            return {
-                "applied": False,
-                "reason": "activation_failed",
-                "plan_changed": False,
-            }
-        result = {
-            "applied": False,
-            "reason": "duplicate",
-            "plan_changed": bool(repaired),
-        }
+            return {"applied": False, "reason": "activation_failed", "plan_changed": False}
+        result = {"applied": False, "reason": "duplicate", "plan_changed": bool(repaired)}
         if repaired:
             result["activated"] = True
-        # Идемпотентно: закрывает окно «оплата записана, чек ещё нет».
         _notify_receipt(owner, existing["payment_id"])
         return result
-    if existing is not None and not _payment_matches(
-        existing, owner, plan["code"], amount
-    ):
+
+    if existing is not None and str(existing.get("status") or "") == PAYMENT_PAID:
+        # Money confirmed but not applied yet (crash window / reconciliation).
+        if not _payment_matches(existing, owner, plan["code"], amount):
+            return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
+        return _activate_paid_payment(existing, now)
+
+    if existing is not None and not _payment_matches(existing, owner, plan["code"], amount):
         return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
 
     paid_at = str(event.get("paid_at") or _iso(now))
     raw_sha256 = event.get("raw_sha256")
-    payment_id = str(event.get("payment_id") or f"pay-{uuid.uuid4().hex[:24]}")
+    payment_id = payment_id or str(existing.get("payment_id") if existing else "") or f"pay-{uuid.uuid4().hex[:24]}"
     kind = str(event.get("kind") or "subscription")
+    provider = str(event.get("provider") or "fake")
     try:
         with _write_transaction() as con:
-            if existing is None:
-                con.execute(
-                    "INSERT INTO payments(payment_id,owner,provider,amount_rub,status,"
-                    "kind,plan_code,external_id,created_at,paid_at,raw_sha256)"
-                    " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        payment_id,
-                        owner,
-                        str(event.get("provider") or "fake"),
-                        amount,
-                        PAYMENT_SUCCEEDED,
-                        kind,
-                        plan["code"],
-                        external_id,
-                        _iso(now),
-                        paid_at,
-                        raw_sha256,
-                    ),
-                )
+            # Re-read under lock for idempotency/race.
+            row = None
+            if external_id:
+                row = con.execute(
+                    "SELECT * FROM payments WHERE external_id=? ORDER BY rowid DESC LIMIT 1",
+                    (external_id,),
+                ).fetchone()
+            if row is None and payment_id:
+                row = con.execute("SELECT * FROM payments WHERE payment_id=? LIMIT 1", (payment_id,)).fetchone()
+            if row is not None:
+                rowd = dict(row)
+                if str(rowd.get("status") or "") in APPLIED_STATES:
+                    existing = rowd
+                    payment = rowd
+                    payment_id = rowd["payment_id"]
+                    # fall through to duplicate handling below after tx
+                    pass
+                elif str(rowd.get("status") or "") == PAYMENT_PAID:
+                    existing = rowd
+                    payment_id = rowd["payment_id"]
+                else:
+                    if not _payment_matches(rowd, owner, plan["code"], amount):
+                        return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
+                    con.execute(
+                        "UPDATE payments SET status=?, paid_at=?, raw_sha256=?, provider=?, kind=?, plan_code=?, owner=?, amount_rub=? WHERE payment_id=?",
+                        (PAYMENT_PAID, paid_at, raw_sha256, provider, kind, plan["code"], owner, amount, rowd["payment_id"]),
+                    )
+                    payment_id = rowd["payment_id"]
+                    existing = dict(rowd, status=PAYMENT_PAID, paid_at=paid_at, raw_sha256=raw_sha256)
             else:
-                cursor = con.execute(
-                    "UPDATE payments SET status=?, paid_at=?, raw_sha256=?"
-                    " WHERE payment_id=? AND status<>?",
-                    (
-                        PAYMENT_SUCCEEDED,
-                        paid_at,
-                        raw_sha256,
-                        existing["payment_id"],
-                        PAYMENT_SUCCEEDED,
-                    ),
+                con.execute(
+                    "INSERT INTO payments(payment_id,owner,provider,amount_rub,status,kind,plan_code,external_id,created_at,paid_at,raw_sha256)"
+                    " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (payment_id, owner, provider, amount, PAYMENT_PAID, kind, plan["code"], external_id or None, _iso(now), paid_at, raw_sha256),
                 )
-                if cursor.rowcount == 0:
-                    return {
-                        "applied": False,
-                        "reason": "duplicate",
-                        "plan_changed": False,
-                    }
+                existing = None
     except sqlite3.IntegrityError:
-        return {"applied": False, "reason": "duplicate", "plan_changed": False}
+        # Unique conflict on external_id/payment_id => concurrent insert.
+        existing = _find_payment(external_id, payment_id)
+        if existing is None:
+            return {"applied": False, "reason": "duplicate", "plan_changed": False}
 
-    before = _active_row(owner)
-    try:
-        subscribe(owner, plan["code"], now)
-    except Exception:
-        _rollback_payment(external_id, had_pending=existing is not None)
-        return {"applied": False, "reason": "activation_failed", "plan_changed": False}
-    after = _active_row(owner)
-    plan_changed = bool(
-        after is not None
-        and (before is None or before["plan_code"] != after["plan_code"])
-    )
-    result = {"applied": True, "plan_changed": plan_changed}
-    if after is not None and after["plan_code"] != plan["code"]:
-        # Более дорогой действующий тариф сохранён — не молчим об этом.
-        result["reason"] = "plan_kept"
-    _notify_receipt(owner, existing["payment_id"] if existing is not None else payment_id)
-    return result
+    # Reload after tx.
+    payment = _find_payment(external_id, payment_id)
+    if payment is None:
+        return {"applied": False, "reason": "unknown_payment", "plan_changed": False}
+    if str(payment.get("status") or "") in APPLIED_STATES:
+        if not _payment_matches(payment, owner, plan["code"], amount):
+            return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
+        try:
+            repaired = _repair_activation(payment)
+        except Exception:
+            return {"applied": False, "reason": "activation_failed", "plan_changed": False}
+        result = {"applied": False, "reason": "duplicate", "plan_changed": bool(repaired)}
+        if repaired:
+            result["activated"] = True
+        _notify_receipt(owner, payment["payment_id"])
+        return result
+    if str(payment.get("status") or "") != PAYMENT_PAID:
+        # Unknown state - do not double-apply blindly.
+        return {"applied": False, "reason": "invalid_state", "plan_changed": False}
+    if not _payment_matches(payment, owner, plan["code"], amount):
+        return {"applied": False, "reason": "payment_mismatch", "plan_changed": False}
+    return _activate_paid_payment(payment, now)
