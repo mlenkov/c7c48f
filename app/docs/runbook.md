@@ -410,3 +410,35 @@ for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18773/healthz && break; slee
 дождитесь `/healthz`, затем остановите старый.
 
 Проверка unit-файлов: `systemd-analyze verify deploy/mais-mcp.socket deploy/mais-mcp.service`.
+
+## Concurrency smoke / watchdog (T-4.3)
+
+Детерминированный in-process smoke (fixture backend, без реальной сети/БД prod)
+проверяет базовую живость под малой параллельной нагрузкой:
+
+```bash
+cd /srv/mais/mcp/app
+../.venv/bin/python scripts/load_smoke.py --json-out /tmp/mcp-smoke.json --csv-out /tmp/mcp-smoke.csv
+```
+
+Профиль по умолчанию: 30 параллельных `tools/list` + 10 параллельных
+`execute_action` read (`direct.campaigns.list`, fixture). Отчёт печатает JSON со
+сводкой (p50/p95/max latency, error rate, разрез по видам ошибок) и пишет CSV
+по запросам. Скрипт выходит с кодом `!= 0` при любом 5xx/traceback/таймауте
+(deadlock guard).
+
+Интерпретация:
+- `server_errors_5xx_or_traceback == 0` и нет `timeout_deadlock` — smoke PASS.
+- `quota_exceeded` с `window=second` (rate limit) — предсказуемый ответ, не 500;
+  для обычного smoke лимит задаётся большим (`--rate-limit 1000`).
+- Любой `rpc_error:-32603`, traceback или timeout — FAIL (расследовать до релиза).
+
+Systemd watchdog/ресурсы (production unit `deploy/mais-mcp.service`):
+- `Restart=on-failure` (рекомендуемый watchdog-вариант; текущий unit: `Restart=always`) — перезапуск при падении, без маскировки штатной остановки.
+- `RestartSec=3` — пауза перед рестартом, чтобы не спинлупить.
+- `MemoryMax=512M` — верхняя граница RSS процесса; при утечке памяти процесс
+  будет ограничен/остановлен systemd вместо тихой деградации хоста (подбирать
+  по фактическому профилю).
+
+Примечание по ёмкости: pre-sales gate «300 concurrent» отложен (ADR-11/WP-4 lite);
+этот smoke подтверждает только базовую конкурентную живость (30/10 burst).
