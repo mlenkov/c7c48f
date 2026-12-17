@@ -1871,6 +1871,7 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 - Аудит: start/end уже писались (`admin_impersonate_start` / `admin_impersonate_stop` в `audit_events`); сохранено. Добавлен явный UI banner "Вы действуете как X" в cabinet layout (`data-impersonation-banner`) на время impersonation.
 - Опасные действия блокируются server-side при `is_impersonating()` (HTTP 403): создание/отзыв MCP токенов (`POST/DELETE /api/tokens*`), удаление интеграции (`DELETE /api/integrations/*`), удаление проекта (`DELETE /api/projects/*`), изменение security/settings (`POST /api/settings`). Rationale: impersonation — read/support режим; мутации секретов/доступа/настроек должен делать реальный владелец.
 
+<<<<<<< HEAD
 ## D075 — D070 / T-5.5: Direct code-flow UX truthfulness (keep code-flow in v1) (2026-12-17)
 
 **Контекст:** T-5.5 зафиксировал расхождение UX и фактического механизма Direct: в
@@ -1902,3 +1903,11 @@ foreign login refusal, provider error без утечки токена). Callbac
 **Alerts:** `docs/alerts.md` — 5xx/internal rate, auth failures spike, provider timeout/5xx spike, DB busy, backup stale.
 **Ограничение:** audit/evidence storage schema не менялась (ownership); request_id прокинут в protocol logs/response и provider logs. Полная пропагация в audit_events/evidence metadata — follow-up при расширении ownership.
 **Evidence:** `tests/test_metrics.py` (2 parallel requests => different request_id in logs/response; /metrics no secrets/PII; provider error increments metric) красный на parent, зелёный на head; `tests.test_observability tests.test_redact_secrets` зелёные.
+
+## ADR-07 Self-connect onboarding + Direct code-flow remains in v1 (T-5.1, 2026-12-17)
+
+**Решение (onboarding):** добавлен self-connect путь "Подключить за 5 минут" на странице интеграций и в `docs/connecting-agents.md`: создать токен → скопировать конфиг → вставить в клиент → вызвать `list_integrations`. Даны безопасные конфиги для Claude Desktop / Cursor / OpenCode с endpoint `/mcp` и заголовком `Authorization: Bearer <token>` (без реальных токенов/секретов) и troubleshooting.
+**UX по типу потока:** в UI явно разделены источники: browser OAuth (web redirect, кнопка «Войти через Яндекс») vs code-flow (код подтверждения, «Подключить по коду») vs ручной токен. Для источников с `web_redirect=false` UI не показывает «Войти через Яндекс» как browser OAuth.
+**Direct (ADR-07):** для Direct в v1 остаётся code-flow (код подтверждения), **без browser OAuth-переадресации** и без обещания browser OAuth. Рабочий путь — «Подключить по коду» или ручной токен. Это осознанное ограничение v1 (Direct API-приложение без web callback в текущем контуре).
+**Проверка подключения:** для подключённых строк добавлена кнопка «Проверить подключение» (безопасный read-probe через существующий `/api/integrations/<id>/verify`); для отсутствующего connection_id API возвращает предсказуемую ошибку (400, не 500).
+**Evidence:** `tests/test_self_connect.py` красный на origin/main (нет 5-min блока/лимитации/дока/лейбла проверки), зелёный на head; существующие `tests/test_connection_forms.py` зелёные.

@@ -8,6 +8,97 @@
 <button class="btn mais-btn" type="button" data-open-modal="add-integration">Добавить интеграцию</button>
 <button class="btn btn-ghost mais-btn mais-btn-ghost" type="button" id="diagnostics-btn">Диагностика</button></div>
 {% endcall %}
+{% if connected_source %}
+<div class="panel mais-card" id="connected-banner">
+  <h2 class="section-subtitle">Подключение создано: {{ connected_source.label }}</h2>
+  <p class="form-hint mais-help">Проверьте доступ безопасным read-probe, затем подключите MCP в клиенте.</p>
+  <div class="page-actions">
+    {% if connected_row_id %}
+    <button class="btn mais-btn" type="button" data-verify-connection="{{ connected_row_id }}">Проверить подключение</button>
+    {% endif %}
+    <a class="btn btn-ghost mais-btn mais-btn-ghost" href="#self-connect-quickstart">Как подключить агента за 5 минут</a>
+  </div>
+</div>
+{% endif %}
+
+<details class="panel mais-card" id="self-connect-quickstart"{% if connected_source %} open{% endif %}>
+  <summary class="section-subtitle">Подключить за 5 минут</summary>
+  <p class="form-hint mais-help">Самостоятельный путь: подключите свой аккаунт Яндекса и получите рабочий MCP-конфиг без ручной помощи.</p>
+  <ol class="steps-list">
+    <li><strong>Создайте токен</strong> в разделе <a class="link" href="/agent">Подключения</a> (кнопка «Создать токен»). Токен показывается один раз — сохраните его.</li>
+    <li><strong>Скопируйте конфиг</strong> для вашего клиента и вставьте токен вместо <code>YOUR_MAIS_TOKEN</code>.</li>
+    <li><strong>Вставьте конфиг в клиент</strong> (Claude Desktop / Cursor / OpenCode) и перезапустите/обновите MCP.</li>
+    <li><strong>Проверьте вызовом</strong> <code>list_integrations</code> — агент должен увидеть подключённые источники.</li>
+  </ol>
+
+  <div class="source-note">
+    <p><strong>Какой поток выбрать для источника</strong></p>
+    <ul>
+      <li><strong>Browser OAuth (web redirect)</strong> — для источников, где настроен веб-callback: кнопка «Войти через Яндекс» ведёт на Яндекс и возвращает обратно на сайт.</li>
+      <li><strong>Code flow (код подтверждения)</strong> — для источников без browser OAuth/callback (сейчас: Direct). Кнопка «Подключить по коду»: Яндекс показывает код, вы вставляете его в MAIS. Это рабочий путь v1; <strong>не browser OAuth</strong> и не «Войти через Яндекс».</li>
+      <li><strong>Через токен</strong> — ручной ввод токена/учётных данных, когда у вас уже есть токен.</li>
+    </ul>
+    <p class="form-hint mais-help"><strong>Direct (Яндекс Директ):</strong> в v1 используется code-flow (код подтверждения), без browser OAuth-переадресации. Обещания browser OAuth для Direct нет; рабочий путь — «Подключить по коду» или ручной токен.</p>
+  </div>
+
+  <h3 class="section-subtitle">Конфиги MCP (endpoint <code>/mcp</code>)</h3>
+  <p class="form-hint mais-help">Используйте свой токен MAIS. Заголовок авторизации: <code>Authorization: Bearer &lt;YOUR_MAIS_TOKEN&gt;</code>. Не вставляйте реальные токены в общие чаты/тикеты.</p>
+
+  <div class="config-block">
+    <p><strong>Claude Desktop</strong> (<code>claude_desktop_config.json</code>)</p>
+    <pre><code>{
+  "mcpServers": {
+    "mais": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "{{ mcp_url }}",
+               "--header", "Authorization: Bearer YOUR_MAIS_TOKEN"]
+    }
+  }
+}</code></pre>
+  </div>
+
+  <div class="config-block">
+    <p><strong>Cursor</strong> (<code>.cursor/mcp.json</code>)</p>
+    <pre><code>{
+  "mcpServers": {
+    "mais": {
+      "url": "{{ mcp_url }}",
+      "headers": {
+        "Authorization": "Bearer YOUR_MAIS_TOKEN"
+      }
+    }
+  }
+}</code></pre>
+  </div>
+
+  <div class="config-block">
+    <p><strong>OpenCode</strong> (<code>opencode.json</code>)</p>
+    <pre><code>{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "mais": {
+      "type": "remote",
+      "url": "{{ mcp_url }}",
+      "headers": {
+        "Authorization": "Bearer YOUR_MAIS_TOKEN"
+      }
+    }
+  }
+}</code></pre>
+  </div>
+
+  <details>
+    <summary><strong>Troubleshooting</strong></summary>
+    <ul>
+      <li><strong>401 / unauthorized</strong> — токен неверный или отозван. Создайте новый токен в «Подключения».</li>
+      <li><strong>Инструменты не видны</strong> — проверьте URL <code>{{ mcp_url }}</code> и заголовок <code>Authorization: Bearer ...</code>.</li>
+      <li><strong>Direct не подключается «через Яндекс»</strong> — для Direct в v1 нет browser OAuth. Используйте «Подключить по коду» (код подтверждения) или ручной токен.</li>
+      <li><strong>После подключения нет данных</strong> — нажмите «Проверить подключение» у источника; если нужен reauth, переподключите.</li>
+      <li><strong>Проверка MCP</strong> — вызовите <code>list_integrations</code>; в ответе должны быть ваши источники.</li>
+    </ul>
+  </details>
+</details>
+
 <div class="filters mais-card mais-filters" id="integration-filters">
 <input type="search" class="form-input mais-input" placeholder="Поиск по названию или типу…" data-filter="integration-text">
 <select class="form-select" data-filter="integration-source"><option value="">Все источники</option>{% for s in sources %}<option value="{{ s.code }}">{{ s.label }}</option>{% endfor %}</select>
@@ -50,6 +141,7 @@
 {% else %}{{ badge("Не проверено") }}{% endif %}
 {% if r.expires_at %}<span class="account-expires"{% if r.checked_at %} title="Проверено: {{ r.checked_at }}"{% endif %}>Действует до {{ r.expires_at[:10] }}</span>{% endif %}
 <span class="account-issue">{{ r.message }}</span>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-verify-connection="{{ r.id }}">Проверить подключение</button>
 {% if r.auth_type == "oauth" and g.oauth %}<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/oauth/yandex-provider/start?source={{ g.code }}&amp;integration_id={{ r.id }}">Переподключить</a>{% endif %}
 <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-edit-connection="{{ r.id }}">Редактировать аккаунт</button>
 </div>{% endfor %}
@@ -58,7 +150,7 @@
 <span class="switch-label">Полный доступ выключен — требуется платный тариф</span>
 <a href="/docs" class="switch-link">Узнать больше</a></div>
 <div class="integration-tools">
-<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-verify-connection="{{ g.rows[0].id }}">Проверить доступ</button>
+<button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-verify-connection="{{ g.rows[0].id }}">Проверить подключение</button>
 <button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-delete-connection="{{ g.rows[0].id }}">Удалить аккаунт</button></div>
 {% endif %}
 </div></article>
