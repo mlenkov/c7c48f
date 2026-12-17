@@ -10,9 +10,9 @@
 {% if tokens %}
 <div class="mais-table-wrap"><table class="table mais-table"><thead><tr><th>Подключение</th><th>Scope</th><th>Создано</th><th>Срок действия</th><th>Сегодня</th><th>Всего</th><th></th></tr></thead>
 <tbody>{% for t in tokens %}<tr data-token-row data-text="{{ t.name }} {{ t.prefix }}"><td><div class="token-info"><span class="token-name">{{ t.name }}</span><span class="badge badge-neutral mais-badge">Токен</span><span class="token-status">Работает</span></div></td>
-<td>{% if t.scope == 'read_write' %}<span class="badge mais-badge" data-status="warn">read_write</span>{% else %}<span class="badge mais-badge" data-status="ok">read_only</span>{% endif %}</td>
+<td>{% if t.get('scope', 'read_only') == 'read_write' %}<span class="badge mais-badge" data-status="warn">read_write</span>{% else %}<span class="badge mais-badge" data-status="ok">read_only</span>{% endif %}</td>
 <td>{{ t.created }}</td><td>{{ t.expires }}</td><td>{{ stats.today }}</td><td>{{ stats.total }}</td>
-<td><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-token-details="{{ t.id }}" data-name="{{ t.name }}" data-prefix="{{ t.prefix }}" data-created="{{ t.created }}" data-expires="{{ t.expires }}" data-scope="{{ t.scope }}">Детали</button>
+<td><button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-token-details="{{ t.id }}" data-name="{{ t.name }}" data-prefix="{{ t.prefix }}" data-created="{{ t.created }}" data-expires="{{ t.expires }}" data-scope="{{ t.get('scope', 'read_only') }}">Детали</button>
 <button class="btn btn-ghost btn-sm btn-danger mais-btn mais-btn-ghost mais-btn-sm mais-btn-danger" type="button" data-revoke-token="{{ t.id }}">Отозвать</button></td></tr>{% endfor %}</tbody></table></div>
 {% else %}
 {% call empty_state("Подключений пока нет", "Создайте первый MCP-токен, чтобы ваш ассистент мог обращаться к данным через MAIS MCP.", "icon-key.svg") %}
