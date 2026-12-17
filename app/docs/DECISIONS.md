@@ -1710,3 +1710,10 @@ demo-подключений стало падать с Direct-ошибкой `88
 
 **Решение:** уязвимые пины поднимаются немедленно; allowlist допускается только с issue+expiry в DECISIONS.
 - PR #1: `cryptography` поднят с `>=42,<45` до `>=46.0.6,<51` (lock: 50.0.2) из-за PYSEC-2026-2141/35/3552/3553/3554 и GHSA-537c-gmf6-5ccf.
+
+## D1 evidence timestamp (T-1.1, 2026-12-17)
+
+**Решение:** `mcp.evidence.make()` вычисляет `retrieved_at` в момент вызова (`_now()`), а не через модульную константу импорта. Явный `retrieved_at` по-прежнему уважается. `local_fixture/report_state/local_catalog` наследуют поведение `make()`.
+**Evidence:** `tests/test_evidence_timestamp.py` (красный на parent, зелёный на head), grep по `providers/`/`mcp/` — замороженных timestamp не найдено.
+
+D4 закрыт CI clean-install + CI-канарейкой, отдельная канарейка избыточна.
