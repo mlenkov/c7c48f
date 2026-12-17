@@ -7,6 +7,7 @@ Direct API v5 принимает JSON на `https://api.direct.yandex.com/json/v
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import random
@@ -45,6 +46,18 @@ _REDACTIONS = (
         re.compile(
             r"(?i)\b([a-z0-9_-]*(?:access_token|refresh_token|api_key|api-key|token|secret|password))"
             r"\s*[:=]\s*['\"]?[^\s,;'\"]+['\"]?"
+        ),
+        r"\1=***",
+    ),
+    (
+        re.compile(
+            r"(?i)([?&])((?:api[_-]?key|access_token|refresh_token|client_secret|secret|password|passwd|token|key|user|login))=([^&\s\"']+)"
+        ),
+        r"\1\2=***",
+    ),
+    (
+        re.compile(
+            r"(?i)\b(key|user|login)\s*=\s*['\"]?[^\s,;'\"&]+['\"]?"
         ),
         r"\1=***",
     ),
@@ -571,12 +584,23 @@ def request_json(
                 continue
             raise err from exc
         except urllib.error.URLError as exc:
+            reason = exc.reason
+            reason_errno = getattr(reason, "errno", None)
+            if isinstance(reason, socket.gaierror):
+                # DNS resolution failed before HTTP request was dispatched.
+                request_state = "not_sent"
+            elif isinstance(reason, ConnectionRefusedError) or reason_errno == errno.ECONNREFUSED:
+                # TCP connect refused before HTTP request was dispatched.
+                request_state = "not_sent"
+            else:
+                # Other transport failures are ambiguous; keep legacy classification.
+                request_state = "sent"
             err = ProviderError(
                 "provider_unavailable",
-                redact(f"provider network error: {exc.reason}"),
+                redact(f"provider network error: {reason}"),
                 retryable=True,
                 status=None,
-                request_state="sent",
+                request_state=request_state,
                 stage="provider",
             )
             last_err = err
@@ -591,7 +615,7 @@ def request_json(
                 redact(f"provider timeout: {exc}"),
                 retryable=True,
                 status=None,
-                request_state="sent",
+                request_state="unknown",
                 stage="provider",
             ) from exc
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import time
 from typing import Any
 
 from auth.store import current_owner
@@ -15,6 +17,20 @@ from mcp.validators import validate_tool_input
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "mais-mcp", "version": "0.1.0"}
+
+logger = logging.getLogger(__name__)
+
+
+def _log_call(request_id: Any, action: Any, outcome: str, started: float) -> None:
+    latency_ms = int((time.monotonic() - started) * 1000)
+    logger.info(
+        "mcp.call source=%s action=%s request_id=%s outcome=%s latency_ms=%s",
+        "mcp.protocol",
+        action,
+        request_id,
+        outcome,
+        latency_ms,
+    )
 
 
 def ok(request_id: Any, result: dict) -> dict:
@@ -117,15 +133,27 @@ def dispatch(payload: Any, owner: str | None = None) -> dict | None:
         return ok(request_id, {"tools": TOOL_DEFINITIONS})
 
     if method == "tools/call":
+        tool_name = params.get("name") if isinstance(params, dict) else "unknown"
+        started = time.monotonic()
         try:
-            return ok(request_id, _call_tool(params, owner=owner))
+            result = ok(request_id, _call_tool(params, owner=owner))
+            _log_call(request_id, tool_name, "ok", started)
+            return result
         except ToolError as exc:
-            tool_name = params.get("name") if isinstance(params, dict) else "unknown"
+            _log_call(request_id, tool_name, f"tool_error:{exc.code}", started)
             return ok(request_id, _tool_error_result(exc, tool_name))
         except AuthError:
+            _log_call(request_id, tool_name, "auth_error", started)
             return rpc_error(request_id, -32001, "Unauthorized")
         except Exception:
-            # Внутренние детали и токены наружу не отдаём.
+            logger.exception(
+                "mcp.call source=%s action=%s request_id=%s outcome=%s latency_ms=%s",
+                "mcp.protocol",
+                tool_name,
+                request_id,
+                "internal_error",
+                int((time.monotonic() - started) * 1000),
+            )
             return rpc_error(request_id, -32603, "Internal error")
 
     if method in ("resources/list", "prompts/list"):

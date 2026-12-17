@@ -80,7 +80,8 @@ class RequestJsonRetryTest(unittest.TestCase):
         err = caught.exception
         self.assertEqual(err.code, "provider_unavailable")
         self.assertTrue(err.retryable)
-        self.assertEqual(err.request_state, "sent")
+        # Timeout is ambiguous (request may have been sent). A13/T-1.5 classifies as unknown.
+        self.assertEqual(err.request_state, "unknown")
         self.assertEqual(err.stage, "provider")
 
     def test_502_502_200_on_read_succeeds_on_third_attempt(self):

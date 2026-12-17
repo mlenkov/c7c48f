@@ -1841,3 +1841,9 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 
 **Решение:** `prepare()` при повторе `idempotency_key` сравнивает `summary_hash` нового плана с существующим intent в той же `BEGIN IMMEDIATE` транзакции. Несовпадение (другой input/connection_id) → `ToolError conflict` ("idempotency key reused with different payload"), старый intent не возвращается. Совпадение → идемпотентный reuse (`created=False`) как раньше.
 **Без миграции:** переиспользован существующий `intents.summary_hash` (покрывает action/connection/input).
+
+## A13 observability + requestState accuracy (T-1.5, 2026-12-17)
+
+**Решение:** `mcp.protocol.dispatch` логирует неожиданные исключения через `logger.exception` со stack + структурными полями (`source`, `action`, `request_id`, `outcome`, `latency_ms`, без секретов/аргументов); ответ клиенту остаётся `-32603 Internal error` без утечки деталей. `providers.yandex.common.redact()` маскирует credential query-параметры (`key`, `user`, `login`, `token`, `api_key`, `secret`, `password` и др.) в URL/ошибках. Классификация transport-ошибок: `gaierror`/`ECONNREFUSED` до отправки => `requestState=not_sent`; `timeout` (исход неоднозначен, после отправки) => `requestState=unknown`; прочие `URLError` сохраняют прежнюю классификацию (`sent`) как неоднозначные.
+**Evidence:** `tests/test_observability.py`, `tests/test_redact_secrets.py` (красные на parent `origin/main`/d066e16, зелёные на head); полный unit suite зелёный.
+**WP-2:** WP-2 перенесёт protocol-логирование в SDK middleware, providers redact/requestState сохраняется.
