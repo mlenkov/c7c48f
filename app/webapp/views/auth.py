@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import os
 import secrets
+import time
 from urllib.parse import urlparse
 
 from flask import (Blueprint, current_app, make_response, redirect, render_template, request,
@@ -17,7 +18,67 @@ from auth.secrets import SecretStore, generate_key
 from storage import app_config
 from webapp.security import current_owner
 
+try:
+    from mcp.audit import log_event as _audit_log_event
+except Exception:  # pragma: no cover - audit must not break login
+    _audit_log_event = None
+
 bp = Blueprint("auth", __name__)
+
+_LOGIN_THROTTLE_LIMIT = 5
+_LOGIN_THROTTLE_WINDOW = 60.0
+_LOGIN_THROTTLE_MAX_BACKOFF = 900.0
+_LOGIN_THROTTLE: dict[tuple[str, str], dict] = {}
+
+
+def _login_throttle_check(key: tuple[str, str]) -> tuple[bool, int]:
+    """Return (allowed, retry_after_seconds).
+
+    Token bucket / sliding window: allow first LIMIT attempts per WINDOW seconds
+    per (IP, login). On overflow, block with exponential backoff.
+    """
+    now = time.monotonic()
+    st = _LOGIN_THROTTLE.get(key)
+    if st is None:
+        st = {"attempts": [], "blocked_until": 0.0, "violations": 0}
+        _LOGIN_THROTTLE[key] = st
+    window_start = now - _LOGIN_THROTTLE_WINDOW
+    st["attempts"] = [t for t in st["attempts"] if t > window_start]
+    if st["blocked_until"] > now:
+        return False, max(1, int(st["blocked_until"] - now + 0.999))
+    if len(st["attempts"]) >= _LOGIN_THROTTLE_LIMIT:
+        st["violations"] = int(st.get("violations", 0)) + 1
+        backoff = min(
+            _LOGIN_THROTTLE_WINDOW * (2 ** (st["violations"] - 1)),
+            _LOGIN_THROTTLE_MAX_BACKOFF,
+        )
+        st["blocked_until"] = now + backoff
+        st["attempts"] = []  # reset window after lockout is issued
+        return False, max(1, int(backoff + 0.999))
+    st["attempts"].append(now)
+    if len(_LOGIN_THROTTLE) > 10000:
+        _prune_login_throttle(now)
+    return True, 0
+
+
+def _prune_login_throttle(now: float) -> None:
+    stale = []
+    for k, st in _LOGIN_THROTTLE.items():
+        attempts = [t for t in st.get("attempts", []) if t > now - _LOGIN_THROTTLE_WINDOW]
+        blocked = float(st.get("blocked_until", 0.0))
+        if not attempts and blocked <= now:
+            stale.append(k)
+        else:
+            st["attempts"] = attempts
+    for k in stale:
+        _LOGIN_THROTTLE.pop(k, None)
+
+
+def _login_client_ip(req) -> str:
+    # Do not trust X-Forwarded-For by default (spoofable). remote_addr is the
+    # stable peer address seen by the app; deployments behind a trusted proxy
+    # should normalize remote_addr at the proxy layer.
+    return (req.remote_addr or "unknown").strip() or "unknown"
 
 LOGIN_COOKIE = "mais_login_next"
 SETUP_COOKIE = "mais_setup_ok"
@@ -139,6 +200,32 @@ def login_password():
     next_url = _clean_next(request.form.get("next") or request.args.get("next"))
     login = (request.form.get("login") or "").strip()
     password = request.form.get("password") or ""
+    ip = _login_client_ip(request)
+    login_norm = login.lower()
+    allowed, retry_after = _login_throttle_check((ip, login_norm))
+    if not allowed:
+        if _audit_log_event is not None:
+            try:
+                _audit_log_event(
+                    "login_throttled",
+                    owner=login_norm,
+                    tool="login_password",
+                    outcome="throttled",
+                    input_data={"ip": ip, "login": login_norm},
+                )
+            except Exception:
+                pass
+        response = make_response(render_template(
+            "public/login.html", next_url=next_url,
+            setup_required=setup_required(),
+            setup_configured=setup_configured(),
+            setup_verified=setup_verified(request) if setup_required() else False,
+            setup_error="Слишком много попыток входа. Попробуйте позже.",
+            show_local=True,
+            yandex_configured=yandex_login_configured(),
+        ), 429)
+        response.headers["Retry-After"] = str(retry_after)
+        return _no_store(response)
     user = user_store.verify_password(login, password)
     if not user:
         return _no_store(make_response(render_template(
