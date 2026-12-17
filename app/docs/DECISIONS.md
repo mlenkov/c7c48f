@@ -1806,3 +1806,15 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 **Evidence:** `tests/test_http_client_retry.py` (red on parent: missing retry/wrapper; green on head), targeted contract tests green (`test_provider_errors`, `test_callibri*`, `test_max_live`, `test_live_transport`). Red log: `/tmp/t41-red-parent.log`.
 
 **Риски/совместимость.** Существующие yandex POST-read call-sites (Direct/Metrica/Wordstat/Disk/Audience) остаются no-retry по умолчанию, чтобы не нарушить non-idempotent контракт; включение точечно — отдельным follow-up при явной маркировке. В провайдерах вне ownership (`xmlriver/live.py`, `yandex/disk.py`, `yandex/wordstat.py`) остаются прямые `urllib.request.urlopen` (pre-existing, не в ownership T-4.1).
+
+## T-1.6a Login throttling / brute-force protection (2026-12-17)
+
+**Решение:** `/login/password` защищён in-memory rate limit per `(IP, normalized_login)` (IP = `request.remote_addr`, XFF не доверяем — spoofable).
+- Лимит: 5 попыток за скользящее окно 60 с (token-bucket/слiding-window эквивалент для этого контура); 6-я попытка в окне => `429 Too Many Requests` + `Retry-After` + `Cache-Control: no-store`.
+- Backoff: экспоненциальный lockout при повторных overflow-нарушениях, `retry_after = min(60 * 2^(violations-1), 900)` секунд (60s, 120s, 240s, ... cap 15 min). Счётчик нарушений хранится в том же in-memory состоянии ключа.
+- Считаются все POST-попытки на endpoint (включая успешные) — предотвращает probing/timing-различия.
+- Аудит: при throttle пишется `audit_events` событие `login_throttled` (owner=normalized login, tool=`login_password`, outcome=`throttled`, `input_data` содержит ip+login для sha256-хэша; сырой пароль/секреты не логируются). Запись через `mcp.audit.log_event` (best-effort, не ломает ответ при ошибке аудита).
+
+**CAPTCHA / email-уведомление:** не реализованы в T-1.6a (deferred). Причина: нет существующего CAPTCHA-провайдера/секретов в owned-контуре и нет email delivery контура в этом PR; минимальная защита (throttle+backoff+audit) закрывает brute-force риск для v1. Следующий шаг при необходимости: CAPTCHA после N lockout-нарушений или уведомление владельцу по email (отдельная задача, потребует секрет/инфра-решение).
+
+**Риски/ограничения:** состояние in-memory (per-process) — сбрасывается при рестарте и не шарится между воркерами; приемлемо как baseline для single-process Waitress, для multi-worker нужен shared store (Redis/DB) отдельной задачей. `remote_addr` за reverse-proxy может быть адресом прокси — корректный per-client IP требует нормализации на proxy-слое.
