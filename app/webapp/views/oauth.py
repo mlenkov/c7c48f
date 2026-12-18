@@ -6,7 +6,7 @@ from flask import Blueprint, redirect, render_template, request, session
 
 from auth import oauth_apps, yandex_provider
 from auth.users import normalize_login
-from mcp.audit import log_event
+from mais_mcp.audit import log_event
 from storage import cabinet as store
 from webapp.security import current_owner, login_redirect
 

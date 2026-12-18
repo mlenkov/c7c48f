@@ -44,7 +44,7 @@ OpenCode (stdio, локально на хабе):
 
 ```bash
 cd /srv/mais/mcp/app
-opencode mcp add mais-mcp -- python3 -m mcp
+opencode mcp add mais-mcp -- python3 -m mais_mcp
 ```
 
 Inspector:

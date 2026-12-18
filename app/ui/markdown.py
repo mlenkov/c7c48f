@@ -113,7 +113,7 @@ def _page_body(path: str, owner: str | None, integrations: list[dict], actions: 
             _header("Подключения агентов")
             + f"Codex: `[mcp_servers.\"mais-mcp\"]` с URL `{BASE()}/mcp`.\n"
             + "Claude Code: `claude mcp add --transport http ...`.\n"
-            + "OpenCode: `opencode mcp add mais-mcp -- python3 -m mcp`.\n"
+            + "OpenCode: `opencode mcp add mais-mcp -- python3 -m mais_mcp`.\n"
         )
     if path == "/catalog":
         lines = [_header("Каталог действий")]

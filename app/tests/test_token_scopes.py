@@ -7,8 +7,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from auth import api_tokens
-from mcp.errors import ToolError
-from mcp.handlers import execute_action
+from mais_mcp.errors import ToolError
+from mais_mcp.handlers import execute_action
 from storage import cabinet, db
 from tests.db_isolation import TemporaryDatabaseTest
 

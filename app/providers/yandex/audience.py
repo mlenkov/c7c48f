@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import ProviderError, request_json
 
 BASE = "https://api-audience.yandex.ru"

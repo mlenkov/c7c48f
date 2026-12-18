@@ -7,7 +7,7 @@ import unittest
 
 from auth.store import STORE
 from catalog import loader
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 
 ACTION_ARGS = {

@@ -384,7 +384,7 @@ class HandlerRoutingLiveTest(unittest.TestCase):
     }
 
     def test_official_action_uses_cloud_even_when_xmlriver_selected(self):
-        from mcp.handlers import call_provider
+        from mais_mcp.handlers import call_provider
 
         with patch.dict(
             os.environ,
@@ -404,8 +404,8 @@ class HandlerRoutingLiveTest(unittest.TestCase):
         self.assertEqual(out["evidence"]["locator"], "wordstat.dynamics.get")
 
     def test_handler_preserves_provider_unsupported_for_semantics(self):
-        from mcp.errors import ToolError
-        from mcp.handlers import call_provider
+        from mais_mcp.errors import ToolError
+        from mais_mcp.handlers import call_provider
 
         action = {
             "source": "wordstat",

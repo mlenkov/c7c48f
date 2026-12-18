@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import auth.users as users
 from auth.store import STORE
-from mcp.handlers import list_integrations
+from mais_mcp.handlers import list_integrations
 
 
 class UsersTest(unittest.TestCase):

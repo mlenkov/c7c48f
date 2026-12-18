@@ -21,9 +21,9 @@ from jinja2 import StrictUndefined
 from auth.secrets import generate_key
 from auth.store import STORE
 from billing import service as billing_service
-from mcp import audit as audit_module
-from mcp import protocol
-from mcp import telemetry_health
+from mais_mcp import audit as audit_module
+from mais_mcp import protocol
+from mais_mcp import telemetry_health
 from storage import cabinet as store
 from storage import writer as telemetry_writer
 from tests.db_isolation import TemporaryDatabaseTest
@@ -118,7 +118,7 @@ class TelemetryHealthTest(TemporaryDatabaseTest, unittest.TestCase):
             raise sqlite3.OperationalError("usage write failed")
 
         with patch.object(billing_service, "build_usage_write", return_value=broken):
-            with self.assertLogs("mcp.handlers", level="ERROR") as logs:
+            with self.assertLogs("mais_mcp.handlers", level="ERROR") as logs:
                 result = self.execute_read(ACTION_READ)
 
         self.assertNotIn("error", result)
@@ -144,7 +144,7 @@ class TelemetryHealthTest(TemporaryDatabaseTest, unittest.TestCase):
             raise sqlite3.OperationalError("audit write failed")
 
         with patch.object(audit_module, "build_event_write", return_value=broken):
-            with self.assertLogs("mcp.handlers", level="ERROR"):
+            with self.assertLogs("mais_mcp.handlers", level="ERROR"):
                 result = self.execute_read(ACTION_READ)
 
         self.assertNotIn("error", result)

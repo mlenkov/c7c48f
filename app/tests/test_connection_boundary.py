@@ -13,9 +13,9 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from mcp import protocol
-from mcp.errors import ToolError
-from mcp.handlers import call_provider
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError
+from mais_mcp.handlers import call_provider
 from providers.base import ConnectionContext
 from providers.yandex.live import ACTIVE_TOKEN_REF
 from storage import db
@@ -102,7 +102,7 @@ class ConnectionBoundaryTest(TemporaryDatabaseTest, unittest.TestCase):
             with self.subTest(action_id=action_id):
                 self.call("get_action_knowledge", {"action_id": action_id})
                 http_patch, token_patch = NO_NETWORK
-                with patch("mcp.handlers.call_provider") as provider, \
+                with patch("mais_mcp.handlers.call_provider") as provider, \
                         http_patch as http, token_patch as token:
                     out = self.call(
                         "execute_action",
@@ -119,7 +119,7 @@ class ConnectionBoundaryTest(TemporaryDatabaseTest, unittest.TestCase):
 
     def test_omitted_connection_is_rejected_like_null(self):
         self.call("get_action_knowledge", {"action_id": "metrica.counters.list"})
-        with patch("mcp.handlers.call_provider") as provider:
+        with patch("mais_mcp.handlers.call_provider") as provider:
             out = self.call(
                 "execute_action",
                 {"action_id": "metrica.counters.list", "mode": "read", "input": {}},
@@ -143,7 +143,7 @@ class ConnectionBoundaryTest(TemporaryDatabaseTest, unittest.TestCase):
     def test_null_connection_is_rejected_for_prepare_and_status(self):
         action_id = "direct.campaigns.budget.set"
         self.call("get_action_knowledge", {"action_id": action_id})
-        with patch("mcp.handlers.call_provider") as provider:
+        with patch("mais_mcp.handlers.call_provider") as provider:
             prepared = self.call(
                 "execute_action",
                 {"action_id": action_id, "connection_id": None, "mode": "prepare",
@@ -340,7 +340,7 @@ class IntentConnectionBindingTest(TemporaryDatabaseTest, unittest.TestCase):
         self.call("get_action_knowledge", {"action_id": "direct.campaigns.budget.set"})
         prepared = self.prepare(self.first)
         self.assertNotIn("error", prepared)
-        with patch("mcp.handlers.call_provider") as provider:
+        with patch("mais_mcp.handlers.call_provider") as provider:
             executed = self.call(
                 "execute_action",
                 {

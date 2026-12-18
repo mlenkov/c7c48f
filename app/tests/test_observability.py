@@ -9,7 +9,7 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from mcp import protocol
+from mais_mcp import protocol
 
 
 class ProtocolObservabilityTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class ProtocolObservabilityTest(unittest.TestCase):
             "params": {"name": "list_integrations", "arguments": {}},
         }
         with patch.dict(protocol.HANDLERS, {"list_integrations": boom}):
-            with self.assertLogs("mcp.protocol", level="ERROR") as logs:
+            with self.assertLogs("mais_mcp.protocol", level="ERROR") as logs:
                 response = protocol.dispatch(payload, owner="demo-owner")
 
         # Contract preserved: generic internal error, no leak.

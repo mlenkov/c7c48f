@@ -1,0 +1,35 @@
+[Unit]
+Description=MAIS MCP HTTP (JSON-RPC over uvicorn)
+Documentation=file:///srv/mais/mcp/app/README.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+Environment=MAIS_MCP_WRITE_ENABLED=false
+ExecStartPre=/usr/bin/install -d -m 700 /srv/data/mcp/runs /srv/mais/mcp/secrets
+ExecStartPre=/srv/mais/mcp/venv/bin/python -m mais_mcp.storage.migrate
+ExecStartPre=/bin/rm -f /var/run/mais-mcp.sock
+ExecStart=/srv/mais/mcp/venv/bin/uvicorn mais_mcp.http:app --uds /var/run/mais-mcp.sock --workers 1
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+MemoryMax=512M
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/srv/data/mcp/runs /srv/mais/mcp/secrets /var/run
+UMask=0007
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

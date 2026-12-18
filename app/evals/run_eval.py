@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from auth.store import STORE
-from mcp import protocol
+from mais_mcp import protocol
 from reports import scenarios
 
 ROOT = Path(__file__).resolve().parent

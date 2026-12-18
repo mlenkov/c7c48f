@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import unittest
 
-from mcp import protocol
+from mais_mcp import protocol
 from reports import scenarios
 from tests.db_isolation import TemporaryDatabaseTest
 

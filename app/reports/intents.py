@@ -9,7 +9,7 @@ import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from mcp.errors import conflict, intent_expired, intent_not_found, invalid_confirmation, invalid_state
+from mais_mcp.errors import conflict, intent_expired, intent_not_found, invalid_confirmation, invalid_state
 from storage import db
 
 DEFAULT_INTENT_TTL_SECONDS = 1800

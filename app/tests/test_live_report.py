@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from mcp.errors import ToolError
+from mais_mcp.errors import ToolError
 from reports import health, live_report
 
 INTEGRATIONS = {"integrations": [

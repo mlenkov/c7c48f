@@ -18,7 +18,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from mcp.errors import invalid_input
+from mais_mcp.errors import invalid_input
 from storage import db
 
 # Анти-abuse: один владелец не может держать больше 20 действующих токенов.

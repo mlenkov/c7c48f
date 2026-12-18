@@ -23,7 +23,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from auth.store import STORE
-from mcp.handlers import execute_action as handler_execute
+from mais_mcp.handlers import execute_action as handler_execute
 
 DEMO_COUNTER = 12345678
 DEMO_GOAL_ID = 258951409

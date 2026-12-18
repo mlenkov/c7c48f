@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from auth.secrets import SecretStore
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import (
     ProviderUnavailable,
     redact,

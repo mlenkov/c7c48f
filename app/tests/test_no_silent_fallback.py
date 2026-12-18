@@ -14,7 +14,7 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 
 CONNECTION_ID = "3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071"

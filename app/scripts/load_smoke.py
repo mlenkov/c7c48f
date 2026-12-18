@@ -32,7 +32,7 @@ if str(ROOT) not in sys.path:
 
 from auth.secrets import generate_key  # noqa: E402
 from auth.store import STORE  # noqa: E402
-from mcp import handlers, protocol, ratelimit  # noqa: E402
+from mais_mcp import handlers, protocol, ratelimit  # noqa: E402
 from storage import cabinet  # noqa: E402
 from storage import db as db_module  # noqa: E402
 from storage import writer as telemetry_writer  # noqa: E402

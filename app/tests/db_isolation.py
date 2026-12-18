@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from mcp.ratelimit import LIMITER
+from mais_mcp.ratelimit import LIMITER
 
 
 class TemporaryDatabaseTest:

@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import DEFAULT_TIMEOUT, ProviderError, map_http_error, redact
 
 DEFAULT_BASE = "https://ads.vk.com/api/v2"

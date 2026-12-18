@@ -11,12 +11,12 @@ import uuid
 from typing import Any
 
 from auth.store import current_owner
-from mcp import evidence
-from mcp.errors import AuthError, ToolError, invalid_input, tool_not_found
-from mcp.handlers import HANDLERS, reject_extra_usage
-from mcp.ratelimit import LIMITER
-from mcp.tools import TOOL_DEFINITIONS, TOOLS_BY_NAME
-from mcp.validators import validate_tool_input
+from mais_mcp import evidence
+from mais_mcp.errors import AuthError, ToolError, invalid_input, tool_not_found
+from mais_mcp.handlers import HANDLERS, reject_extra_usage
+from mais_mcp.ratelimit import LIMITER
+from mais_mcp.tools import TOOL_DEFINITIONS, TOOLS_BY_NAME
+from mais_mcp.validators import validate_tool_input
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "mais-mcp", "version": "0.1.0"}
@@ -86,7 +86,7 @@ class _Metrics:
             for (tool, source, outcome), value in sorted(self.requests_total.items()):
                 lines.append(f'mcp_requests_total{{tool="{_esc(tool)}",source="{_esc(source)}",outcome="{_esc(outcome)}"}} {value}')
             if not self.requests_total:
-                lines.append('mcp_requests_total{tool="none",source="mcp.protocol",outcome="none"} 0')
+                lines.append('mcp_requests_total{tool="none",source="mais_mcp.protocol",outcome="none"} 0')
 
             emit_help_type("mcp_request_latency_ms_sum", "counter", "Total MCP request latency in milliseconds")
             emit_help_type("mcp_request_latency_ms_count", "counter", "Total MCP request count for latency")
@@ -94,8 +94,8 @@ class _Metrics:
                 lines.append(f'mcp_request_latency_ms_sum{{tool="{_esc(tool)}",source="{_esc(source)}"}} {value}')
                 lines.append(f'mcp_request_latency_ms_count{{tool="{_esc(tool)}",source="{_esc(source)}"}} {self.request_latency_ms_count.get((tool, source), 0)}')
             if not self.request_latency_ms_sum:
-                lines.append('mcp_request_latency_ms_sum{tool="none",source="mcp.protocol"} 0')
-                lines.append('mcp_request_latency_ms_count{tool="none",source="mcp.protocol"} 0')
+                lines.append('mcp_request_latency_ms_sum{tool="none",source="mais_mcp.protocol"} 0')
+                lines.append('mcp_request_latency_ms_count{tool="none",source="mais_mcp.protocol"} 0')
 
             emit_help_type("mcp_provider_errors_total", "counter", "Total provider errors")
             for (source, code), value in sorted(self.provider_errors_total.items()):
@@ -132,7 +132,7 @@ def _log_call(request_id: Any, action: Any, outcome: str, started: float) -> Non
     rid = get_request_id() or str(request_id)
     payload = {
         "event": "mcp.call",
-        "source": "mcp.protocol",
+        "source": "mais_mcp.protocol",
         "action": action,
         "request_id": request_id,
         "correlation_id": rid,
@@ -142,7 +142,7 @@ def _log_call(request_id: Any, action: Any, outcome: str, started: float) -> Non
         "legacy": f"source=mcp.protocol action={action} request_id={request_id} outcome={outcome} latency_ms={latency_ms}",
     }
     logger.info(json.dumps(payload, ensure_ascii=False, sort_keys=True))
-    METRICS.observe_request(tool=str(action), source="mcp.protocol", outcome=outcome, latency_ms=latency_ms)
+    METRICS.observe_request(tool=str(action), source="mais_mcp.protocol", outcome=outcome, latency_ms=latency_ms)
 
 
 def ok(request_id: Any, result: dict) -> dict:
@@ -282,7 +282,7 @@ def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = N
                 json.dumps(
                     {
                         "event": "mcp.call",
-                        "source": "mcp.protocol",
+                        "source": "mais_mcp.protocol",
                         "action": tool_name,
                         "request_id": rpc_id,
                         "correlation_id": rid,
@@ -294,7 +294,7 @@ def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = N
                     sort_keys=True,
                 )
             )
-            METRICS.observe_request(tool=str(tool_name), source="mcp.protocol", outcome=outcome, latency_ms=int((time.monotonic() - started) * 1000))
+            METRICS.observe_request(tool=str(tool_name), source="mais_mcp.protocol", outcome=outcome, latency_ms=int((time.monotonic() - started) * 1000))
             return rpc_error(rpc_id, -32603, "Internal error")
 
     if method in ("resources/list", "prompts/list"):

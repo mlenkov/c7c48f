@@ -6,14 +6,14 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from mcp import evidence
+from mais_mcp import evidence
 
 
 class EvidenceTimestampTest(unittest.TestCase):
     def test_make_uses_call_time_not_frozen_constant(self):
         t1 = datetime(2026, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
         t2 = datetime(2026, 1, 1, 10, 0, 5, tzinfo=timezone.utc)
-        with patch("mcp.evidence.datetime") as dt:
+        with patch("mais_mcp.evidence.datetime") as dt:
             dt.now.side_effect = [t1, t2]
             dt.side_effect = lambda *a, **kw: datetime(*a, **kw)
             a = evidence.make("local://x", "loc:a")
@@ -29,7 +29,7 @@ class EvidenceTimestampTest(unittest.TestCase):
 
     def test_local_fixture_uses_call_time(self):
         t = datetime(2026, 6, 1, 12, 30, 0, tzinfo=timezone.utc)
-        with patch("mcp.evidence.datetime") as dt:
+        with patch("mais_mcp.evidence.datetime") as dt:
             dt.now.return_value = t
             dt.side_effect = lambda *a, **kw: datetime(*a, **kw)
             out = evidence.local_fixture("loc:fixture")

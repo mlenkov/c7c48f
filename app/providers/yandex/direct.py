@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 import uuid
 
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import ProviderError, direct_base, redact, request_json
 
 EVIDENCE_SOURCE = "live://yandex-direct"

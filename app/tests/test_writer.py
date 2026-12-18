@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 from billing import service as billing_service
 from billing.service import record_usage
-from mcp import audit as audit_module
+from mais_mcp import audit as audit_module
 from storage import db
 from storage import writer as telemetry_writer
 from storage.writer import Writer

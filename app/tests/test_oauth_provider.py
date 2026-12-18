@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 from auth import oauth_apps, yandex_provider
 from auth.secrets import SecretStore, generate_key
 from auth.store import STORE
-from mcp.errors import ToolError
+from mais_mcp.errors import ToolError
 from storage import cabinet, db
 from tests.db_isolation import TemporaryDatabaseTest
 from webapp import create_app

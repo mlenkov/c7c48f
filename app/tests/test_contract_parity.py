@@ -10,9 +10,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from mcp import protocol
-from mcp.errors import ToolError
-from mcp.handlers import decode_cursor, encode_cursor
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError
+from mais_mcp.handlers import decode_cursor, encode_cursor
 
 
 def _iso(value: datetime) -> str:
@@ -342,7 +342,7 @@ class TokenVerificationTest(_DbTestCase):
 
 class SchemaParityTest(unittest.TestCase):
     def test_output_schemas_expose_partial_and_cursor(self):
-        from mcp.tools import TOOLS_BY_NAME
+        from mais_mcp.tools import TOOLS_BY_NAME
 
         for name in ("list_integrations", "search_actions"):
             schema = TOOLS_BY_NAME[name]["outputSchema"]

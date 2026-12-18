@@ -77,7 +77,7 @@ class CatalogSourceOfTruthTests(unittest.TestCase):
     def test_handlers_has_no_source_hardcode_dispatch(self):
         # Canary: new integration must not require handlers edits.
         # Mutation "add if source=='new' in handlers" fails this test.
-        handlers_src = Path(__file__).resolve().parents[1].joinpath("mcp/handlers.py").read_text(encoding="utf-8")
+        handlers_src = Path(__file__).resolve().parents[1].joinpath("mais_mcp/handlers.py").read_text(encoding="utf-8")
         forbidden = [
             'source in ("direct", "metrica", "max")',
             "source in ('direct', 'metrica', 'max')",
@@ -95,7 +95,7 @@ class CatalogSourceOfTruthTests(unittest.TestCase):
         # New integration added only via catalog + adapter, 0 handlers edits.
         # We simulate by loading actions from a temp catalog containing a fake
         # integration card and calling fixture dispatch.
-        from mcp import handlers
+        from mais_mcp import handlers
 
         with tempfile.TemporaryDirectory() as td:
             actions_dir = Path(td) / "actions"
@@ -138,7 +138,7 @@ class CatalogSourceOfTruthTests(unittest.TestCase):
 class UnifiedDispatchTests(unittest.TestCase):
     def test_live_dispatch_uses_provider_read_for_existing_sources(self):
         # Regression: live dispatch goes through Provider.read(action_id,args,context).
-        from mcp import handlers
+        from mais_mcp import handlers
         from providers.base import ConnectionContext
 
         calls = []
@@ -166,7 +166,7 @@ class UnifiedDispatchTests(unittest.TestCase):
 
     def test_live_dispatch_works_for_all_registered_sources(self):
         # Regression: every catalog source with a backend is dispatchable via Provider.read.
-        from mcp import handlers
+        from mais_mcp import handlers
         from providers import registry
         from providers.base import ConnectionContext
 

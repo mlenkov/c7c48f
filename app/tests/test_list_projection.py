@@ -127,7 +127,7 @@ class CabinetProjectionTest(_ProjectionAssertions, TemporaryDatabaseTest, unitte
         self.assertEqual(cabinet.project(OWNER, project_id)["context_md"], PROJECT_CONTEXT)
 
     def test_owner_context_does_not_read_project_bodies(self):
-        from mcp.handlers import _owner_context
+        from mais_mcp.handlers import _owner_context
 
         connection_id = self._connection()
         cabinet.create_project(OWNER, "Клиника", "Стоматология", PROJECT_CONTEXT,

@@ -1,0 +1,35 @@
+[Unit]
+Description=MAIS MCP Flask UI/API (Waitress)
+Documentation=file:///srv/mais/mcp/app/README.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=mais
+Group=mais
+WorkingDirectory=/srv/mais/mcp/app
+EnvironmentFile=-/etc/mais/mcp.env
+Environment=MAIS_MCP_COOKIE_SECURE=1
+Environment=MAIS_MCP_WRITE_ENABLED=false
+ExecStartPre=/usr/bin/install -d -m 700 /srv/data/mcp/runs /srv/mais/mcp/secrets
+ExecStartPre=/srv/mais/mcp/venv/bin/python -m mais_mcp.storage.migrate
+ExecStart=/srv/mais/mcp/venv/bin/waitress-serve --host 127.0.0.1 --port 8080 --threads 16 app:app
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+MemoryMax=512M
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/srv/data/mcp/runs /srv/mais/mcp/secrets
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

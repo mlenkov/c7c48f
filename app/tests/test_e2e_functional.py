@@ -29,8 +29,8 @@ from auth import api_tokens, oauth_apps
 from auth import users as user_store
 from auth import yandex_provider
 from auth.secrets import SecretStore, generate_key
-from mcp import protocol
-from mcp.ratelimit import LIMITER
+from mais_mcp import protocol
+from mais_mcp.ratelimit import LIMITER
 from storage import cabinet, db
 from webapp import create_app
 from webapp.config import Config
@@ -474,7 +474,7 @@ class E2EFunctionalTest(unittest.TestCase):
         self._knowledge(DIRECT_ACTION)
 
         provider = MagicMock(side_effect=AssertionError("provider must not be called"))
-        with patch.dict("mcp.handlers.METHODS", {"campaigns_list": provider}):
+        with patch.dict("mais_mcp.handlers.METHODS", {"campaigns_list": provider}):
             result = self._execute(DIRECT_ACTION, other_id, {"FieldNames": ["Id"]})
 
         self.assertEqual(self._error_code(result), "forbidden")
@@ -515,7 +515,7 @@ class E2EFunctionalTest(unittest.TestCase):
                 provider = MagicMock(
                     side_effect=AssertionError("provider must not be called")
                 )
-                with patch.dict("mcp.handlers.METHODS",
+                with patch.dict("mais_mcp.handlers.METHODS",
                                 {"campaigns_list": provider}):
                     forbidden = self._execute(
                         DIRECT_ACTION,

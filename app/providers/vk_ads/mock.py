@@ -6,7 +6,7 @@ read-only responses with local-mock evidence.
 
 from __future__ import annotations
 
-from mcp import evidence
+from mais_mcp import evidence
 
 SOURCE = "local://providers/vk_ads/mock"
 

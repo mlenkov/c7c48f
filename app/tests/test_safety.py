@@ -10,7 +10,7 @@ from pathlib import Path
 
 from auth.secrets import SecretStore, generate_key
 from auth.store import STORE as CONNECTIONS
-from mcp import protocol
+from mais_mcp import protocol
 from reports.intents import canonical_plan, summary_hash
 from tests.db_isolation import TemporaryDatabaseTest
 

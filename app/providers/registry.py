@@ -86,7 +86,7 @@ def dispatch_live(
 
     if is_xmlriver:
         if wordstat_backend != "xmlriver":
-            from mcp.errors import provider_unavailable
+            from mais_mcp.errors import provider_unavailable
 
             raise provider_unavailable(
                 "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
@@ -98,7 +98,7 @@ def dispatch_live(
         impl = backend_for(source)
 
     if not hasattr(impl, "read"):
-        from mcp.errors import provider_unavailable
+        from mais_mcp.errors import provider_unavailable
 
         raise provider_unavailable("Provider method is not registered.")
     return impl.read(action_id, arguments, context=context)
