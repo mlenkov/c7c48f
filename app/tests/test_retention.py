@@ -26,6 +26,7 @@ from tests.test_jobs import FakeClock, FedEvent
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
 GROUPS = (
     "oauth_states",
+    "oauth_codes",
     "pending_callibri",
     "knowledge_grants",
     "idempotency",
@@ -33,6 +34,7 @@ GROUPS = (
     "audit_events",
     "usage_events",
     "notifications",
+    "agent_tokens",
 )
 
 
@@ -148,6 +150,14 @@ class RetentionTestCase(TemporaryDatabaseTest, unittest.TestCase):
     def seed_old_and_fresh(self, moment: datetime = NOW) -> None:
         self.oauth_state("old-state", ago(minutes=16, moment=moment))
         self.oauth_state("fresh-state", ago(minutes=1, moment=moment))
+        db.execute(
+            "INSERT INTO oauth_codes(code_hash,owner,created_at) VALUES(?,?,?)",
+            ("old-code", "owner", ago(minutes=16, moment=moment)),
+        )
+        db.execute(
+            "INSERT INTO oauth_codes(code_hash,owner,created_at) VALUES(?,?,?)",
+            ("fresh-code", "owner", ago(minutes=1, moment=moment)),
+        )
         self.pending("callibri-old", ago(minutes=61, moment=moment))
         self.pending("callibri-fresh", ago(minutes=1, moment=moment))
         self.grant("old.action", ago(minutes=1, moment=moment))
@@ -169,6 +179,16 @@ class RetentionTestCase(TemporaryDatabaseTest, unittest.TestCase):
         self.usage(ago(days=1, moment=moment))
         self.notification(ago(days=100, moment=moment), ago(days=100, moment=moment))
         self.notification(ago(days=1, moment=moment), ago(days=1, moment=moment))
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("old-token", "owner", "old", "p", "hold", ago(days=120, moment=moment), ago(days=100, moment=moment), None, "read_only"),
+        )
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("fresh-token", "owner", "fresh", "p", "hfresh", ago(days=1, moment=moment), ahead(days=10, moment=moment), None, "read_only"),
+        )
 
     # ------------------------------------------------------------------ TTL
 
@@ -356,6 +376,56 @@ class RetentionTestCase(TemporaryDatabaseTest, unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(buffer.getvalue()), {key: 1 for key in GROUPS})
         self.assertEqual({table: self.count(table) for table in GROUPS}, before)
+
+    # ------------------------------------------------------ T-1.2-retention-full
+
+    def test_oauth_codes_pruned_by_ttl(self):
+        old = ago(minutes=16)
+        fresh = ago(minutes=1)
+        db.execute(
+            "INSERT INTO oauth_codes(code_hash,owner,created_at) VALUES(?,?,?)",
+            ("old-code", "owner", old),
+        )
+        db.execute(
+            "INSERT INTO oauth_codes(code_hash,owner,created_at) VALUES(?,?,?)",
+            ("fresh-code", "owner", fresh),
+        )
+
+        counts = retention.prune(now=NOW)
+
+        self.assertEqual(counts["oauth_codes"], 1)
+        self.assertIsNone(db.query_one("SELECT 1 FROM oauth_codes WHERE code_hash='old-code'"))
+        self.assertIsNotNone(db.query_one("SELECT 1 FROM oauth_codes WHERE code_hash='fresh-code'"))
+
+    def test_agent_tokens_revoked_and_expired_pruned(self):
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("old-revoked", "owner", "r", "p", "h1", ago(days=120), ahead(days=10), ago(days=100), "read_only"),
+        )
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("old-expired", "owner", "e", "p", "h2", ago(days=120), ago(days=100), None, "read_only"),
+        )
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("active", "owner", "a", "p", "h3", ago(days=1), ahead(days=10), None, "read_only"),
+        )
+        db.execute(
+            "INSERT INTO agent_tokens(token_id,owner,name,prefix,token_hash,created_at,expires_at,revoked_at,scope)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            ("fresh-revoked", "owner", "fr", "p", "h4", ago(days=10), ahead(days=10), ago(days=1), "read_only"),
+        )
+
+        counts = retention.prune(now=NOW)
+
+        self.assertEqual(counts["agent_tokens"], 2)
+        self.assertIsNone(db.query_one("SELECT 1 FROM agent_tokens WHERE token_id='old-revoked'"))
+        self.assertIsNone(db.query_one("SELECT 1 FROM agent_tokens WHERE token_id='old-expired'"))
+        self.assertIsNotNone(db.query_one("SELECT 1 FROM agent_tokens WHERE token_id='active'"))
+        self.assertIsNotNone(db.query_one("SELECT 1 FROM agent_tokens WHERE token_id='fresh-revoked'"))
 
 
 if __name__ == "__main__":

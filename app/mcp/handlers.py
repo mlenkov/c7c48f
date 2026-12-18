@@ -257,8 +257,11 @@ def list_integrations(params: dict, ctx: dict) -> dict:
 
 def search_actions(params: dict, ctx: dict) -> dict:
     filters = {str(tag).strip().lower() for tag in (params.get("tags") or []) if str(tag).strip()}
+    xmlriver_enabled = os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") == "xmlriver"
     actions = []
     for action_id, data in list(loader.load_actions().items()):
+        if action_id.startswith("wordstat.xmlriver.") and not xmlriver_enabled:
+            continue
         if params.get("integration_id") and data.get("source") != params["integration_id"]:
             continue
         tags = data.get("tags", [data.get("source", "yandex")])

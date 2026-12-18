@@ -38,7 +38,8 @@ class UsersTest(unittest.TestCase):
             for suffix in ("", "-wal", "-shm"):
                 Path("/tmp/opencode/test-users-scope.sqlite3" + suffix).unlink(missing_ok=True)
             from storage import db
-            db.reset_pool(); db.reset_busy_retries()
+            db.reset_pool()
+            db.reset_busy_retries()
             db.execute("INSERT OR REPLACE INTO connections(connection_id,source,owner,label,account_ref,site_id,token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",
                        ("3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071","direct","demo-owner","Direct","","", "ref-a",0))
             db.execute("INSERT OR REPLACE INTO connections(connection_id,source,owner,label,account_ref,site_id,token_ref,full_access) VALUES(?,?,?,?,?,?,?,?)",

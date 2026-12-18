@@ -43,7 +43,8 @@ line-length = 100
 extend-exclude = ["app/.agents", "app/runs", "app/exports"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E7", "E9", "F"]
+ignore = ["F401", "F841"]
 
 [tool.mypy]
 python_version = "3.11"

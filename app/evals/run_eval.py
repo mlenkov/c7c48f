@@ -88,7 +88,10 @@ def main() -> None:
     passed = 0
     for pair, value in zip(pairs, actual):
         expected = pair.findtext("answer", "").strip()
-        norm = lambda s: s[:-2] if s.endswith(".0") else s
+
+        def norm(s):
+            return s[:-2] if s.endswith(".0") else s
+
         ok = norm(value) == norm(expected)
         passed += ok
         print(("PASS" if ok else "FAIL"), pair.findtext("question", "")[:60], "expected:", expected, "got:", value)
