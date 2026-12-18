@@ -163,9 +163,59 @@ def rpc_error(request_id: Any, code: int, message: str, data: Any = None) -> dic
     return out
 
 
+def summarize_payload(obj: dict, *, is_error: bool = False, limit: int = 500) -> str:
+    """Краткое текстовое резюме (<=limit символов). Полный payload — в structuredContent."""
+    if not isinstance(obj, dict):
+        text = str(obj)
+        return text if len(text) <= limit else text[: limit - 3] + "..."
+    if is_error:
+        err = obj.get("error") if isinstance(obj.get("error"), dict) else {}
+        code = str(err.get("code") or "error")
+        msg = str(err.get("message") or "")
+        tool = obj.get("tool")
+        text = f"error {code}: {msg}"
+        if tool:
+            text += f" (tool={tool})"
+    else:
+        parts: list[str] = ["ok"]
+        # stable, compact hints
+        for key in ("action_id", "mode", "status", "integration_id"):
+            if key in obj and obj[key] is not None:
+                parts.append(f"{key}={obj[key]}")
+        for key, label in (("integrations", "integrations"), ("actions", "actions"), ("items", "items"), ("connections", "connections")):
+            val = obj.get(key)
+            if isinstance(val, list):
+                parts.append(f"{label}={len(val)}")
+        # nested common shapes
+        if isinstance(obj.get("integrations"), list):
+            total_conn = 0
+            for it in obj["integrations"]:
+                if isinstance(it, dict) and isinstance(it.get("connections"), list):
+                    total_conn += len(it["connections"])
+            if total_conn:
+                parts.append(f"total_connections={total_conn}")
+        if obj.get("partial") is True:
+            parts.append("partial=true")
+        if "next_cursor" in obj and obj.get("next_cursor"):
+            parts.append("has_more=true")
+        if "error" in obj and isinstance(obj.get("error"), dict):
+            # defensive: error-shaped payload passed as non-error
+            code = obj["error"].get("code")
+            if code:
+                parts.append(f"error_code={code}")
+        text = " ".join(parts)
+        if len(text) < 40:
+            # add key names for context
+            keys = [k for k in obj.keys() if k not in ("evidence",)]
+            text = " ".join(parts + [f"keys={keys[:12]}"])
+    if len(text) > limit:
+        text = text[: limit - 3] + "..."
+    return text
+
+
 def _text_result(obj: dict, is_error: bool = False) -> dict:
     return {
-        "content": [{"type": "text", "text": json.dumps(obj, ensure_ascii=False, indent=2)}],
+        "content": [{"type": "text", "text": summarize_payload(obj, is_error=is_error)}],
         "structuredContent": obj,
         **({"isError": True} if is_error else {}),
     }

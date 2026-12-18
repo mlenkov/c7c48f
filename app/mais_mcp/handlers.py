@@ -7,6 +7,7 @@ import binascii
 import json
 import logging
 import os
+import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -45,6 +46,38 @@ INTEGRATIONS = tuple(
 
 CONNECTIONS_PAGE_SIZE = 100
 CURSOR_PREFIX = "v1:"
+
+# Параллелизм по источнику: Direct reports — не более 5 одновременных вызовов.
+_SOURCE_SEMAPHORES: dict[str, threading.Semaphore] = {}
+_SOURCE_SEMAPHORES_LOCK = threading.Lock()
+_SOURCE_LIMITS = {
+    "direct:reports": 5,
+}
+
+
+def _source_limit_key(action: dict) -> str:
+    source = str(action.get("source") or "unknown")
+    action_id = str(action.get("action_id") or "")
+    kind = str(action.get("kind") or "")
+    is_report = kind == "report" or ".reports." in action_id or action_id.endswith(".report")
+    if source == "direct" and is_report:
+        return "direct:reports"
+    return source
+
+
+def _acquire_source_slot(action: dict):
+    key = _source_limit_key(action)
+    limit = _SOURCE_LIMITS.get(key)
+    if limit is None:
+        return None
+    with _SOURCE_SEMAPHORES_LOCK:
+        sem = _SOURCE_SEMAPHORES.get(key)
+        if sem is None:
+            sem = threading.Semaphore(limit)
+            _SOURCE_SEMAPHORES[key] = sem
+    sem.acquire()
+    return sem
+
 
 # Источники, у которых нет аккаунта: для них connection_id обязан быть null.
 ACCOUNTLESS_SOURCES = frozenset(
@@ -462,6 +495,7 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
 
     context = ConnectionContext.from_connection(source, connection)
     xmlriver_marks = []
+    source_sem = _acquire_source_slot(action)
     with context.apply():
         try:
             if not use_live:
@@ -527,6 +561,8 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
         finally:
             for mark in xmlriver_marks:
                 mark.var.reset(mark)
+            if source_sem is not None:
+                source_sem.release()
 
 
 MSK = ZoneInfo("Europe/Moscow")

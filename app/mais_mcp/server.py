@@ -7,6 +7,7 @@ handlers so structuredContent stays byte-compatible.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -18,10 +19,12 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.context import ServerRequestContext
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import CallToolResult, TextContent
 
 from auth.api_tokens import verify_info as verify_api_token_info
 from mais_mcp.errors import ToolError
 from mais_mcp.handlers import HANDLERS
+from mais_mcp.protocol import summarize_payload
 from mais_mcp.ratelimit import LIMITER
 from mais_mcp.validators import validate_tool_input
 
@@ -208,6 +211,40 @@ def _call_handler(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     return HANDLERS[name](arguments, ctx)
 
 
+def _tool_result(payload: dict[str, Any], *, is_error: bool = False) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text=summarize_payload(payload, is_error=is_error))],
+        structured_content=payload,
+        is_error=is_error,
+    )
+
+
+async def _call_handler_async(name: str, arguments: dict[str, Any]) -> CallToolResult:
+    # Синхронные провайдеры выполняются в worker-thread, чтобы не блокировать
+    # event loop SDK (ping/другие запросы отвечают во время долгого вызова).
+    try:
+        payload = await asyncio.to_thread(_call_handler, name, arguments)
+        return _tool_result(payload, is_error=False)
+    except ToolError as exc:
+        # Совместимый с legacy protocol контракт ошибки инструмента.
+        from mais_mcp.protocol import _tool_error_result
+
+        result = _tool_error_result(exc, name)
+        payload = result.get("structuredContent", {})
+        return _tool_result(payload, is_error=True)
+    except Exception:
+        # Не отдаём внутренние детали наружу; поведение как у SDK/legacy.
+        payload = {
+            "error": {
+                "code": "internal_error",
+                "message": "Internal error",
+                "details": {"retryable": False},
+            },
+            "tool": name,
+        }
+        return _tool_result(payload, is_error=True)
+
+
 def _strip_none(data: dict[str, Any]) -> dict[str, Any]:
     """Drop None-valued optional fields so we don't send explicit nulls unless
     the handler/schema expects them; handlers already return canonical shapes."""
@@ -271,7 +308,7 @@ def create_server(
             args["include_context"] = include_context
         if connection_offset is not None:
             args["connection_offset"] = connection_offset
-        return _call_handler("list_integrations", args)
+        return await _call_handler_async("list_integrations", args)
 
     @server.tool(
         name="search_actions",
@@ -295,7 +332,7 @@ def create_server(
             args["limit"] = limit
         if cursor is not None:
             args["cursor"] = cursor
-        return _call_handler("search_actions", args)
+        return await _call_handler_async("search_actions", args)
 
     @server.tool(
         name="get_action_knowledge",
@@ -306,7 +343,7 @@ def create_server(
     async def get_action_knowledge(
         action_id: str = Field(min_length=3, max_length=128),
     ) -> dict[str, Any]:
-        return _call_handler("get_action_knowledge", {"action_id": action_id})
+        return await _call_handler_async("get_action_knowledge", {"action_id": action_id})
 
     @server.tool(
         name="execute_action",
@@ -348,7 +385,7 @@ def create_server(
             args["intent_id"] = intent_id
         if confirmation is not None:
             args["confirmation"] = confirmation.model_dump()
-        return _call_handler("execute_action", args)
+        return await _call_handler_async("execute_action", args)
 
     # expose for tests/introspection
     server._mais_transport_security = transport_security
