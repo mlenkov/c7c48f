@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from auth.store import STORE
+from auth import admins as auth_admins
 from billing import service as billing_service
 from billing.units import units_for
 from catalog import loader
@@ -30,6 +31,7 @@ from mais_mcp.errors import (
     quota_exceeded,
     unknown_action,
     write_disabled,
+    tool_not_found,
 )
 from mais_mcp.validators import validate_schema
 from providers.yandex.fixture import METHODS
@@ -217,8 +219,7 @@ def _owner_context(owner: str) -> dict:
     return {"projects": project_items, "account_context": account_context}
 
 
-def list_integrations(params: dict, ctx: dict) -> dict:
-    owner = ctx["owner"]
+def _list_integrations_for_owner(owner: str, params: dict) -> dict:
     limit = params.get("limit", CONNECTIONS_PAGE_SIZE)
     offset = decode_cursor(params.get("cursor"))
     connection_offset = params.get("connection_offset", 0)
@@ -286,6 +287,10 @@ def list_integrations(params: dict, ctx: dict) -> dict:
         "sqlite:connections::ConnectionStore.connections_for(owner)", limitations
     )
     return result
+
+
+def list_integrations(params: dict, ctx: dict) -> dict:
+    return _list_integrations_for_owner(ctx["owner"], params)
 
 
 def _norm_search(text: str) -> str:
@@ -1219,9 +1224,159 @@ def execute_action(params: dict, ctx: dict) -> dict:
             )
 
 
+def _is_impersonating(ctx: dict) -> bool:
+    """Detect impersonation context (web session or propagated MCP context).
+
+    Compatibility with T-6.3: admin act-as debug tools must not work while the
+    admin is impersonating another user.
+    """
+    if not isinstance(ctx, dict):
+        return False
+    if ctx.get("impersonating") or ctx.get("is_impersonating"):
+        return True
+    if ctx.get("impersonator"):
+        return True
+    real_owner = ctx.get("real_owner")
+    owner = ctx.get("owner")
+    if real_owner and owner and str(real_owner) != str(owner):
+        return True
+    return False
+
+
+def _require_admin_debug(ctx: dict) -> str:
+    from mais_mcp.tools import admin_debug_enabled
+
+    actor = (ctx or {}).get("owner")
+    if not admin_debug_enabled() or not auth_admins.is_admin(actor):
+        # Defense-in-depth: protocol should have hidden the tool already.
+        raise tool_not_found("admin")
+    if _is_impersonating(ctx):
+        raise ToolError(
+            "forbidden",
+            "Admin debug act-as is blocked during impersonation",
+            "Stop impersonation before using admin debug tools.",
+            {"reason": "impersonation", "retryable": False},
+        )
+    return str(actor)
+
+
+def _resolve_target_owner(target_owner) -> dict:
+    if not isinstance(target_owner, str) or not target_owner.strip():
+        raise invalid_input("target_owner is required")
+    owner = target_owner.strip()
+    row = db.query_one(
+        """
+        SELECT owner, login, name, role, status, created_at, updated_at,
+               CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END AS has_password
+        FROM users WHERE owner=? OR login=? LIMIT 1
+        """,
+        (owner, owner),
+    )
+    if row is None:
+        raise invalid_input("Unknown target_owner", "Укажите существующий owner/login пользователя.")
+    return dict(row)
+
+
+def _safe_account_row(row: dict) -> dict:
+    owner = row["owner"]
+    connections_count = db.query_one("SELECT COUNT(*) AS n FROM connections WHERE owner=?", (owner,))["n"]
+    projects_count = db.query_one("SELECT COUNT(*) AS n FROM projects WHERE owner=?", (owner,))["n"]
+    tokens_count = db.query_one(
+        "SELECT COUNT(*) AS n FROM agent_tokens WHERE owner=? AND revoked_at IS NULL",
+        (owner,),
+    )["n"]
+    has_password = row.get("has_password")
+    if has_password is None:
+        has_password = bool(row.get("password_hash"))
+    return {
+        "owner": owner,
+        "login": row.get("login") or owner,
+        "name": row.get("name") or "",
+        "role": row.get("role") or "user",
+        "status": row.get("status") or "active",
+        "created_at": row.get("created_at") or "",
+        "updated_at": row.get("updated_at") or "",
+        "has_password": bool(has_password),
+        "connections_count": int(connections_count or 0),
+        "projects_count": int(projects_count or 0),
+        "agent_tokens_count": int(tokens_count or 0),
+    }
+
+
+def admin_list_accounts(params: dict, ctx: dict) -> dict:
+    actor = _require_admin_debug(ctx)
+    query = (params.get("query") or "").strip().lower()
+    limit = params.get("limit", 100)
+    offset = decode_cursor(params.get("cursor"))
+    rows = [
+        dict(r)
+        for r in db.query(
+            """
+            SELECT owner, login, name, role, status, created_at, updated_at,
+                   CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END AS has_password
+            FROM users
+            ORDER BY created_at
+            """
+        )
+    ]
+    items = []
+    for row in rows:
+        hay = " ".join([str(row.get("owner", "")), str(row.get("login", "")), str(row.get("name", ""))]).lower()
+        if query and query not in hay:
+            continue
+        items.append(_safe_account_row(row))
+    page = items[offset: offset + limit]
+    next_offset = offset + limit
+    audit.log_event("admin_list_accounts", owner=actor, tool="admin_list_accounts", outcome="ok",
+                    input_data={"query": query, "limit": limit, "offset": offset})
+    return {
+        "accounts": page,
+        "next_cursor": encode_cursor(next_offset) if next_offset < len(items) else None,
+        "evidence": evidence.make(
+            source="sqlite://mais-mcp/users",
+            locator="admin_list_accounts",
+            authority="local-db",
+            confidence="high",
+            limitations=["Секреты и password_hash не возвращаются."],
+        ),
+    }
+
+
+def admin_get_account(params: dict, ctx: dict) -> dict:
+    actor = _require_admin_debug(ctx)
+    target = _resolve_target_owner(params.get("target_owner"))
+    account = _safe_account_row(target)
+    audit.log_event("admin_get_account", owner=actor, tool="admin_get_account", outcome="ok",
+                    input_data={"target_owner": account["owner"]})
+    return {
+        "account": account,
+        "evidence": evidence.make(
+            source="sqlite://mais-mcp/users",
+            locator=f"admin_get_account:{account['owner']}",
+            authority="local-db",
+            confidence="high",
+            limitations=["Секреты и password_hash не возвращаются."],
+        ),
+    }
+
+
+def admin_list_integrations(params: dict, ctx: dict) -> dict:
+    actor = _require_admin_debug(ctx)
+    target = _resolve_target_owner(params.get("target_owner"))
+    target_owner = target["owner"]
+    result = _list_integrations_for_owner(target_owner, params)
+    result["target_owner"] = target_owner
+    audit.log_event("admin_list_integrations", owner=actor, tool="admin_list_integrations", outcome="ok",
+                    input_data={"target_owner": target_owner})
+    return result
+
+
 HANDLERS = {
     "list_integrations": list_integrations,
     "search_actions": search_actions,
     "get_action_knowledge": get_action_knowledge,
     "execute_action": execute_action,
+    "admin_list_accounts": admin_list_accounts,
+    "admin_get_account": admin_get_account,
+    "admin_list_integrations": admin_list_integrations,
 }
