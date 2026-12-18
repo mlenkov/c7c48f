@@ -1981,3 +1981,15 @@ foreign login refusal, provider error без утечки токена). Callbac
 **Stdio/конкурентность:** stdio остаётся на SDK v2 (`MCPServer.run(transport="stdio")`). Синхронные провайдеры/handlers выполняются через `asyncio.to_thread(...)`, чтобы не блокировать event loop SDK — ping отвечает во время долгого tool call.
 **Семафор источника:** `handlers.call_provider` ограничивает параллелизм Direct reports (`direct:reports`) до 5 одновременных вызовов (`threading.Semaphore`, per-source key); слот освобождается в `finally`.
 **Инварианты:** `MAIS_MCP_WRITE_ENABLED=false` default сохранён; structuredContent контракт/схемы не менялись; legacy `protocol.dispatch` контракт сохранён.
+
+## Admin debug MCP tools (PR #25 rework, 2026-12-18)
+
+**Контекст:** PR #25 (`feat/admin-debug-mcp-tools`) добавлял скрытые admin debug MCP tools (act-as target_owner). По решению ревью PR не мержится как есть; нужен безопасный rework.
+
+**Решение:**
+- Добавлены 3 скрытых read-only инструмента: `admin_list_accounts`, `admin_get_account(target_owner)`, `admin_list_integrations(target_owner, ...)`. Ответы только безопасные проекции (без `password_hash`, `token_ref`, секретов токенов/refresh).
+- Видимость/вызов: только admin/owner (`auth.admins.is_admin`) И только при `MAIS_MCP_ADMIN_DEBUG=on`. По умолчанию `MAIS_MCP_ADMIN_DEBUG=off` (flag off) — инструменты скрыты и недоступны даже админу, прямой вызов даёт `tool_not_found` (no-leak).
+- Act-as заблокирован во время impersonation (совместимость с T-6.3): при контексте impersonation (`impersonating`/`is_impersonating`/`impersonator`/`real_owner!=owner`) handler возвращает `forbidden` (`Admin debug act-as is blocked during impersonation`).
+- Аудит: события `admin_list_accounts` / `admin_get_account` / `admin_list_integrations` с actor owner и target_owner (без секретов).
+
+**Риски/ограничения:** surface read-only, но раскрывает метаданные чужих аккаунтов/интеграций админу; поэтому по умолчанию выключен флагом. Перед включением в prod — отдельное явное решение и review. PR требует ручного review, auto-merge запрещён.

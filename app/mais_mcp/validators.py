@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from jsonschema import Draft202012Validator
 
 from mais_mcp.errors import invalid_input
-from mais_mcp.tools import MODE_ALLOWED_FIELDS, MODE_REQUIRED_FIELDS, TOOLS_BY_NAME
+from mais_mcp.tools import ALL_TOOLS_BY_NAME, MODE_ALLOWED_FIELDS, MODE_REQUIRED_FIELDS, TOOLS_BY_NAME
 
 MAX_DEPTH = 50
 
@@ -107,7 +107,7 @@ def validate_schema(schema: dict, value: object, path: str = "input") -> list[st
 
 def validate_tool_input(name: str, params: dict) -> None:
     """Жёстко проверяет вход инструмента; бросает ToolError при нарушении."""
-    tool = TOOLS_BY_NAME.get(name)
+    tool = ALL_TOOLS_BY_NAME.get(name)
     if tool is None:
         raise invalid_input("Unknown tool", f"Available tools: {', '.join(TOOLS_BY_NAME)}")
     # Сначала режим: неизвестный режим — отдельная предсказуемая ошибка,

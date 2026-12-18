@@ -15,7 +15,7 @@ from mais_mcp import evidence
 from mais_mcp.errors import AuthError, ToolError, invalid_input, tool_not_found
 from mais_mcp.handlers import HANDLERS, reject_extra_usage
 from mais_mcp.ratelimit import LIMITER
-from mais_mcp.tools import TOOL_DEFINITIONS, TOOLS_BY_NAME
+from mais_mcp.tools import TOOL_DEFINITIONS, TOOLS_BY_NAME, definitions_for_owner, get_visible_tool
 from mais_mcp.validators import validate_tool_input
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -252,12 +252,14 @@ def _call_tool(params: dict, owner: str | None = None, token_scope: str | None =
     if not isinstance(params, dict):
         raise invalid_input("tools/call params must be an object")
     name = params.get("name")
-    if name not in TOOLS_BY_NAME:
+    owner_resolved = owner or current_owner()
+    tool = get_visible_tool(name if isinstance(name, str) else str(name), owner_resolved)
+    if tool is None:
         raise tool_not_found(str(name))
     arguments = params.get("arguments", {})
     # Владелец приходит из проверенного транспорта (Bearer-токен HTTP или env
     # stdio). Env-значение читается только когда транспорт его не передал.
-    ctx = {"owner": owner or current_owner(), "token_scope": token_scope, "request_id": get_request_id()}
+    ctx = {"owner": owner_resolved, "token_scope": token_scope, "request_id": get_request_id()}
     # Анти-abuse: лимит на владельца действует до валидации и провайдера,
     # чтобы поток запросов к провайдеру тоже не проходил бесплатно.
     # Discovery-инструменты локальны и не расходуют внешние квоты.
@@ -306,7 +308,7 @@ def dispatch(payload: Any, owner: str | None = None, token_scope: str | None = N
         return ok(rpc_id, {})
 
     if method == "tools/list":
-        return ok(rpc_id, {"tools": TOOL_DEFINITIONS})
+        return ok(rpc_id, {"tools": definitions_for_owner(owner)})
 
     if method == "tools/call":
         tool_name = params.get("name") if isinstance(params, dict) else "unknown"
