@@ -209,8 +209,6 @@ class IntentRetentionTest(TemporaryDatabaseTest, unittest.TestCase):
         os.environ.pop("MAIS_MCP_INTENT_TTL_SECONDS", None)
 
     def test_prune_removes_expired_prepared_confirmed_and_old_executed(self):
-        from retention import prune
-
         now = datetime(2026, 1, 10, tzinfo=timezone.utc)
         past = "2026-01-01T00:00:00Z"
         future = "2026-01-11T00:00:00Z"

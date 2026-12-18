@@ -131,7 +131,8 @@ class AdminsTest(unittest.TestCase):
         os.environ["MAIS_MCP_DB_PATH"] = "/tmp/opencode/test-admins.sqlite3"
         for suffix in ("", "-wal", "-shm"):
             Path("/tmp/opencode/test-admins.sqlite3" + suffix).unlink(missing_ok=True)
-        db.reset_pool(); db.reset_busy_retries()
+        db.reset_pool()
+        db.reset_busy_retries()
         try:
             self.assertEqual(admins.env_owners(),
                              ["demo-owner", "mllenkov", "third.user"])
@@ -147,7 +148,8 @@ class AdminsTest(unittest.TestCase):
                 os.environ.pop("MAIS_MCP_DB_PATH", None)
             else:
                 os.environ["MAIS_MCP_DB_PATH"] = old_db
-            db.reset_pool(); db.reset_busy_retries()
+            db.reset_pool()
+            db.reset_busy_retries()
 
 
 if __name__ == "__main__":

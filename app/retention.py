@@ -5,6 +5,7 @@
 рестарта):
 
 * ``MAIS_MCP_RETENTION_OAUTH_STATES_MINUTES`` — ``oauth_states`` (15 минут);
+* ``MAIS_MCP_RETENTION_OAUTH_CODES_MINUTES`` — ``oauth_codes`` (15 минут);
 * ``MAIS_MCP_RETENTION_PENDING_CALLIBRI_MINUTES`` — ``pending_callibri``
   (60 минут). После удаления строки удаляется её зашифрованный секрет
   ``.secrets/<token_ref>.enc``;
@@ -12,6 +13,8 @@
   выдаче знания, отдельного срока нет);
 * ``MAIS_MCP_RETENTION_INTENTS_DAYS`` — ``intents`` в терминальном статусе
   (90 дней) и истёкшие ``prepared``/``confirmed`` (``expires_at < now``);
+* ``MAIS_MCP_RETENTION_AGENT_TOKENS_DAYS`` — ``agent_tokens`` с истёкшим
+  ``expires_at`` или отозванные (``revoked_at``) старше N дней (90 дней);
 
 * ``MAIS_MCP_RETENTION_IDEMPOTENCY_DAYS`` — ``idempotency`` (90 дней). У
   таблицы нет собственного времени, поэтому возраст берётся у связанного
@@ -122,6 +125,10 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
         now,
         minutes=_env_int("MAIS_MCP_RETENTION_OAUTH_STATES_MINUTES", 15),
     )
+    oauth_codes_cutoff = _cutoff(
+        now,
+        minutes=_env_int("MAIS_MCP_RETENTION_OAUTH_CODES_MINUTES", 15),
+    )
     pending_cutoff = _cutoff(
         now,
         minutes=_env_int("MAIS_MCP_RETENTION_PENDING_CALLIBRI_MINUTES", 60),
@@ -141,6 +148,9 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
     notifications_cutoff = _cutoff(
         now, days=_env_int("MAIS_MCP_RETENTION_NOTIFICATIONS_DAYS", 90)
     )
+    agent_tokens_cutoff = _cutoff(
+        now, days=_env_int("MAIS_MCP_RETENTION_AGENT_TOKENS_DAYS", 90)
+    )
 
     placeholders = ",".join("?" for _ in TERMINAL_INTENT_STATUSES)
     now_iso = _iso(now)
@@ -150,6 +160,12 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
             "oauth_states",
             "created_at < ?",
             (oauth_cutoff,),
+        ),
+        (
+            "oauth_codes",
+            "oauth_codes",
+            "created_at < ?",
+            (oauth_codes_cutoff,),
         ),
         (
             "pending_callibri",
@@ -197,6 +213,13 @@ def _groups(now: datetime) -> list[tuple[str, str, str, tuple[Any, ...]]]:
             "notifications",
             "read_at IS NOT NULL AND read_at < ?",
             (notifications_cutoff,),
+        ),
+        (
+            "agent_tokens",
+            "agent_tokens",
+            "(revoked_at IS NOT NULL AND revoked_at != '' AND revoked_at < ?)" 
+            " OR (expires_at IS NOT NULL AND expires_at != '' AND expires_at < ?)",
+            (agent_tokens_cutoff, agent_tokens_cutoff),
         ),
     ]
 

@@ -23,10 +23,82 @@ jobs:
         run: uv sync --extra dev --no-install-project
       - name: Ruff
         run: uv run --no-sync ruff check .
-      - name: Mypy (baseline, non-blocking)
+      - name: Mypy (blocking on changed python files)
         working-directory: app
-        continue-on-error: true
-        run: uv run --no-sync mypy .
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF" 2>/dev/null || true
+            RANGE="origin/$BASE_REF...HEAD"
+          else
+            RANGE="HEAD~1..HEAD"
+          fi
+          export RANGE
+          CHANGED=$(git diff --name-only --diff-filter=ACMR $RANGE -- '*.py' 2>/dev/null | sed 's|^app/||' | grep -v '^$' || true)
+          if [ -z "$CHANGED" ]; then
+            echo "No changed python files; skipping mypy."
+            exit 0
+          fi
+          echo "Changed python files:"
+          printf '%s\n' "$CHANGED"
+          printf '%s\n' "$CHANGED" > /tmp/mypy_changed.txt
+          # shellcheck disable=SC2086
+          set +e
+          uv run --no-sync mypy $CHANGED > /tmp/mypy.txt 2>&1
+          MYPY_RC=$?
+          set -e
+          export MYPY_RC
+          cat /tmp/mypy.txt
+          python - <<'PY'
+          import os, subprocess, sys
+          changed = [l.strip() for l in open('/tmp/mypy_changed.txt') if l.strip()]
+          rng = os.environ.get('RANGE','HEAD~1..HEAD')
+          # collect changed line numbers per file from diff
+          ranges = {}
+          args = ['git','diff','-U0', rng, '--'] + [f'app/{c}' if not c.startswith('app/') else c for c in changed]
+          diff = subprocess.check_output(args, text=True, cwd='..')
+          cur = None
+          for line in diff.splitlines():
+              if line.startswith('+++ b/'):
+                  p=line[6:]
+                  if p.startswith('app/'): p=p[4:]
+                  cur=p; ranges.setdefault(cur,set())
+              elif line.startswith('@@') and cur:
+                  plus = line.split('+')[1].split(' ')[0]
+                  if ',' in plus:
+                      start,count = plus.split(','); start=int(start); count=int(count)
+                  else:
+                      start=int(plus); count=1
+                  if count == 0: count = 1
+                  for n in range(start, start+count):
+                      ranges.setdefault(cur,set()).add(n)
+          bad = []
+          for line in open('/tmp/mypy.txt'):
+              parts = line.split(':',3)
+              if len(parts) >= 4 and parts[1].strip().isdigit():
+                  f = parts[0].strip()
+                  ln = int(parts[1].strip())
+                  if ln in ranges.get(f,set()):
+                      bad.append(line.rstrip())
+          if bad:
+              print('Mypy errors on changed lines:')
+              for b in bad: print(b)
+              sys.exit(1)
+          if os.environ.get('MYPY_RC','0') not in ('0',''):
+              # If mypy failed but no parsable line-level errors on changed lines,
+              # fail to avoid hiding config/import crashes.
+              # Also fail if there are any errors at all in changed files? we already filtered.
+              # Check for summary like "Found X errors"
+              txt = open('/tmp/mypy.txt').read()
+              if 'error:' in txt.lower() and not bad:
+                  # pre-existing errors in changed files but not on changed lines
+                  print('Mypy reported pre-existing errors in changed files (no errors on changed lines); not blocking.')
+                  sys.exit(0)
+              print('mypy failed (rc=' + os.environ.get('MYPY_RC','?') + ')')
+              sys.exit(int(os.environ.get('MYPY_RC','1') or '1'))
+          print('No mypy errors on changed lines.')
+          PY
       - name: Unit tests + coverage
         working-directory: app
         run: |
