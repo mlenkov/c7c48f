@@ -20,9 +20,9 @@ from unittest.mock import patch
 
 from billing import service as billing_service
 from billing.service import check_limits, record_usage, subscribe
-from mcp import handlers as handlers_module
-from mcp.errors import ToolError
-from mcp.handlers import _check_billing_limits, _quota_windows, check_quota
+from mais_mcp import handlers as handlers_module
+from mais_mcp.errors import ToolError
+from mais_mcp.handlers import _check_billing_limits, _quota_windows, check_quota
 from storage import db
 from tests.db_isolation import TemporaryDatabaseTest
 
@@ -216,7 +216,7 @@ class RecordUsageContextTest(_LimitsContextTest):
 class ExecuteActionContextTest(_LimitsContextTest):
     def test_execute_action_reuses_context_for_usage_write(self):
         from auth.store import STORE
-        from mcp import protocol
+        from mais_mcp import protocol
 
         os.environ.update(
             {
@@ -236,7 +236,7 @@ class ExecuteActionContextTest(_LimitsContextTest):
         }
         with patch.object(billing_service, "datetime", _FixedDateTime):
             with patch(
-                "mcp.handlers.call_provider",
+                "mais_mcp.handlers.call_provider",
                 return_value={"status": "running", "evidence": {"source": "test"}},
             ):
                 protocol.dispatch(

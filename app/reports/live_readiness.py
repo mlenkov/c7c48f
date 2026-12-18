@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from mcp import evidence
+from mais_mcp import evidence
 
 FRESH_FOR = timedelta(hours=24)
 STATES = ("live", "degraded", "blocked", "demo")

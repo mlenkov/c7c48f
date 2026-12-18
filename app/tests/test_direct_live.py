@@ -11,8 +11,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from mcp import protocol
-from mcp.errors import ToolError
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError
 from providers.base import ConnectionContext
 from providers.registry import backend_for, method_for
 from providers.yandex.direct import DirectBackend
@@ -352,7 +352,7 @@ class LiveHandlerRoutingTest(unittest.TestCase):
     CONNECTION = {"token_ref": "client-token-ref", "account_ref": "client-login"}
 
     def _call(self, action: dict, arguments: dict | None = None, connection: dict | None = None):
-        from mcp.handlers import call_provider
+        from mais_mcp.handlers import call_provider
 
         return call_provider(action, arguments or {}, connection)
 

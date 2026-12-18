@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from mcp.errors import ToolError
+from mais_mcp.errors import ToolError
 from retention import prune
 
 from reports.intents import IntentStore

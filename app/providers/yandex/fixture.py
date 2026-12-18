@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mcp import evidence
+from mais_mcp import evidence
 
 DATA_FILE = Path(__file__).with_name("fixtures").joinpath("data.json")
 

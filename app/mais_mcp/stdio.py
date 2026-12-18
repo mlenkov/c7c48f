@@ -6,7 +6,7 @@ import json
 import os
 import sys
 
-from mcp.protocol import dispatch
+from mais_mcp.protocol import dispatch
 
 
 def serve_stdio() -> None:

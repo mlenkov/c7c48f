@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 from auth.store import STORE
 from billing import service as billing_service
-from mcp import protocol
+from mais_mcp import protocol
 from storage import db
 from storage import writer as telemetry_writer
 from storage.writer import Writer
@@ -171,7 +171,7 @@ class SingleBarrierTest(TemporaryDatabaseTest, unittest.TestCase):
             raise sqlite3.OperationalError("usage write failed")
 
         with patch.object(billing_service, "build_usage_write", return_value=broken):
-            with self.assertLogs("mcp.handlers", level="ERROR") as logs:
+            with self.assertLogs("mais_mcp.handlers", level="ERROR") as logs:
                 result = self.execute_read(ACTION_READ)
 
         self.assertNotIn("error", result)

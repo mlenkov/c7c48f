@@ -20,7 +20,7 @@ from unittest.mock import patch
 from billing import service as billing_service
 from billing.limits import window_start
 from billing.service import check_limits, record_usage, rollup_buckets, subscribe
-from mcp.handlers import record_usage as handler_record_usage
+from mais_mcp.handlers import record_usage as handler_record_usage
 from storage import db
 from tests.db_isolation import TemporaryDatabaseTest
 

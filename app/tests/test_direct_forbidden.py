@@ -12,8 +12,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from mcp import protocol
-from mcp.errors import provider_forbidden
+from mais_mcp import protocol
+from mais_mcp.errors import provider_forbidden
 from providers.yandex.common import ProviderError
 from providers.yandex.direct import (
     APPLICATION_REQUEST_URL,

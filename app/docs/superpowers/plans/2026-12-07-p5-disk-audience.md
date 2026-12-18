@@ -233,7 +233,7 @@ git commit -m "feat: Yandex Audience provider for segments and accounts"
 ### Task 3: Интеграция в фасад, OAuth и units
 
 **Files:**
-- Modify: `mcp/handlers.py`
+- Modify: `mais_mcp/handlers.py`
 - Modify: `storage/cabinet.py`
 - Modify: `billing/units.py`
 - Modify: `providers/registry.py` (если нужно)
@@ -274,7 +274,7 @@ Expected: FAIL — 4 источника, `ValueError` для disk.
 
 - [ ] **Step 3: Реализовать интеграцию**
 
-- `mcp/handlers.py::INTEGRATIONS`: добавить
+- `mais_mcp/handlers.py::INTEGRATIONS`: добавить
   `("disk", "Yandex Disk", "Файлы, документы и таблицы на Диске", True)`,
   `("audience", "Yandex Audience", "Сегменты и аккаунты Аудиторий", True)`.
 - `storage/cabinet.py::SOURCES` и `SOURCE_ORDER`: добавить `disk` и `audience` с label/category/letter/cols.
@@ -291,7 +291,7 @@ Expected: PASS.
 - [ ] **Step 5: Коммит**
 
 ```bash
-git add mcp/handlers.py storage/cabinet.py billing/units.py tests/test_p5_facade.py
+git add mais_mcp/handlers.py storage/cabinet.py billing/units.py tests/test_p5_facade.py
 git commit -m "feat: include Disk and Audience in the MCP facade"
 ```
 

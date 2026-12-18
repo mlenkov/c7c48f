@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 from auth.secrets import SecretStore
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import ProviderUnavailable, map_http_error
 
 ACTIVE_USER = contextvars.ContextVar("xmlriver_user", default="")

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from auth.store import STORE
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 from providers.base import ConnectionContext
 from providers.callibri.live import (

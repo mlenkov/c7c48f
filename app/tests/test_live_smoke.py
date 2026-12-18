@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from catalog import loader
-from mcp.validators import validate_schema
+from mais_mcp.validators import validate_schema
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "live_smoke.py"

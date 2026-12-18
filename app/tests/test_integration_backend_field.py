@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import unittest
 
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 
 BACKEND_ENVS = (

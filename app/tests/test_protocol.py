@@ -8,8 +8,8 @@ import uuid
 from unittest.mock import patch
 
 from auth.store import STORE
-from mcp import protocol
-from mcp.tools import TOOL_DEFINITIONS
+from mais_mcp import protocol
+from mais_mcp.tools import TOOL_DEFINITIONS
 from tests.db_isolation import TemporaryDatabaseTest
 
 
@@ -69,7 +69,7 @@ class ProtocolTest(TemporaryDatabaseTest, unittest.TestCase):
     def test_dispatch_uses_explicit_owner_over_env(self):
         from unittest.mock import patch
 
-        from mcp import protocol
+        from mais_mcp import protocol
 
         seen = {}
 
@@ -163,7 +163,7 @@ class ProtocolTest(TemporaryDatabaseTest, unittest.TestCase):
         err = r["result"]["structuredContent"]["error"]
         self.assertEqual(err["code"], "unknown_action")
 
-    @patch("mcp.handlers.loader.load_actions", return_value={"direct.campaigns.list": FAKE_ACTION})
+    @patch("mais_mcp.handlers.loader.load_actions", return_value={"direct.campaigns.list": FAKE_ACTION})
     def test_knowledge_gate_and_write_disabled(self, _mock):
         r = self.call(
             "execute_action",

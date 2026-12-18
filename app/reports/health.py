@@ -11,7 +11,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from auth.store import STORE
-from mcp.handlers import list_integrations as handler_integrations
+from mais_mcp.handlers import list_integrations as handler_integrations
 from reports.public_status import FAILURES
 
 FRESH_FOR = timedelta(hours=24)

@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from auth import api_tokens
-from mcp.errors import ToolError
+from mais_mcp.errors import ToolError
 from storage import cabinet, db, migrations
 from tests.db_isolation import TemporaryDatabaseTest
 

@@ -9,8 +9,8 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from mcp import protocol
-from mcp.errors import (
+from mais_mcp import protocol
+from mais_mcp.errors import (
     ToolError,
     conflict,
     invalid_input,

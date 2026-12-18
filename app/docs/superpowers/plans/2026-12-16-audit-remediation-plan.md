@@ -12,7 +12,7 @@
 
 | # | Решение | Обоснование / следствия |
 |---|---|---|
-| ADR-01 | **Переход на официальный MCP Python SDK v2 (`MCPServer`)**. Локальный пакет `mcp/` → `mais_mcp/` | Снимаем D7/D8 навсегда: неготиация версий (актуальная ревизия 2026-07-28), сессии, конкурентный dispatch — из SDK, не из нашего кода |
+| ADR-01 | **Переход на официальный MCP Python SDK v2 (`MCPServer`)**. Локальный пакет `mais_mcp/` → `mais_mcp/` | Снимаем D7/D8 навсегда: неготиация версий (актуальная ревизия 2026-07-28), сессии, конкурентный dispatch — из SDK, не из нашего кода |
 | ADR-02 | **Два процесса за nginx**: Flask+Waitress — кабинет/OAuth/админка; uvicorn+SDK — только `/mcp` и stdio. Общая SQLite (WAL) | Асинхронный SDK не монтируется в WSGI чисто; разделение заодно лечит A9 (долгие отчёты больше не голодят кабинет). На 3.8 GB это +~150 MB — приемлемо |
 | ADR-03 | **Streamable HTTP в stateless-режиме** на старте; MCP Tasks — отдельной волной за флагом | Проще эксплуатация, рестарты без потери сессий. Долгие отчёты Direct уже живут по паттерну submit→get — его и сохраняем |
 | ADR-04 | **Write-контур: staged rollout.** W0 — сейчас всё выключено; W1 — после зелёных WP-1/WP-2 + 2 недели стабильного live-read: один пилот `direct.campaigns.budget.set` на своём аккаунте, allowlist owner'ов, dry-run по умолчанию, обязательный read-back после записи; W2 — MAX send/edit; **delete-класс в v1 не включаем никогда** | Запись — необратимый риск. Пилот на своём аккаунте = нулевой ущерб клиенту при сбое |
@@ -98,7 +98,7 @@ Evidence: лог конкурентного теста, вывод retention --d
 
 ```
 T-1.3 «Резервирование квот/units/cost» (D3)
-Файлы: billing/service.py (check_limits/record_usage), storage/db.py, mcp/handlers.py
+Файлы: billing/service.py (check_limits/record_usage), storage/db.py, mais_mcp/handlers.py
 Шаги: reserve_usage() — атомарный дебет rollup (UPDATE ... WHERE units+X<=limit, rowcount)
       ДО вызова провайдера; компенсация при неудаче; финальный usage-event с outcome.
       Решение по биллингу неудачных вызовов зафиксировать в contract.md (верифицировать текущее поведение).

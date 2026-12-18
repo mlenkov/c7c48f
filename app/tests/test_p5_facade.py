@@ -8,7 +8,7 @@ import unittest
 from auth.secrets import generate_key
 from billing.units import units_for
 from integrations import registry
-from mcp import handlers
+from mais_mcp import handlers
 from storage import cabinet
 from tests.db_isolation import TemporaryDatabaseTest
 

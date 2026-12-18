@@ -6,7 +6,7 @@
 ## 1) Точки входа
 
 ### Runtime / MCP
-- `mcp/__main__.py` — CLI вход: `python -m mcp --transport stdio|http`  
+- `mcp/__main__.py` — CLI вход: `python -m mais_mcp --transport stdio|http`  
   - `http`: `waitress.serve(create_app(), host, port, threads=16)`
   - `stdio`: `mcp.stdio.serve_stdio()`
 - `mcp/stdio.py` — stdio JSON-RPC транспорт (локальный режим).
@@ -31,7 +31,7 @@
 
 | Модуль | Файлов (py) | Роль |
 |---|---:|---|
-| `mcp/` | 12 | MCP протокол, 4 публичных tool, валидация, handlers, ошибки, evidence, audit, rate limit |
+| `mais_mcp/` | 12 | MCP протокол, 4 публичных tool, валидация, handlers, ошибки, evidence, audit, rate limit |
 | `webapp/` | 17 | Flask UI/API/MCP HTTP transport, шаблоны/статика, security |
 | `auth/` | 9 | пользователи, сессии, API tokens, Yandex login/provider OAuth, encrypted secrets, admins |
 | `storage/` | 6 | SQLite схема/пул/миграции, cabinet store, app config, writer |
@@ -107,5 +107,5 @@
 - **P0**: заполнить `docs/SMOKE.md` / `docs/INTEGRATIONS_STATUS.md` реальными smoke evidence.
 - **P1**: неполная схема на существующей прод-БД (`secrets` пришлось догонять вручную) — нужен надёжный auto-migrate path.
 - **P1**: Direct connect UX/flow несогласован с ожиданием browser OAuth (“Подключить по коду” vs web redirect).
-- **P1**: `app/mcp/__pycache__` и прочие pycache присутствуют в дереве (шум).
+- **P1**: `app/mais_mcp/__pycache__` и прочие pycache присутствуют в дереве (шум).
 - **P2**: дублирование legacy/новых стилей в шаблонах (осознанно для миграции на MAIS UI), но требует чистки после стабилизации.

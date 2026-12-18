@@ -17,7 +17,7 @@
 **Альтернативы:** Node + Zod (больше зависимостей, тот же контракт); MCP SDK (тянет
 транспорт и сделать 200 инструментов соблазнительнее, чем 4).
 
-**Последствия:** один язык на `mcp/`, `catalog/`, `providers/`, `auth/`, `reports/`;
+**Последствия:** один язык на `mais_mcp/`, `catalog/`, `providers/`, `auth/`, `reports/`;
 тесты — `unittest` из stdlib. Версии фиксируются в `project.yaml`.
 
 ---
@@ -96,7 +96,7 @@
 **Альтернативы:** «провайдер вернул — значит истина» — отклонено: провайдер может
 вернуть неполные или устаревшие данные.
 
-**Последствия:** общий helper для обёртывания ответов в `mcp/`, тесты `tests/evidence`.
+**Последствия:** общий helper для обёртывания ответов в `mais_mcp/`, тесты `tests/evidence`.
 
 ---
 
@@ -133,7 +133,7 @@ Wordstat API требует folder ID и API-ключ Yandex Cloud.
 через HTTP `/mcp`.
 
 **Решение:** один код `mcp/protocol.py`, два адаптера в `mcp/server.py`: stdio по
-умолчанию (`python3 -m mcp`) и HTTP (`python3 -m mcp --transport http`, `127.0.0.1`).
+умолчанию (`python3 -m mais_mcp`) и HTTP (`python3 -m mais_mcp --transport http`, `127.0.0.1`).
 В stdio логи идут в stderr; токен берётся из env, а не из аргументов.
 
 **Альтернативы:** только HTTP — усложняет локальное подключение агентов.
@@ -264,7 +264,7 @@ SecretStore; при отсутствии прав возвращают пред�
 **Альтернативы:** один общий токен на все аккаунты — не позволяет разделить клиентов
 и не соответствует модели owner-scoped connection_id.
 
-**Последствия:** `providers/yandex/live.py`, `mcp/handlers.py`, `admin.py`,
+**Последствия:** `providers/yandex/live.py`, `mais_mcp/handlers.py`, `admin.py`,
 `tests/test_live_adapters.py`.
 
 ---
@@ -816,7 +816,7 @@ stacked SVG-график с табами «По дням / По неделям /
 вместо шаблонов, своя статика и cookies).
 
 **Решение:** приложение переведено на Flask 3.1 + Jinja2 + Waitress (WSGI, 16 потоков).
-Доменная логика (`mcp/`, `storage/`, `auth/`, `reports/`, `catalog/`) не менялась.
+Доменная логика (`mais_mcp/`, `storage/`, `auth/`, `reports/`, `catalog/`) не менялась.
 `webapp/app.py` — фабрика приложения и маршруты; `templates/` — Jinja-шаблоны
 (публичный base, логин, токен-логин, документация, правовые, кабинет).
 Сессии остались серверными (SQLite, 30 дней, скользящее продление), cookie
@@ -841,7 +841,7 @@ blueprints `public`, `auth`, `cabinet`, `admin`, `api`, `oauth`, `mcp`.
 в Python HTML не осталось. Сессии — нативная Flask signed-cookie (30 дней, permanent),
 CSRFProtect на формах и JSON API (JS шлёт `X-CSRFToken`). Удалены `mcp/server.py`,
 `admin.py`, `ui/render.py`, `ui/cabinet.py`; stdio вынесен в `mcp/stdio.py`,
-`python -m mcp --transport http` запускает waitress.
+`python -m mais_mcp --transport http` запускает waitress.
 Тесты переведены на Flask test client; устаревшие тесты старого handler удалены.
 
 **Последствия:** +Flask-WTF/WTForms в requirements; `deploy/*.sh` запускают waitress;
@@ -1388,7 +1388,7 @@ units, тесты `tests/test_audience_live.py`. Весь ответ API пом�
 
 **Последствия:** `providers/max/live.py`, 7 карточек `catalog/actions/max.*.json`,
 `integrations/manifests/max.json`, `SOURCE_ORDER` и `ACTION_METHOD`,
-`_BACKENDS["max"]`, `billing/units.py`, маршрутизация `mcp/handlers.py`,
+`_BACKENDS["max"]`, `billing/units.py`, маршрутизация `mais_mcp/handlers.py`,
 `tests/test_max_live.py` и parity-ожидания реестра/фасада. Fixture-методов нет:
 в fixture-режиме действие возвращает типизированную `provider_unavailable`, а не
 выдуманный ответ. Live-статус `blocked`: токена в окружении нет, а домен использует
@@ -1686,7 +1686,7 @@ demo-подключений стало падать с Direct-ошибкой `88
 
 | # | Решение | Статус |
 |---|---|---|
-| ADR-01 | Переход на официальный MCP Python SDK v2 (`MCPServer`), локальный пакет `mcp/` → `mais_mcp/` | accepted (WP-2) |
+| ADR-01 | Переход на официальный MCP Python SDK v2 (`MCPServer`), локальный пакет `mais_mcp/` → `mais_mcp/` | accepted (WP-2) |
 | ADR-02 | Два процесса за nginx: Flask+Waitress (кабинет/OAuth/админка) и uvicorn+SDK (`/mcp`, stdio), общая SQLite WAL | accepted (WP-2) |
 | ADR-03 | Streamable HTTP в stateless-режиме на старте; MCP Tasks — отдельной волной за флагом | accepted (WP-2) |
 | ADR-04 | Write-контур staged rollout: W0 всё выключено; W1 после зелёных WP-1/WP-2 + 2 недели стабильного live-read (пилот `direct.campaigns.budget.set`, allowlist owner, dry-run default, read-back); W2 MAX send/edit; delete-класс в v1 никогда | accepted |
@@ -1714,7 +1714,7 @@ demo-подключений стало падать с Direct-ошибкой `88
 ## D1 evidence timestamp (T-1.1, 2026-12-17)
 
 **Решение:** `mcp.evidence.make()` вычисляет `retrieved_at` в момент вызова (`_now()`), а не через модульную константу импорта. Явный `retrieved_at` по-прежнему уважается. `local_fixture/report_state/local_catalog` наследуют поведение `make()`.
-**Evidence:** `tests/test_evidence_timestamp.py` (красный на parent, зелёный на head), grep по `providers/`/`mcp/` — замороженных timestamp не найдено.
+**Evidence:** `tests/test_evidence_timestamp.py` (красный на parent, зелёный на head), grep по `providers/`/`mais_mcp/` — замороженных timestamp не найдено.
 
 D4 закрыт CI clean-install + CI-канарейкой, отдельная канарейка избыточна.
 
@@ -1850,7 +1850,7 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 
 ## T-5.4 VK Ads read-only integration (ADR-09, 2026-12-17)
 
-**Решение:** добавлен первый новый источник `vk_ads` (VK Реклама) в read-only волне для доказательства архитектуры без правок business-логики `mcp/handlers.py`.
+**Решение:** добавлен первый новый источник `vk_ads` (VK Реклама) в read-only волне для доказательства архитектуры без правок business-логики `mais_mcp/handlers.py`.
 - Скелет: `integrations/manifests/vk_ads.json` + 12 read-карточек `catalog/actions/vk_ads.*.json` + `providers/vk_ads/{live,mock}.py` + регистрация в `providers/registry.py` и `integrations/registry.py` (SOURCE_ORDER).
 - Auth: manual connect (access token в SecretStore, `account_id` как identity). Токен получается через VK OAuth вне кабинета и вставляется вручную; OAuth-core Яндекса не расширялся (out of scope/ownership).
 - Read-only policy: только `modes=["read"]`, только GET-методы в live-адаптере, явный отказ на write/delete action_id; негативные тесты фиксируют политику.
@@ -1917,7 +1917,7 @@ foreign login refusal, provider error без утечки токена). Callbac
 - **Схема + CI-gate:** `catalog/action.schema.json` (JSON Schema draft 2020-12) валидируется при загрузке в `catalog.loader` (`validate_action_card`, вызывается из `_load_from_disk`). Невалидная/неполная карточка (missing required field) или несовпадение `action_id` с именем файла ломают загрузку (fail-fast).
 - **ACTION_METHOD генерируется из каталога (runtime):** `providers.registry.ACTION_METHOD` строится при импорте из `provider.live_method` карточек каталога (`_build_action_method`). Ручной dict удалён. Выбор **runtime** (а не build-time): нет build-шага/артефакта, который может разойтись; каталог уже читается в процессе; ошибка видна сразу в тестах/CI при импорте/загрузке. Значения сохранены для совместимости (Direct = сервис/группа из карточки, остальные live = `read`; xmlriver-действия не регистрируются в ACTION_METHOD и идут отдельным ветвлением по action_id/env).
 - **Unified dispatch:** `mcp.handlers.call_provider` убирает source-hardcode (`source in (...)` / `impl = LIVE`). Live-путь: проверка `supports_live_action` (по каталогу) + `backend_for(source).read(action_id, args, context=context)` — единый контракт `Provider.read`. XMLRiver остаётся явным special-case по action_id+env (другой backend/credentials), но без source-ветвления по остальным источникам. Fixture-путь диспатчит по `provider.method`/action_id без source-веток.
-- **Новая интеграция:** карточка каталога (+ `provider.live_method` для live) + adapter/backend + запись `_BACKENDS` в registry; **0 правок `mcp/handlers.py`** (canary-тест фиксирует отсутствие source-hardcode).
+- **Новая интеграция:** карточка каталога (+ `provider.live_method` для live) + adapter/backend + запись `_BACKENDS` в registry; **0 правок `mais_mcp/handlers.py`** (canary-тест фиксирует отсутствие source-hardcode).
 - **Evidence:** `tests/test_catalog_source_of_truth.py` (schema missing-field fail, invalid load fail, ACTION_METHOD==catalog, canary no-handlers-source-hardcode, fixture new integration via catalog+adapter only, unified Provider.read dispatch for registered sources) красный на origin/main, зелёный на head; регрессии handlers/catalog/provider зелёные.
 
 ## T-1.6b billing dormant guard (2026-12-18)
@@ -1926,3 +1926,11 @@ foreign login refusal, provider error без утечки токена). Callbac
 **Ошибки не глотаются:** в `billing.service` silent `except Exception: pass` в rollback-компенсации и `except Exception` без логирования в activation/repair путях заменены на `log.exception(...)` с контекстом (`owner`, `external_id`), без изменения поведения (возвращаемый результат/rollback сохраняются).
 **Тесты:** `tests/test_billing_dormant_guard.py` — callback POST возвращает 503 и не меняет payment/subscription при flag off; activation/repair failures логируются (assertLogs). Red на parent (origin/main): guard отсутствует (500/провал в verify вместо 503) и исключения не логируются. Green на head.
 **Scope:** только dormant guard + logging; D6 reconciliation (`reconcile_payments`, state machine) отложена в T-B.1 до триггера `BILLING_ENABLED=true` (PR #23 закрыт как deferred).
+
+## T-2.1 rename `mcp` package + two-process topology (2026-12-18)
+
+**Решение:** внутренний пакет `app/mcp/` переименован в `app/mais_mcp/` (все импорты/тесты/доки обновлены). Это убирает shadowing внешнего SDK `mcp` (зависимость `mcp>=2,<3` остаётся), gate: `git grep -r "from mais_mcp" app/` finds new package only / no legacy `mcp` package imports remain. Модуль запуска: `python -m mais_mcp` (stdio/http).
+**Топология (split):** добавлены `app/deploy/mais-mcp-http.service` (uvicorn, ASGI `mais_mcp.http:app`, unix-socket `/var/run/mais-mcp.sock`) и `app/deploy/mais-mcp-flask.service` (Waitress, `app:app`, `127.0.0.1:8080`). `app/deploy/nginx-mais-mcp.conf`: `/mcp` -> uvicorn socket, всё остальное -> Flask. Старый `mais-mcp.service`/socket оставлен для совместимости.
+**Миграции CLI:** `python -m mais_mcp.storage.migrate` (idempotent, применяет pending migrations через `storage.db.connect()` / `MAIS_MCP_DB_PATH`). Оба новых unit-файла вызывают его в `ExecStartPre` до старта процесса.
+**Инварианты:** `MAIS_MCP_WRITE_ENABLED=false` сохранён (default в коде + явный `Environment=MAIS_MCP_WRITE_ENABLED=false` в новых units). Поведение MCP/Flask не менялось, только упаковка/точка входа/деплой.
+**Evidence:** unit tests 1141 passed (`MAIS_MCP_WRITE_ENABLED=false`, без `*live*`), ruff clean, mypy clean on new modules; red-on-parent: origin/main had 132 legacy `mcp`-package import matches in `app/` vs 0 on head.

@@ -10,9 +10,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auth.store import STORE
-from mcp import protocol
-from mcp.errors import ToolError
-from mcp.handlers import check_quota, record_usage
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError
+from mais_mcp.handlers import check_quota, record_usage
 from storage import db
 
 ACTION_READ = "wordstat.regions.tree.get"
@@ -232,7 +232,7 @@ class UsageEventTest(_QuotaDbTest):
         self.assertEqual(self.usage_count(), 0)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         return_value={"usage": {"cost_rub": 0.02}, "evidence": {"source": "test"}},
     )
     def test_wordstat_actual_cost_is_recorded(self, _call):
@@ -272,7 +272,7 @@ class UsageEventTest(_QuotaDbTest):
         row = self.usage_rows()[0]
         self.assertEqual(row["source"], "wordstat")
 
-    @patch("mcp.handlers.call_provider", side_effect=ToolError("provider_unavailable", "boom"))
+    @patch("mais_mcp.handlers.call_provider", side_effect=ToolError("provider_unavailable", "boom"))
     def test_provider_failure_is_recorded(self, _call):
         self.call("get_action_knowledge", {"action_id": ACTION_READ})
         result = self.call(

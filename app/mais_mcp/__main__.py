@@ -1,4 +1,4 @@
-"""Точка входа: python -m mcp [--transport stdio|http]."""
+"""Точка входа: python -m mais_mcp [--transport stdio|http]."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def main() -> None:
         from webapp import create_app
         serve(create_app(), host=args.host, port=args.port, threads=16)
         return
-    from mcp.stdio import serve_stdio
+    from mais_mcp.stdio import serve_stdio
     serve_stdio()
 
 

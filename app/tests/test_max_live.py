@@ -448,8 +448,8 @@ class DispatchAndContextTest(BackendTestBase):
 class FixtureModeTest(unittest.TestCase):
     def test_fixture_mode_returns_typed_error_not_fake_data(self):
         from catalog import loader
-        from mcp.errors import ToolError
-        from mcp.handlers import call_provider
+        from mais_mcp.errors import ToolError
+        from mais_mcp.handlers import call_provider
 
         card = loader.load_actions()["max.me.get"]
         with patch.dict("os.environ", {"MAIS_MCP_PROVIDER_BACKEND": "fixture"}):

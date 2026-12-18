@@ -6,8 +6,8 @@ import re
 
 from flask import Blueprint, jsonify, request
 
-from mcp.audit import log_event
-from mcp.errors import ToolError
+from mais_mcp.audit import log_event
+from mais_mcp.errors import ToolError
 from storage import cabinet as store
 from webapp.security import current_owner, is_impersonating
 

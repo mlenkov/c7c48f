@@ -254,7 +254,7 @@ API `https://api-audience.yandex.ru`, `Authorization: OAuth <token>`:
 Оба источника:
 - `catalog/actions/*.json` с `source`, `modes`, `input_schema`, error-кодами, evidence;
 - `providers/registry.py`: `backend_for`/`method_for` для `disk`/`audience`;
-- `mcp/handlers.py::INTEGRATIONS`: `("disk", "Yandex Disk", "Файлы, документы и таблицы на Диске", True)`,
+- `mais_mcp/handlers.py::INTEGRATIONS`: `("disk", "Yandex Disk", "Файлы, документы и таблицы на Диске", True)`,
   `("audience", "Yandex Audience", "Сегменты и аккаунты Аудиторий", True)`;
 - `billing/units.py`: units по таблице выше;
 - фикстуры для backend `fixture` + live-тесты с подменой `urlopen`;

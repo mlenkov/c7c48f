@@ -15,7 +15,7 @@ import time
 from collections import deque
 from typing import Callable
 
-from mcp.errors import quota_exceeded
+from mais_mcp.errors import quota_exceeded
 
 RATE_LIMIT_PER_SECOND = 10
 RATE_LIMIT_WINDOW_SECONDS = 1.0

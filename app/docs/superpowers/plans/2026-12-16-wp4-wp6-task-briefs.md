@@ -156,7 +156,7 @@
 - Док “как подключить VK Ads”.
 
 **Негативные тесты:**
-1. Канарейка архитектуры: diff не трогает `mcp/handlers.py` бизнес-логику (допускается только реестр/генерация если T-3.2 не завершён; фиксировать в PR). Мутация “добавить специальный if source=='vk_ads' в handlers” — отклоняется ревью-гейтом.
+1. Канарейка архитектуры: diff не трогает `mais_mcp/handlers.py` бизнес-логику (допускается только реестр/генерация если T-3.2 не завершён; фиксировать в PR). Мутация “добавить специальный if source=='vk_ads' в handlers” — отклоняется ревью-гейтом.
 2. Любая write/delete action id в vk_ads каталоге → fail валидации каталога (политика read-only волны).
 3. Contract tests: schema/required fields/unknown fields/normalised errors.
 4. Owner isolation: чужой connection_id → отказ до запроса к VK API.

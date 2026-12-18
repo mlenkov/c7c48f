@@ -27,10 +27,10 @@ from billing.service import (
     record_usage,
     subscribe,
 )
-from mcp import protocol
-from mcp.errors import ToolError, plan_required, quota_exceeded
-from mcp.handlers import check_quota
-from mcp.ratelimit import OwnerRateLimiter
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError, plan_required, quota_exceeded
+from mais_mcp.handlers import check_quota
+from mais_mcp.ratelimit import OwnerRateLimiter
 from storage import db
 from tests.db_isolation import TemporaryDatabaseTest
 
@@ -504,7 +504,7 @@ class BillingFlagOffTest(_HandlerTest):
         self.assertEqual(len(self.usage_rows()), 21)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         return_value={"status": "running", "evidence": {"source": "test"}},
     )
     def test_heavy_action_records_one_unit_when_billing_off(self, _call):
@@ -516,7 +516,7 @@ class BillingFlagOffTest(_HandlerTest):
         self.assertEqual(rows[0]["action_id"], ACTION_HEAVY)
         self.assertEqual(rows[0]["units"], 1)
 
-    @patch("mcp.handlers.call_provider", side_effect=RuntimeError("boom"))
+    @patch("mais_mcp.handlers.call_provider", side_effect=RuntimeError("boom"))
     def test_unexpected_error_records_error_outcome(self, _call):
         self.call("get_action_knowledge", {"action_id": ACTION_READ})
         response = protocol.dispatch(
@@ -634,7 +634,7 @@ class BillingFlagOnTest(_HandlerTest):
         self.assertEqual(self.usage_rows()[0]["units"], 1)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         return_value={"status": "running", "evidence": {"source": "test"}},
     )
     def test_heavy_action_records_five_units_when_billing_on(self, _call):
@@ -672,7 +672,7 @@ class BillingFlagOnTest(_HandlerTest):
         self.assertEqual(check_limits(OWNER, ACTION_WRITE, "prepare")["used"], 5)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         side_effect=ToolError("provider_unavailable", "boom"),
     )
     def test_provider_failure_records_exactly_one_five_unit_event(self, _call):
@@ -755,7 +755,7 @@ class PlanRequiredHandlerTest(_HandlerTest):
         self.assertEqual(rows[0]["units"], 0)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         return_value={"status": "running", "evidence": {"source": "test"}},
     )
     def test_free_wordstat_semantics_refused_before_provider(self, _call):
@@ -771,7 +771,7 @@ class PlanRequiredHandlerTest(_HandlerTest):
         self.assertEqual(rows[0]["units"], 0)
 
     @patch(
-        "mcp.handlers.call_provider",
+        "mais_mcp.handlers.call_provider",
         return_value={"status": "running", "evidence": {"source": "test"}},
     )
     def test_free_reports_refused(self, _call):
@@ -821,7 +821,7 @@ class BillingLegacyCapTest(_HandlerTest):
         subscribe(OWNER, "start")
 
         with patch(
-            "mcp.handlers.call_provider",
+            "mais_mcp.handlers.call_provider",
             side_effect=lambda *args, **kwargs: {
                 "status": "running",
                 "evidence": {"source": "test"},
@@ -910,7 +910,7 @@ class HandlerRateLimitTest(_HandlerTest):
         clock = [1000.0]
         limiter = OwnerRateLimiter(clock=lambda: clock[0])
         self.call("get_action_knowledge", {"action_id": ACTION_READ})
-        with patch("mcp.protocol.LIMITER", limiter):
+        with patch("mais_mcp.protocol.LIMITER", limiter):
             for _ in range(10):
                 result = self.call("execute_action", dict(request))
                 self.assertNotIn("error", result)
@@ -922,7 +922,7 @@ class HandlerRateLimitTest(_HandlerTest):
     def test_discovery_tools_are_not_rate_limited(self):
         clock = [1000.0]
         limiter = OwnerRateLimiter(clock=lambda: clock[0])
-        with patch("mcp.protocol.LIMITER", limiter):
+        with patch("mais_mcp.protocol.LIMITER", limiter):
             for _ in range(25):
                 result = self.call("list_integrations", {})
                 self.assertNotIn("error", result)

@@ -420,7 +420,7 @@ class AuthSpecTest(unittest.TestCase):
 
 class FacadeParityTest(unittest.TestCase):
     def test_integrations_tuple_is_unchanged(self):
-        from mcp import handlers
+        from mais_mcp import handlers
 
         self.assertEqual(handlers.INTEGRATIONS, EXPECTED_INTEGRATIONS)
         self.assertEqual(handlers.ACCOUNTLESS_SOURCES, frozenset({"wordstat"}))
@@ -437,7 +437,7 @@ class FacadeParityTest(unittest.TestCase):
         self.assertEqual(cabinet.SOURCE_SUMMARY, EXPECTED_SOURCE_SUMMARY)
 
     def test_all_sources_are_in_facade_and_cabinet(self):
-        from mcp import handlers
+        from mais_mcp import handlers
         from storage import cabinet
 
         codes = {code for code, _label, _summary, _requires in handlers.INTEGRATIONS}
@@ -714,7 +714,7 @@ class ImportGraphTest(unittest.TestCase):
     def test_no_import_cycles_in_clean_process(self):
         code = (
             "import integrations.registry, auth.oauth_apps, storage.cabinet, "
-            "mcp.handlers, webapp.views.cabinet"
+            "mais_mcp.handlers, webapp.views.cabinet"
         )
         proc = subprocess.run(
             [sys.executable, "-c", code],

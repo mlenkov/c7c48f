@@ -188,7 +188,7 @@ Backfill из `audit_events` не выполняется — история `/bi
 ```bash
 cd /srv/mais/mcp/app
 .venv/bin/python -m unittest discover -s tests -v
-opencode mcp add mais-mcp -- .venv/bin/python -m mcp
+opencode mcp add mais-mcp -- .venv/bin/python -m mais_mcp
 ```
 
 Подробности: `docs/connecting-agents.md`.

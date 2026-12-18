@@ -327,7 +327,7 @@ def healthz():
 @bp.get("/metrics")
 def metrics():
     """Prometheus text metrics (no secrets/PII)."""
-    from mcp.protocol import render_prometheus
+    from mais_mcp.protocol import render_prometheus
 
     return Response(render_prometheus(), mimetype="text/plain; version=0.0.4; charset=utf-8")
 
@@ -348,7 +348,7 @@ def markdown_pages(name: str = ""):
     if internal and not owner:
         return Response("# 401 Unauthorized\n\nВойдите через /login.\n",
                         mimetype="text/markdown; charset=utf-8", status=401)
-    from mcp.handlers import list_integrations
+    from mais_mcp.handlers import list_integrations
     integrations = (list_integrations({}, {"owner": owner})["integrations"] if internal else [])
     body = ui_markdown.page(path, owner, integrations, loader.load_actions())
     return Response(body, mimetype="text/markdown; charset=utf-8",

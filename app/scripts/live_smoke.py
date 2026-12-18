@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from mcp import evidence  # noqa: E402
+from mais_mcp import evidence  # noqa: E402
 from reports.live_readiness import status  # noqa: E402
 
 SOURCES = ("direct", "metrica", "wordstat", "callibri")

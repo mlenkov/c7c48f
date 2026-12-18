@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import ProviderError, request_json
 
 EVIDENCE_SOURCE = "live://yandex-api"

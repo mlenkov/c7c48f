@@ -8,8 +8,8 @@ from flask import Blueprint, Response, jsonify, request
 
 from auth.api_tokens import verify_info as verify_api_token_info
 from billing import service as billing_service
-from mcp.audit import log_event
-from mcp.protocol import dispatch
+from mais_mcp.audit import log_event
+from mais_mcp.protocol import dispatch
 from webapp.extensions import csrf
 
 bp = Blueprint("mcp", __name__)

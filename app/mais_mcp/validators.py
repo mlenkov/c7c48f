@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
-from mcp.errors import invalid_input
-from mcp.tools import MODE_ALLOWED_FIELDS, MODE_REQUIRED_FIELDS, TOOLS_BY_NAME
+from mais_mcp.errors import invalid_input
+from mais_mcp.tools import MODE_ALLOWED_FIELDS, MODE_REQUIRED_FIELDS, TOOLS_BY_NAME
 
 
 def validate_schema(schema: dict, value, path: str = "input") -> list[str]:

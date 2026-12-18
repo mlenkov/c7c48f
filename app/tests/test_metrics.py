@@ -7,7 +7,7 @@ import logging
 import threading
 import unittest
 
-from mcp import protocol
+from mais_mcp import protocol
 
 
 class _ListHandler(logging.Handler):
@@ -32,7 +32,7 @@ class RequestIdTest(unittest.TestCase):
         }
         results = [None, None]
 
-        logger = logging.getLogger("mcp.protocol")
+        logger = logging.getLogger("mais_mcp.protocol")
         handler = _ListHandler()
         handler.setFormatter(logging.Formatter("%(message)s"))
         logger.addHandler(handler)
@@ -117,7 +117,7 @@ class MetricsEndpointTest(unittest.TestCase):
         before = extract_counter(client.get("/metrics").get_data(as_text=True), "mcp_provider_errors_total")
 
         from providers.yandex.common import ProviderError, map_http_error
-        from mcp import protocol as proto
+        from mais_mcp import protocol as proto
 
         err = map_http_error(503, "backend unavailable")
         self.assertIsInstance(err, ProviderError)

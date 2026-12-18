@@ -6,7 +6,7 @@ import os
 import unittest
 
 from auth.store import STORE
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 
 

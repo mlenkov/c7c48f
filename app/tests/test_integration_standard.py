@@ -20,7 +20,7 @@ REQUIRED_SECTIONS = (
 
 
 REPO_PATH_PACKAGES = (
-    "auth", "billing", "catalog", "context", "docs", "integrations", "mcp",
+    "auth", "billing", "catalog", "context", "docs", "integrations", "mais_mcp", "mcp",
     "providers", "reports", "skills", "storage", "tests", "webapp",
 )
 
@@ -176,15 +176,15 @@ class CrossFileInspectorTest(unittest.TestCase):
 
 class RepoLinkExtractionTest(unittest.TestCase):
     def test_extracts_paths_from_all_packages(self):
-        links = _repo_links("`billing/units.py` `auth/oauth_apps.py` `mcp/handlers.py`")
+        links = _repo_links("`billing/units.py` `auth/oauth_apps.py` `mais_mcp/handlers.py`")
         self.assertEqual(
             links,
-            {"billing/units.py", "auth/oauth_apps.py", "mcp/handlers.py"},
+            {"billing/units.py", "auth/oauth_apps.py", "mais_mcp/handlers.py"},
         )
 
     def test_symbol_suffix_is_stripped(self):
         self.assertEqual(
-            _repo_links("`mcp/handlers.py::_backend_mode`"), {"mcp/handlers.py"}
+            _repo_links("`mais_mcp/handlers.py::_backend_mode`"), {"mais_mcp/handlers.py"}
         )
 
     def test_document_links_cover_checklist_packages(self):
@@ -192,7 +192,7 @@ class RepoLinkExtractionTest(unittest.TestCase):
         for expected in (
             "billing/units.py",
             "auth/oauth_apps.py",
-            "mcp/handlers.py",
+            "mais_mcp/handlers.py",
             "storage/migrations.py",
         ):
             self.assertIn(expected, links, f"ссылка на {expected} не проверяется")

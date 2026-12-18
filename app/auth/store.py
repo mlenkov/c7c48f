@@ -10,7 +10,7 @@ import os
 import threading
 from datetime import datetime, timedelta, timezone
 
-from mcp.errors import AuthError, ToolError, forbidden, reauth_required
+from mais_mcp.errors import AuthError, ToolError, forbidden, reauth_required
 from storage import db
 
 # OAuth-токен обновляем заранее, чтобы запрос не ушёл с почти истёкшим токеном.

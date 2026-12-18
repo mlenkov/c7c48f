@@ -14,8 +14,8 @@ from billing.plans import PLAN_FREE, PLANS
 from billing.service import (GRACE_DAYS, STATUS_ACTIVE, STATUS_PAST_DUE,
                              admin_overview, expire_subscriptions,
                              usage_summary)
-from mcp import telemetry_health
-from mcp.audit import log_event
+from mais_mcp import telemetry_health
+from mais_mcp.audit import log_event
 from reports import public_data
 from storage import cabinet as cabinet_store
 from storage import db

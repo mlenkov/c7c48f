@@ -1,7 +1,7 @@
 # VK Ads (VK Реклама) — read-only подключение (T-5.4 / ADR-09)
 
 Статус: **read-only**, live по умолчанию выключен (`MAIS_MCP_VK_ADS_ENABLED=0`).
-Интеграция доказывает архитектуру (manifest + catalog + provider + registry) без правок business-логики `mcp/handlers.py`.
+Интеграция доказывает архитектуру (manifest + catalog + provider + registry) без правок business-логики `mais_mcp/handlers.py`.
 
 ## Что доступно (read)
 

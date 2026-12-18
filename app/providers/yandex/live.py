@@ -23,7 +23,7 @@ ACTIVE_TOKEN_REF = contextvars.ContextVar("mais_mcp_token_ref", default="yandex-
 ACTIVE_CLIENT_LOGIN = contextvars.ContextVar("mais_mcp_client_login", default="")
 
 from auth.secrets import SecretStore
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import ProviderUnavailable, request_json
 from providers.yandex.direct import DirectBackend, _tsv_rows
 from providers.yandex.wordstat import WordstatBackend

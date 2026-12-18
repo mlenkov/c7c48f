@@ -292,7 +292,7 @@ class LiveHandlerRoutingTest(unittest.TestCase):
     CONNECTION = {"token_ref": "client-metrica-token-ref"}
 
     def _call(self, action: dict, arguments: dict | None = None, connection: dict | None = None):
-        from mcp.handlers import call_provider
+        from mais_mcp.handlers import call_provider
 
         return call_provider(action, arguments or {}, connection)
 
@@ -342,7 +342,7 @@ class LiveHandlerRoutingTest(unittest.TestCase):
         self.assertEqual(seen["context_token_ref"], "client-metrica-token-ref")
 
     def test_live_metrica_unknown_action_is_typed_not_fixture(self):
-        from mcp.errors import ToolError
+        from mais_mcp.errors import ToolError
 
         action = {
             "source": "metrica",

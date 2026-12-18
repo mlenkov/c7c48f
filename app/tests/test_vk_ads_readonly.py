@@ -231,7 +231,7 @@ class VkAdsHandlerIntegrationTest(TemporaryDatabaseTest, unittest.TestCase):
 
     @staticmethod
     def call(name: str, arguments: dict) -> dict:
-        from mcp import protocol
+        from mais_mcp import protocol
 
         r = protocol.dispatch(
             {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}

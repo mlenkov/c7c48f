@@ -11,7 +11,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from mcp.errors import ToolError
+from mais_mcp.errors import ToolError
 from providers.registry import ACTION_METHOD, method_for
 from providers.yandex.common import ProviderError
 from providers.yandex.direct import READ_SERVICES, UNSUPPORTED_READS, DirectBackend
@@ -346,7 +346,7 @@ class ReportsEndToEndTest(TemporaryDatabaseTest, unittest.TestCase):
 
     @staticmethod
     def call(name: str, arguments: dict) -> dict:
-        from mcp import protocol
+        from mais_mcp import protocol
 
         response = protocol.dispatch(
             {
@@ -496,7 +496,7 @@ class ReportRegistryTest(unittest.TestCase):
 
 class UnsupportedReadsTest(unittest.TestCase):
     def test_errors_helper_returns_typed_tool_error(self):
-        from mcp.errors import provider_unsupported
+        from mais_mcp.errors import provider_unsupported
 
         error = provider_unsupported("нет метода", "direct.capabilities.list")
         self.assertEqual(error.code, "provider_unsupported")
@@ -517,7 +517,7 @@ class UnsupportedReadsTest(unittest.TestCase):
         self.assertIn("Direct API", caught.exception.message)
 
     def test_handler_preserves_provider_unsupported_code(self):
-        from mcp.handlers import call_provider
+        from mais_mcp.handlers import call_provider
 
         action = {
             "source": "direct",

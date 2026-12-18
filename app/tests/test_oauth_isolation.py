@@ -17,8 +17,8 @@ from unittest.mock import patch
 from auth import oauth_apps, yandex_provider
 from auth.secrets import generate_key
 from auth.store import STORE
-from mcp import protocol
-from mcp.errors import ToolError
+from mais_mcp import protocol
+from mais_mcp.errors import ToolError
 from storage import cabinet, db
 from tests.db_isolation import TemporaryDatabaseTest
 from webapp import create_app
@@ -246,7 +246,7 @@ class OAuthIsolationTest(TemporaryDatabaseTest, unittest.TestCase):
             (foreign, "direct", OTHER_OWNER, "Foreign", "login", None, "token-foreign"),
         )
         self._call("get_action_knowledge", {"action_id": "direct.campaigns.list"})
-        with patch("mcp.handlers.call_provider") as provider:
+        with patch("mais_mcp.handlers.call_provider") as provider:
             out = self._call(
                 "execute_action",
                 {"action_id": "direct.campaigns.list", "connection_id": foreign,

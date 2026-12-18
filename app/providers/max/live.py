@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from mcp import evidence
+from mais_mcp import evidence
 from providers.yandex.common import DEFAULT_TIMEOUT, ProviderError, map_http_error, redact
 
 BASE = "https://platform-api2.max.ru"

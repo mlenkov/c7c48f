@@ -19,7 +19,7 @@ from storage import app_config
 from webapp.security import current_owner
 
 try:
-    from mcp.audit import log_event as _audit_log_event
+    from mais_mcp.audit import log_event as _audit_log_event
 except Exception:  # pragma: no cover - audit must not break login
     _audit_log_event = None
 

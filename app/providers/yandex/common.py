@@ -100,7 +100,7 @@ class ProviderError(RuntimeError):
 
 def _record_provider_error(source: str, code: str) -> None:
     try:
-        from mcp.protocol import record_provider_error
+        from mais_mcp.protocol import record_provider_error
 
         record_provider_error(source, code)
     except Exception:
@@ -529,7 +529,7 @@ def map_http_error(status: int, body=None, headers=None) -> ProviderError:
     _record_provider_error("yandex", code)
     try:
         import logging, json as _json
-        from mcp.protocol import get_request_id
+        from mais_mcp.protocol import get_request_id
         logging.getLogger(__name__).warning(_json.dumps({
             "event": "provider.error",
             "source": "providers.yandex.common",

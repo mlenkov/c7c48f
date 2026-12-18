@@ -15,8 +15,8 @@ from billing import service as billing_service
 from billing.units import units_for
 from catalog import loader
 from integrations import registry
-from mcp import audit, evidence, telemetry_health
-from mcp.errors import (
+from mais_mcp import audit, evidence, telemetry_health
+from mais_mcp.errors import (
     ToolError,
     connection_required,
     forbidden_token_scope,
@@ -30,7 +30,7 @@ from mcp.errors import (
     unknown_action,
     write_disabled,
 )
-from mcp.validators import validate_schema
+from mais_mcp.validators import validate_schema
 from providers.yandex.fixture import METHODS
 from reports.intents import STORE as INTENTS
 from reports.intents import write_enabled
@@ -365,7 +365,7 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
     Dispatch унифицирован: live-источники идут через Provider.read(action_id, args, context)
     (выбор backend'а — в providers.registry, источник правды — каталог).
     """
-    from mcp.errors import provider_unavailable
+    from mais_mcp.errors import provider_unavailable
     from providers.base import ConnectionContext
     from providers.registry import backend_for, supports_live_action
     from providers.yandex.common import ProviderError, redact

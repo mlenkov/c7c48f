@@ -6,7 +6,7 @@ import os
 import unittest
 
 from auth.store import STORE
-from mcp import protocol
+from mais_mcp import protocol
 from tests.db_isolation import TemporaryDatabaseTest
 
 CID = "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f70"

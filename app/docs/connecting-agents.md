@@ -87,7 +87,7 @@ cp .env.example .env
 HTTP локально:
 ```bash
 MAIS_MCP_API_TOKEN=test-token MAIS_MCP_OWNER=test-owner \
-  ../venv/bin/python -m mcp --transport http --host 127.0.0.1 --port 18765
+  ../venv/bin/python -m mais_mcp --transport http --host 127.0.0.1 --port 18765
 ```
 
 ## 6. Обязательный порядок вызовов (для агента)
