@@ -88,3 +88,27 @@ class AdminDebugToolsHandlersTest(TemporaryDatabaseTest, unittest.TestCase):
         }
         res = protocol.dispatch(body, owner="mllenkov")
         self.assertEqual(res["result"]["structuredContent"]["error"]["code"], "tool_not_found")
+
+    def test_admin_can_list_integrations_for_target_user(self):
+        db.execute(
+            "INSERT INTO connections(connection_id,source,owner,label,account_ref,token_ref,full_access) VALUES(?,?,?,?,?,?,?)",
+            ("11111111-1111-4111-8111-111111111111", "direct", "mllenkov", "Mlk Direct", "12345", "secret-ref", 0),
+        )
+        res = _call("admin_list_integrations", {"target_owner": "mllenkov"}, owner="demo-owner")
+        self.assertEqual(res["target_owner"], "mllenkov")
+        direct = [i for i in res["integrations"] if i["integration_id"] == "direct"][0]
+        self.assertEqual(len(direct["connections"]), 1)
+        self.assertEqual(direct["connections"][0]["label"], "Mlk Direct")
+        dumped = json.dumps(res, ensure_ascii=False)
+        for forbidden in ('"token_ref"', '"secret-ref"', "secret-ref"):
+            self.assertNotIn(forbidden, dumped)
+
+    def test_non_admin_cannot_list_integrations_for_target_user(self):
+        body = {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "admin_list_integrations", "arguments": {"target_owner": "mllenkov"}},
+        }
+        res = protocol.dispatch(body, owner="mllenkov")
+        self.assertEqual(res["result"]["structuredContent"]["error"]["code"], "tool_not_found")

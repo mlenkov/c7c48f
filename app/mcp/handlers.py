@@ -186,8 +186,7 @@ def _owner_context(owner: str) -> dict:
     return {"projects": project_items, "account_context": account_context}
 
 
-def list_integrations(params: dict, ctx: dict) -> dict:
-    owner = ctx["owner"]
+def _list_integrations_for_owner(owner: str, params: dict) -> dict:
     limit = params.get("limit", CONNECTIONS_PAGE_SIZE)
     offset = decode_cursor(params.get("cursor"))
     connection_offset = params.get("connection_offset", 0)
@@ -255,6 +254,10 @@ def list_integrations(params: dict, ctx: dict) -> dict:
         "sqlite:connections::ConnectionStore.connections_for(owner)", limitations
     )
     return result
+
+
+def list_integrations(params: dict, ctx: dict) -> dict:
+    return _list_integrations_for_owner(ctx["owner"], params)
 
 
 def search_actions(params: dict, ctx: dict) -> dict:
@@ -1223,6 +1226,17 @@ def admin_get_account(params: dict, ctx: dict) -> dict:
     }
 
 
+def admin_list_integrations(params: dict, ctx: dict) -> dict:
+    actor = _require_admin(ctx)
+    target = _resolve_target_owner(params.get("target_owner"))
+    target_owner = target["owner"]
+    result = _list_integrations_for_owner(target_owner, params)
+    result["target_owner"] = target_owner
+    audit.log_event("admin_list_integrations", owner=actor, tool="admin_list_integrations", outcome="ok",
+                    input_data={"target_owner": target_owner})
+    return result
+
+
 HANDLERS = {
     "list_integrations": list_integrations,
     "search_actions": search_actions,
@@ -1230,4 +1244,5 @@ HANDLERS = {
     "execute_action": execute_action,
     "admin_list_accounts": admin_list_accounts,
     "admin_get_account": admin_get_account,
+    "admin_list_integrations": admin_list_integrations,
 }
