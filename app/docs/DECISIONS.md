@@ -1942,3 +1942,10 @@ foreign login refusal, provider error без утечки токена). Callbac
 - **Discovery/search:** `search_actions` matches and ranks deterministically over `action_id`, `title`, `summary`, `tags`, and `aliases` (alias query finds action). Stable cursor pagination preserved (offset over stable ranked list; tie-break by `action_id`).
 - **xmlriver off-flag:** `wordstat.xmlriver.*` actions remain hidden from `search_actions` when `MAIS_MCP_WORDSTAT_BACKEND != "xmlriver"` (A3 guard preserved; no regression).
 - **Safety:** `MAIS_MCP_WRITE_ENABLED` default remains false (unchanged).
+
+## T-2.3/T-2.4 text summary + concurrent stdio dispatch (2026-12-18)
+
+**Решение (text parity break, сознательный):** `protocol._text_result` и SDK tool results больше не кладут полный JSON payload в `content[].text`. Text = краткое резюме ≤500 символов (стабильные ключи/счётчики/код ошибки), полный payload остаётся только в `structuredContent` (MCP) / structured tool result. Это намеренный разрыв text-паритета ради ограничения размера text-ответа (gate: 100 connections → text ≤ лимита) и снижения шума для клиентов; structuredContent-совместимость сохранена.
+**Stdio/конкурентность:** stdio остаётся на SDK v2 (`MCPServer.run(transport="stdio")`). Синхронные провайдеры/handlers выполняются через `asyncio.to_thread(...)`, чтобы не блокировать event loop SDK — ping отвечает во время долгого tool call.
+**Семафор источника:** `handlers.call_provider` ограничивает параллелизм Direct reports (`direct:reports`) до 5 одновременных вызовов (`threading.Semaphore`, per-source key); слот освобождается в `finally`.
+**Инварианты:** `MAIS_MCP_WRITE_ENABLED=false` default сохранён; structuredContent контракт/схемы не менялись; legacy `protocol.dispatch` контракт сохранён.
