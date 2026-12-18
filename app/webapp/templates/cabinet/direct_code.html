@@ -2,18 +2,19 @@
 {% from "components/forms.html" import csrf, field with context %}
 {% from "components/ui.html" import page_header with context %}
 {% block body %}
-{% call page_header("Подключить " ~ label ~ " по коду", "Для этого приложения Яндекс не делает redirect на наш сайт: он показывает код подтверждения, который нужно вставить сюда.") %}{% endcall %}
+{% call page_header("Подключить " ~ label ~ " по коду подтверждения", "Это code-flow (без browser OAuth redirect на наш сайт): получите код на Яндексе, вставьте его сюда, затем проверьте статус подключения.") %}{% endcall %}
 <ol class="steps-list">
-<li>Откройте <a class="link" href="{{ authorize_url }}" target="_blank" rel="noopener">страницу Яндекса</a> и разрешите доступ.</li>
-<li>Скопируйте показанный код подтверждения (действует 10 минут).</li>
-<li>Вставьте его в поле ниже и нажмите «Подключить».</li>
+<li><strong>Получить код:</strong> откройте <a class="link" href="{{ authorize_url }}" target="_blank" rel="noopener">страницу выдачи кода на Яндексе</a> и разрешите доступ. Яндекс покажет код подтверждения (без возврата на наш сайт).</li>
+<li><strong>Скопируйте код</strong> подтверждения — он действует 10 минут.</li>
+<li><strong>Вставить код:</strong> вставьте код в поле ниже и нажмите «Подключить». После отправки проверьте статус подключения на странице <a class="link" href="/integrations">Интеграции</a>.</li>
 </ol>
 <form method="post" action="/oauth/yandex-provider/code" class="panel panel-narrow">
 {{ csrf() }}
 <input type="hidden" name="source" value="{{ source }}">
 {{ field("Название подключения", "label", placeholder=label) }}
-{{ field("Код подтверждения *", "code", required=true, autocomplete="off", hint="Одноразовый код со страницы Яндекса.") }}
+{{ field("Код подтверждения *", "code", required=true, autocomplete="off", hint="Одноразовый код со страницы Яндекса. Вставьте код как есть.") }}
 <div class="modal-actions modal-actions-start"><button class="btn mais-btn" type="submit">Подключить</button>
 <a class="btn btn-ghost mais-btn mais-btn-ghost" href="/integrations">Отмена</a></div>
+<p class="form-hint mais-help">Проверьте результат после отправки: подключение должно появиться в списке интеграций со статусом проверки.</p>
 </form>
 {% endblock %}
