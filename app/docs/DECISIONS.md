@@ -1920,3 +1920,9 @@ foreign login refusal, provider error без утечки токена). Callbac
 - **Новая интеграция:** карточка каталога (+ `provider.live_method` для live) + adapter/backend + запись `_BACKENDS` в registry; **0 правок `mcp/handlers.py`** (canary-тест фиксирует отсутствие source-hardcode).
 - **Evidence:** `tests/test_catalog_source_of_truth.py` (schema missing-field fail, invalid load fail, ACTION_METHOD==catalog, canary no-handlers-source-hardcode, fixture new integration via catalog+adapter only, unified Provider.read dispatch for registered sources) красный на origin/main, зелёный на head; регрессии handlers/catalog/provider зелёные.
 
+## T-1.6b billing dormant guard (2026-12-18)
+
+**Решение:** при `MAIS_MCP_BILLING_ENABLED=false` (default) billing callback route (`POST /billing/callback/alfabank`) возвращает `503 {"status":"disabled"}` до любой верификации/записи в БД (no DB side effect). Это закрывает случайную активацию платежного контура, пока billing выключен.
+**Ошибки не глотаются:** в `billing.service` silent `except Exception: pass` в rollback-компенсации и `except Exception` без логирования в activation/repair путях заменены на `log.exception(...)` с контекстом (`owner`, `external_id`), без изменения поведения (возвращаемый результат/rollback сохраняются).
+**Тесты:** `tests/test_billing_dormant_guard.py` — callback POST возвращает 503 и не меняет payment/subscription при flag off; activation/repair failures логируются (assertLogs). Red на parent (origin/main): guard отсутствует (500/провал в verify вместо 503) и исключения не логируются. Green на head.
+**Scope:** только dormant guard + logging; D6 reconciliation (`reconcile_payments`, state machine) отложена в T-B.1 до триггера `BILLING_ENABLED=true` (PR #23 закрыт как deferred).

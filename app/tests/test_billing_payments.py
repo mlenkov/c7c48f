@@ -506,6 +506,10 @@ class CallbackRouteTest(TemporaryDatabaseTest, unittest.TestCase):
         self.app = create_app()
         self.app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
         self.client = self.app.test_client()
+        # Dormant guard requires billing flag on for callback route to operate.
+        self._billing_flag = patch.dict(os.environ, {"MAIS_MCP_BILLING_ENABLED": "true"})
+        self._billing_flag.start()
+        self.addCleanup(self._billing_flag.stop)
 
     def post(self, payload, **kwargs):
         return self.client.post(CALLBACK, json=payload, **kwargs)
