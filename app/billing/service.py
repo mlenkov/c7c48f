@@ -1998,7 +1998,7 @@ def _rollback_payment(external_id: str, had_pending: bool) -> None:
         else:
             db.execute("DELETE FROM payments WHERE external_id=?", (external_id,))
     except Exception:  # pragma: no cover - компенсация не должна маскировать ошибку
-        pass
+        log.exception("rollback payment failed external_id=%s", external_id)
 
 
 def _repair_activation(payment: dict) -> bool:
@@ -2082,6 +2082,7 @@ def apply_payment(event: dict) -> dict:
         try:
             repaired = _repair_activation(existing)
         except Exception:
+            log.exception("repair activation failed external_id=%s", external_id)
             # Оплата записана, но подписка не активирована: пусть банк повторит.
             return {
                 "applied": False,
@@ -2153,6 +2154,7 @@ def apply_payment(event: dict) -> dict:
     try:
         subscribe(owner, plan["code"], now)
     except Exception:
+        log.exception("subscription activation failed owner=%s external_id=%s", owner, external_id)
         _rollback_payment(external_id, had_pending=existing is not None)
         return {"applied": False, "reason": "activation_failed", "plan_changed": False}
     after = _active_row(owner)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import stat
 import subprocess
@@ -129,11 +130,15 @@ class BackupExecutionTest(unittest.TestCase):
             (root / ".secrets" / "sample.enc").write_text("dummy", encoding="utf-8")
 
             dest = root / "out"
+            env = dict(os.environ)
+            env.pop("MAIS_MCP_DB_PATH", None)
+            env.pop("MAIS_MCP_SKIP_LEGACY", None)
             result = subprocess.run(
                 ["bash", str(script), str(dest)],
                 cwd=root,
                 capture_output=True,
                 text=True,
+                env=env,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

@@ -21,7 +21,7 @@ from billing.limits import MSK
 from billing.notifications import mark_read, unread
 from billing.payments import PaymentError, payment_by_id, payload_sha256
 from billing.plans import PLANS
-from billing.service import account_balance, apply_payment, payments_for, usage_summary
+from billing.service import account_balance, apply_payment, billing_enabled, payments_for, usage_summary
 from reports import public_data
 from webapp import charts
 from webapp.extensions import csrf
@@ -349,6 +349,8 @@ def _callback_ip_allowed() -> bool:
 @bp.post("/billing/callback/alfabank")
 @csrf.exempt
 def alfabank_callback():
+    if not billing_enabled():
+        return jsonify({"status": "disabled"}), 503
     provider = AlfaBankProvider.from_env()
     if provider is None:
         return jsonify(NOT_CONFIGURED), 503
