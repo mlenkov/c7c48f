@@ -31,3 +31,11 @@
 - **Stdio transport:** `serve_stdio()` keeps env guard (`MAIS_MCP_API_TOKEN` + `MAIS_MCP_OWNER`) and runs SDK stdio transport (`mcp.run(transport="stdio")`).
 - **Safety:** `MAIS_MCP_WRITE_ENABLED` default remains false (unchanged). No secret/token logging added.
 - **Evidence (gates):** `test_contract_parity` green (22 tests) and `test_protocol` green (14 tests). New negative/positive SDK HTTP tests green (3): invalid bearer -> 401, `Origin: evil.com` -> 403 refusal, valid bearer initialize over streamable HTTP -> `mais-mcp` initialize result. Stdio smoke: initialize + tools/list over SDK stdio returns 4 tools. `test_billing_mcp` green (54). Red-on-parent: `app/mais_mcp/server.py` absent on origin/main.
+
+## T-2.5/T-2.6 — Validator (jsonschema Draft 2020-12) + search_actions discovery
+
+- **Validator:** `mais_mcp.validators.validate_schema` now validates via `jsonschema.Draft202012Validator` (Draft 2020-12) with deterministic error ordering; preserves `validate_schema`/`validate_tool_input` API and execute_action mode/field guards.
+- **Depth limit:** nested depth > 50 (value or schema) is rejected as a validation violation (`nesting depth exceeds limit (50)`), preventing deep-nesting DoS.
+- **Discovery/search:** `search_actions` matches and ranks deterministically over `action_id`, `title`, `summary`, `tags`, and `aliases` (alias query finds action). Stable cursor pagination preserved (offset over stable ranked list; tie-break by `action_id`).
+- **xmlriver off-flag:** `wordstat.xmlriver.*` actions remain hidden from `search_actions` when `MAIS_MCP_WORDSTAT_BACKEND != "xmlriver"` (A3 guard preserved; no regression).
+- **Safety:** `MAIS_MCP_WRITE_ENABLED` default remains false (unchanged).

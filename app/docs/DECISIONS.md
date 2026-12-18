@@ -1934,3 +1934,11 @@ foreign login refusal, provider error без утечки токена). Callbac
 **Миграции CLI:** `python -m mais_mcp.storage.migrate` (idempotent, применяет pending migrations через `storage.db.connect()` / `MAIS_MCP_DB_PATH`). Оба новых unit-файла вызывают его в `ExecStartPre` до старта процесса.
 **Инварианты:** `MAIS_MCP_WRITE_ENABLED=false` сохранён (default в коде + явный `Environment=MAIS_MCP_WRITE_ENABLED=false` в новых units). Поведение MCP/Flask не менялось, только упаковка/точка входа/деплой.
 **Evidence:** unit tests 1141 passed (`MAIS_MCP_WRITE_ENABLED=false`, без `*live*`), ruff clean, mypy clean on new modules; red-on-parent: origin/main had 132 legacy `mcp`-package import matches in `app/` vs 0 on head.
+
+## T-2.5/T-2.6 — Validator (jsonschema Draft 2020-12) + search_actions discovery
+
+- **Validator:** `mais_mcp.validators.validate_schema` now validates via `jsonschema.Draft202012Validator` (Draft 2020-12) with deterministic error ordering; preserves `validate_schema`/`validate_tool_input` API and execute_action mode/field guards.
+- **Depth limit:** nested depth > 50 (value or schema) is rejected as a validation violation (`nesting depth exceeds limit (50)`), preventing deep-nesting DoS.
+- **Discovery/search:** `search_actions` matches and ranks deterministically over `action_id`, `title`, `summary`, `tags`, and `aliases` (alias query finds action). Stable cursor pagination preserved (offset over stable ranked list; tie-break by `action_id`).
+- **xmlriver off-flag:** `wordstat.xmlriver.*` actions remain hidden from `search_actions` when `MAIS_MCP_WORDSTAT_BACKEND != "xmlriver"` (A3 guard preserved; no regression).
+- **Safety:** `MAIS_MCP_WRITE_ENABLED` default remains false (unchanged).

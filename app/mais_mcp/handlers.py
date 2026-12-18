@@ -255,10 +255,67 @@ def list_integrations(params: dict, ctx: dict) -> dict:
     return result
 
 
+def _norm_search(text: str) -> str:
+    return " ".join(str(text).lower().replace("_", " ").replace("-", " ").replace(".", " ").split())
+
+
+def _search_score(query: str, action_id: str, title: str, summary: str, tags: list[str], aliases: list[str]) -> int:
+    """Детерминированный скоринг релевантности (больше = релевантнее)."""
+    q = _norm_search(query)
+    if not q:
+        return 0
+    q_compact = q.replace(" ", "")
+    words = [w for w in q.split() if len(w) >= 2]
+    aid = _norm_search(action_id)
+    title_n = _norm_search(title)
+    summary_n = _norm_search(summary)
+    tags_n = [_norm_search(t) for t in tags]
+    aliases_n = [_norm_search(a) for a in aliases]
+
+    score = 0
+    # action_id
+    if q == aid or q_compact == aid.replace(" ", ""):
+        score += 1200
+    elif aid.startswith(q) or q in aid:
+        score += 700
+    # title
+    if q == title_n:
+        score += 1100
+    elif q and q in title_n:
+        score += 500
+    # aliases (gate: alias query must find action)
+    for alias in aliases_n:
+        if not alias:
+            continue
+        if q == alias:
+            score += 1300
+        elif alias.startswith(q) or q in alias:
+            score += 800
+        elif words and all(any(w in aw for aw in alias.split()) for w in words):
+            score += 600
+    # summary
+    if q and q in summary_n:
+        score += 300
+    # tags
+    for tag in tags_n:
+        if q == tag:
+            score += 400
+        elif q and q in tag:
+            score += 200
+    # token overlap fallback (keeps legacy fuzzy behavior)
+    if score == 0 and words:
+        hay = " ".join([aid, title_n, summary_n, " ".join(tags_n), " ".join(aliases_n)])
+        hay_tokens = [t for t in hay.split() if t]
+        overlap = sum(1 for w in words if any(t.startswith(w) or w in t for t in hay_tokens))
+        if overlap:
+            score += overlap * 50
+    return score
+
+
 def search_actions(params: dict, ctx: dict) -> dict:
     filters = {str(tag).strip().lower() for tag in (params.get("tags") or []) if str(tag).strip()}
     xmlriver_enabled = os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") == "xmlriver"
-    actions = []
+    candidates: list[dict] = []
     for action_id, data in list(loader.load_actions().items()):
         if action_id.startswith("wordstat.xmlriver.") and not xmlriver_enabled:
             continue
@@ -267,29 +324,37 @@ def search_actions(params: dict, ctx: dict) -> dict:
         tags = data.get("tags", [data.get("source", "yandex")])
         if filters and not filters.issubset({str(tag).lower() for tag in tags}):
             continue
-        actions.append(
-            {
-                "action_id": action_id,
-                "integration_id": data.get("source"),
-                "version": data.get("version", "1.0.0"),
-                "title": data.get("title", data.get("summary", action_id)[:128]),
-                "summary": data.get("summary", ""),
-                "tags": tags,
-                "access_mode": data.get("access_mode", "standard"),
-                "kind": data.get("kind", "change" if "set" in action_id else "read"),
-                "risk": data.get("risk", "medium" if "set" in action_id else "none"),
-                "requires_full_access": bool(data.get("requires_full_access", False)),
-                "source_account_kind": data.get("source_account_kind", "none" if not data.get("requires_connection", True) else "from_request"),
-            }
-        )
-    q = params["query"].lower()
-    words = [w for w in q.replace("_", " ").split() if len(w) >= 3]
-    if q:
-        actions = [
-            a for a in actions
-            if q in f"{a['action_id']} {a['summary']}".lower()
-            or any(any(w.startswith(t) for w in f"{a['action_id']} {a['summary']}".lower().replace('.', ' ').split()) for t in words)
-        ]
+        title = data.get("title", data.get("summary", action_id)[:128])
+        summary = data.get("summary", "")
+        aliases = list(data.get("aliases", []))
+        item = {
+            "action_id": action_id,
+            "integration_id": data.get("source"),
+            "version": data.get("version", "1.0.0"),
+            "title": title,
+            "summary": summary,
+            "tags": tags,
+            "access_mode": data.get("access_mode", "standard"),
+            "kind": data.get("kind", "change" if "set" in action_id else "read"),
+            "risk": data.get("risk", "medium" if "set" in action_id else "none"),
+            "requires_full_access": bool(data.get("requires_full_access", False)),
+            "source_account_kind": data.get("source_account_kind", "none" if not data.get("requires_connection", True) else "from_request"),
+        }
+        candidates.append({"item": item, "aliases": aliases, "title": title, "summary": summary, "tags": tags})
+
+    q = str(params.get("query") or "")
+    scored: list[tuple[int, str, dict]] = []
+    for c in candidates:
+        item = c["item"]
+        score = _search_score(q, item["action_id"], c["title"], c["summary"], c["tags"], c["aliases"])
+        if q and score <= 0:
+            continue
+        scored.append((score, item["action_id"], item))
+
+    # Ранжирование: релевантность desc, затем action_id asc (стабильные курсоры).
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    actions = [item for _score, _aid, item in scored]
+
     offset = decode_cursor(params.get("cursor"))
     limit = params.get("limit", 20)
     page = actions[offset : offset + limit]
