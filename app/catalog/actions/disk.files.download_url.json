@@ -2,25 +2,50 @@
   "action_id": "disk.files.download_url",
   "source": "disk",
   "summary": "Краткоживущая ссылка на скачивание файла Яндекс Диска",
-  "modes": ["read"],
+  "modes": [
+    "read"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "generic_read"},
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "live_method": "read"
+  },
   "input_schema": {
     "type": "object",
     "properties": {
-      "path": {"type": "string", "minLength": 1}
+      "path": {
+        "type": "string",
+        "minLength": 1
+      }
     },
-    "required": ["path"],
+    "required": [
+      "path"
+    ],
     "additionalProperties": false
   },
-  "output_schema": {"type": "object"},
+  "output_schema": {
+    "type": "object"
+  },
   "limits": [
     "URL — краткоживущая capability: срок жизни ограничен, ссылку нельзя публиковать или переиспользовать",
     "Ссылка выдаётся провайдером и не кэшируется сервером"
   ],
   "examples": [
-    {"mode": "read", "arguments": {"path": "/docs/report.pdf"}}
+    {
+      "mode": "read",
+      "arguments": {
+        "path": "/docs/report.pdf"
+      }
+    }
   ],
-  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
-  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/disk/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
 }

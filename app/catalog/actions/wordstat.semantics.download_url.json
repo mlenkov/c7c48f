@@ -68,7 +68,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "semantics_download_url"
+    "method": "semantics_download_url",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

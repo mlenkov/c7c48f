@@ -69,7 +69,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.changes.check_campaigns"
+    "action_id": "direct.changes.check_campaigns",
+    "live_method": "changes"
   },
   "input_schema": {
     "additionalProperties": false,

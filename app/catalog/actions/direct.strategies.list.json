@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.strategies.list"
+    "action_id": "direct.strategies.list",
+    "live_method": "strategies"
   },
   "input_schema": {
     "additionalProperties": false,

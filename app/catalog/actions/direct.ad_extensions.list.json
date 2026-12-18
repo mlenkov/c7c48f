@@ -85,7 +85,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.ad_extensions.list"
+    "action_id": "direct.ad_extensions.list",
+    "live_method": "adextensions"
   },
   "input_schema": {
     "additionalProperties": false,

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mais.local/schemas/action-card.schema.json",
+  "title": "ActionCard",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "action_id",
+    "source",
+    "summary",
+    "provider",
+    "input_schema",
+    "output_schema",
+    "requires_connection",
+    "confirmation",
+    "modes",
+    "limits",
+    "examples",
+    "evidence_basis"
+  ],
+  "properties": {
+    "action_id": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1 },
+    "title": { "type": "string" },
+    "version": { "type": "string" },
+    "description": { "type": "string" },
+    "requires_connection": { "type": "boolean" },
+    "requires_full_access": { "type": "boolean" },
+    "risk": { "type": "string" },
+    "access_mode": { "type": "string" },
+    "kind": { "type": "string" },
+    "aliases": { "type": "array", "items": { "type": "string" } },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "when_to_use": { "type": "array", "items": { "type": "string" } },
+    "when_not_to_use": { "type": "array", "items": { "type": "string" } },
+    "modes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "limits": { "type": "array" },
+    "examples": { "type": "array" },
+    "errors": { "type": "array" },
+    "evidence_basis": { "type": "object" },
+    "permissions": { "type": "object" },
+    "usage_rules": { "type": "object" },
+    "confirmation_rules": { "type": "object" },
+    "input_schema": { "type": "object" },
+    "output_schema": { "type": "object" },
+    "confirmation": { "type": "object" },
+    "provider": {
+      "type": "object",
+      "required": ["method"],
+      "additionalProperties": true,
+      "properties": {
+        "adapter": { "type": "string" },
+        "method": { "type": "string", "minLength": 1 },
+        "action_id": { "type": "string" },
+        "live_method": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

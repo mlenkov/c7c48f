@@ -8,7 +8,8 @@
   "requires_connection": true,
   "provider": {
     "adapter": "fixture",
-    "method": "reports_get_metrica"
+    "method": "reports_get_metrica",
+    "live_method": "read"
   },
   "input_schema": {
     "type": "object",

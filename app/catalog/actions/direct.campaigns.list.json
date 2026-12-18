@@ -110,7 +110,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "campaigns_list",
-    "action_id": "direct.campaigns.list"
+    "action_id": "direct.campaigns.list",
+    "live_method": "campaigns"
   },
   "input_schema": {
     "additionalProperties": false,

@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.turbo_pages.list"
+    "action_id": "direct.turbo_pages.list",
+    "live_method": "turbopages"
   },
   "input_schema": {
     "additionalProperties": false,

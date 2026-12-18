@@ -53,7 +53,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.capabilities.list"
+    "action_id": "direct.capabilities.list",
+    "live_method": "unsupported"
   },
   "input_schema": {
     "additionalProperties": false,

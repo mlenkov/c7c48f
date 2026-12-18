@@ -86,7 +86,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.clients.get"
+    "action_id": "direct.clients.get",
+    "live_method": "clients"
   },
   "input_schema": {
     "additionalProperties": false,

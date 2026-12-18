@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.audience_targets.list"
+    "action_id": "direct.audience_targets.list",
+    "live_method": "audiencetargets"
   },
   "input_schema": {
     "additionalProperties": false,

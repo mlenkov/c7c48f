@@ -2,25 +2,44 @@
   "action_id": "max.chats.get",
   "source": "max",
   "summary": "Информация о чате MAX",
-  "modes": ["read"],
+  "modes": [
+    "read"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "chats_get"},
+  "provider": {
+    "adapter": "fixture",
+    "method": "chats_get",
+    "live_method": "read"
+  },
   "input_schema": {
     "type": "object",
     "properties": {
-      "chat_id": {"type": "integer", "minimum": 1}
+      "chat_id": {
+        "type": "integer",
+        "minimum": 1
+      }
     },
     "additionalProperties": false
   },
-  "output_schema": {"type": "object"},
+  "output_schema": {
+    "type": "object"
+  },
   "limits": [
     "chat_id необязателен: по умолчанию берётся ID чата из подключения",
     "GET /chats с июня 2026 не поддерживается — доступен только чат по ID"
   ],
   "examples": [
-    {"mode": "read", "arguments": {"chat_id": 123456789}}
+    {
+      "mode": "read",
+      "arguments": {
+        "chat_id": 123456789
+      }
+    }
   ],
-  "confirmation": {"required": false, "rule": "Только чтение, подтверждение не требуется"},
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
   "evidence_basis": {
     "source": "https://dev.max.ru/docs-api",
     "authority": "official-doc",

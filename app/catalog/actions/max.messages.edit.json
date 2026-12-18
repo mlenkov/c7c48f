@@ -2,19 +2,40 @@
   "action_id": "max.messages.edit",
   "source": "max",
   "summary": "Редактирование сообщения MAX",
-  "modes": ["prepare", "execute", "status"],
+  "modes": [
+    "prepare",
+    "execute",
+    "status"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "messages_edit"},
+  "provider": {
+    "adapter": "fixture",
+    "method": "messages_edit",
+    "live_method": "read"
+  },
   "input_schema": {
     "type": "object",
     "properties": {
-      "message_id": {"type": "string", "minLength": 1, "maxLength": 256},
-      "text": {"type": "string", "minLength": 1, "maxLength": 4000}
+      "message_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      }
     },
-    "required": ["message_id", "text"],
+    "required": [
+      "message_id",
+      "text"
+    ],
     "additionalProperties": false
   },
-  "output_schema": {"type": "object"},
+  "output_schema": {
+    "type": "object"
+  },
   "limits": [
     "Не более 4000 символов в тексте",
     "Требуется отдельное согласие пользователя в чате до execute",
@@ -22,8 +43,19 @@
     "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
   ],
   "examples": [
-    {"mode": "prepare", "arguments": {"message_id": "mid.0000000000001", "text": "Новый текст"}},
-    {"mode": "execute", "arguments": {"intent_id": "<из prepare>"}}
+    {
+      "mode": "prepare",
+      "arguments": {
+        "message_id": "mid.0000000000001",
+        "text": "Новый текст"
+      }
+    },
+    {
+      "mode": "execute",
+      "arguments": {
+        "intent_id": "<из prepare>"
+      }
+    }
   ],
   "confirmation": {
     "required": true,

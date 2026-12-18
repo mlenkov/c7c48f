@@ -1871,7 +1871,6 @@ Legacy unknown connections: требуется аудит/re-connect в WP-5 T-5
 - Аудит: start/end уже писались (`admin_impersonate_start` / `admin_impersonate_stop` в `audit_events`); сохранено. Добавлен явный UI banner "Вы действуете как X" в cabinet layout (`data-impersonation-banner`) на время impersonation.
 - Опасные действия блокируются server-side при `is_impersonating()` (HTTP 403): создание/отзыв MCP токенов (`POST/DELETE /api/tokens*`), удаление интеграции (`DELETE /api/integrations/*`), удаление проекта (`DELETE /api/projects/*`), изменение security/settings (`POST /api/settings`). Rationale: impersonation — read/support режим; мутации секретов/доступа/настроек должен делать реальный владелец.
 
-<<<<<<< HEAD
 ## D075 — D070 / T-5.5: Direct code-flow UX truthfulness (keep code-flow in v1) (2026-12-17)
 
 **Контекст:** T-5.5 зафиксировал расхождение UX и фактического механизма Direct: в
@@ -1911,3 +1910,13 @@ foreign login refusal, provider error без утечки токена). Callbac
 **Direct (ADR-07):** для Direct в v1 остаётся code-flow (код подтверждения), **без browser OAuth-переадресации** и без обещания browser OAuth. Рабочий путь — «Подключить по коду» или ручной токен. Это осознанное ограничение v1 (Direct API-приложение без web callback в текущем контуре).
 **Проверка подключения:** для подключённых строк добавлена кнопка «Проверить подключение» (безопасный read-probe через существующий `/api/integrations/<id>/verify`); для отсутствующего connection_id API возвращает предсказуемую ошибку (400, не 500).
 **Evidence:** `tests/test_self_connect.py` красный на origin/main (нет 5-min блока/лимитации/дока/лейбла проверки), зелёный на head; существующие `tests/test_connection_forms.py` зелёные.
+
+## A2 каталог — единственный источник правды для action-dispatch (T-3.2, 2026-12-17)
+
+**Решение:** `catalog/actions/*.json` — единственный источник правды для action cards и live-dispatch.
+- **Схема + CI-gate:** `catalog/action.schema.json` (JSON Schema draft 2020-12) валидируется при загрузке в `catalog.loader` (`validate_action_card`, вызывается из `_load_from_disk`). Невалидная/неполная карточка (missing required field) или несовпадение `action_id` с именем файла ломают загрузку (fail-fast).
+- **ACTION_METHOD генерируется из каталога (runtime):** `providers.registry.ACTION_METHOD` строится при импорте из `provider.live_method` карточек каталога (`_build_action_method`). Ручной dict удалён. Выбор **runtime** (а не build-time): нет build-шага/артефакта, который может разойтись; каталог уже читается в процессе; ошибка видна сразу в тестах/CI при импорте/загрузке. Значения сохранены для совместимости (Direct = сервис/группа из карточки, остальные live = `read`; xmlriver-действия не регистрируются в ACTION_METHOD и идут отдельным ветвлением по action_id/env).
+- **Unified dispatch:** `mcp.handlers.call_provider` убирает source-hardcode (`source in (...)` / `impl = LIVE`). Live-путь: проверка `supports_live_action` (по каталогу) + `backend_for(source).read(action_id, args, context=context)` — единый контракт `Provider.read`. XMLRiver остаётся явным special-case по action_id+env (другой backend/credentials), но без source-ветвления по остальным источникам. Fixture-путь диспатчит по `provider.method`/action_id без source-веток.
+- **Новая интеграция:** карточка каталога (+ `provider.live_method` для live) + adapter/backend + запись `_BACKENDS` в registry; **0 правок `mcp/handlers.py`** (canary-тест фиксирует отсутствие source-hardcode).
+- **Evidence:** `tests/test_catalog_source_of_truth.py` (schema missing-field fail, invalid load fail, ACTION_METHOD==catalog, canary no-handlers-source-hardcode, fixture new integration via catalog+adapter only, unified Provider.read dispatch for registered sources) красный на origin/main, зелёный на head; регрессии handlers/catalog/provider зелёные.
+

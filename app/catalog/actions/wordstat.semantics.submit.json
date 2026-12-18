@@ -69,7 +69,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "semantics_submit"
+    "method": "semantics_submit",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

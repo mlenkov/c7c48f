@@ -98,7 +98,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "ads_list",
-    "action_id": "direct.ads.list"
+    "action_id": "direct.ads.list",
+    "live_method": "ads"
   },
   "input_schema": {
     "oneOf": [

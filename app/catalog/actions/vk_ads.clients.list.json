@@ -8,7 +8,8 @@
   "requires_connection": true,
   "provider": {
     "adapter": "fixture",
-    "method": "generic_read"
+    "method": "generic_read",
+    "live_method": "read"
   },
   "input_schema": {
     "type": "object",

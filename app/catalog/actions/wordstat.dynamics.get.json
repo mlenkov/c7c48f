@@ -112,7 +112,8 @@
   "connection_id": null,
   "provider": {
     "adapter": "fixture",
-    "method": "dynamics_get"
+    "method": "dynamics_get",
+    "live_method": "read"
   },
   "input_schema": {
     "additionalProperties": false,

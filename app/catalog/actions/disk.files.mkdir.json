@@ -2,18 +2,33 @@
   "action_id": "disk.files.mkdir",
   "source": "disk",
   "summary": "Создание папки на Яндекс Диске",
-  "modes": ["prepare", "execute", "status"],
+  "modes": [
+    "prepare",
+    "execute",
+    "status"
+  ],
   "requires_connection": true,
-  "provider": {"adapter": "fixture", "method": "simulated_write"},
+  "provider": {
+    "adapter": "fixture",
+    "method": "simulated_write",
+    "live_method": "read"
+  },
   "input_schema": {
     "type": "object",
     "properties": {
-      "path": {"type": "string", "minLength": 1}
+      "path": {
+        "type": "string",
+        "minLength": 1
+      }
     },
-    "required": ["path"],
+    "required": [
+      "path"
+    ],
     "additionalProperties": false
   },
-  "output_schema": {"type": "object"},
+  "output_schema": {
+    "type": "object"
+  },
   "limits": [
     "Существующая папка → conflict (HTTP 409), а не тихий успех",
     "Требуется отдельное согласие пользователя в чате до execute",
@@ -21,13 +36,27 @@
     "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
   ],
   "examples": [
-    {"mode": "prepare", "arguments": {"path": "/reports/2026-12"}},
-    {"mode": "execute", "arguments": {"intent_id": "<из prepare>"}}
+    {
+      "mode": "prepare",
+      "arguments": {
+        "path": "/reports/2026-12"
+      }
+    },
+    {
+      "mode": "execute",
+      "arguments": {
+        "intent_id": "<из prepare>"
+      }
+    }
   ],
   "confirmation": {
     "required": true,
     "mode": "agent_chat_confirmed",
     "rule": "Пользователь видит точный план → prepare → execute с тем же intent_id и summary_hash → status"
   },
-  "evidence_basis": {"source": "https://yandex.ru/dev/disk/", "authority": "official-doc", "status": "OBSERVED"}
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/disk/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
 }

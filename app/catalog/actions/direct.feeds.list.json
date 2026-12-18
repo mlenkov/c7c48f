@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.feeds.list"
+    "action_id": "direct.feeds.list",
+    "live_method": "feeds"
   },
   "input_schema": {
     "additionalProperties": false,

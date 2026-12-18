@@ -83,7 +83,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.businesses.list"
+    "action_id": "direct.businesses.list",
+    "live_method": "businesses"
   },
   "input_schema": {
     "additionalProperties": false,

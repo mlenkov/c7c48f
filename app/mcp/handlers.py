@@ -357,14 +357,17 @@ def _requires_connection(action: dict) -> bool:
 
 
 def call_provider(action: dict, arguments: dict, connection: dict | None = None) -> dict:
-    """Единая точка вызова адаптера; токены не передаются и не логируются."""
+    """Единая точка вызова адаптера; токены не передаются и не логируются.
+
+    Dispatch унифицирован: live-источники идут через Provider.read(action_id, args, context)
+    (выбор backend'а — в providers.registry, источник правды — каталог).
+    """
     from mcp.errors import provider_unavailable
     from providers.base import ConnectionContext
-    from providers.registry import backend_for, method_for
+    from providers.registry import backend_for, supports_live_action
     from providers.yandex.common import ProviderError, redact
     from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
     from providers.xmlriver.live import set_credentials_from_env as xmlriver_credentials
-    from providers.yandex.live import BACKEND as LIVE
 
     backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND", "fixture")
     source = action.get("source")
@@ -388,77 +391,58 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
                  "requestState": "not_sent", "stage": "validation"}
             )
             raise error
-    xmlriver_marks = []
-    if use_live:
-        if is_xmlriver and os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") == "xmlriver":
-            impl = XMLRIVER_LIVE
-            xmlriver_marks = xmlriver_credentials()
-        elif source == "wordstat":
-            if is_xmlriver:
-                raise provider_unavailable(
-                    "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
-                )
-            try:
-                method_for(action_id)
-            except KeyError:
-                error = provider_unavailable(f"Live method is not implemented for {action_id}")
-                error.details["action_id"] = action_id
-                raise error
-            impl = backend_for("wordstat")
-        elif source in ("direct", "metrica", "max"):
-            try:
-                method_for(action_id)
-            except KeyError:
-                error = provider_unavailable(
-                    f"Live method is not implemented for {action_id}"
-                )
-                error.details["action_id"] = action_id
-                raise error
-            impl = backend_for(source)
-        elif source == "callibri":
-            try:
-                method_for(action_id)
-            except KeyError:
-                error = provider_unavailable(
-                    f"Live method is not implemented for {action_id}"
-                )
-                error.details["action_id"] = action_id
-                raise error
-            impl = backend_for("callibri")
-        else:
-            impl = LIVE
-    elif backend == "fixture":
-        impl = METHODS
-    else:
-        raise provider_unavailable(f"Unknown provider backend: {backend}")
-    method_name = action["provider"]["method"]
-    if method_name in ("generic_read", "callibri_statistics", "callibri_sites") and not use_live:
-        method_name = action["action_id"].replace(".", "_")
-    if use_live and is_xmlriver:
-        method_name = "top_requests" if "top_requests" in action_id else "dynamics"
-    read_style = use_live and (
-        source in ("direct", "metrica", "callibri", "max")
-        or (source == "wordstat" and not is_xmlriver)
-    )
-    if read_style:
-        method = impl.read
-    else:
-        method = getattr(impl, method_name, None) if use_live else impl.get(method_name)
-    if method is None:
-        raise provider_unavailable("Provider method is not registered.")
-    # Backend'ы, объявившие accepts_context, получают ConnectionContext явно;
-    # остальные продолжают читать contextvars (обратная совместимость).
-    passes_context = read_style and bool(getattr(impl, "accepts_context", False))
-    # В live-режиме token_ref для аккаунтного источника гарантированно взят
-    # из подключения проверкой выше; подстановки токена по умолчанию нет.
+
     context = ConnectionContext.from_connection(source, connection)
+    xmlriver_marks = []
     with context.apply():
         try:
-            if read_style:
-                if passes_context:
-                    return method(action_id, arguments, context=context)
-                return method(action_id, arguments)
-            return method(arguments)
+            if not use_live:
+                if backend != "fixture":
+                    raise provider_unavailable(f"Unknown provider backend: {backend}")
+                method_name = action.get("provider", {}).get("method", "generic_read")
+                # generic_read/callibri_* в фикстуре зарегистрированы по action_id.
+                if method_name in ("generic_read", "callibri_statistics", "callibri_sites"):
+                    method_name = action_id.replace(".", "_")
+                fn = METHODS.get(method_name) or METHODS.get(action_id.replace(".", "_"))
+                if fn is None:
+                    raise provider_unavailable("Provider method is not registered.")
+                return fn(arguments)
+
+            # Live dispatch: единый контракт Provider.read(action_id, args, context).
+            if is_xmlriver:
+                if os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") != "xmlriver":
+                    raise provider_unavailable(
+                        "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
+                    )
+                impl = XMLRIVER_LIVE
+                xmlriver_marks = xmlriver_credentials()
+            else:
+                if not supports_live_action(action_id):
+                    error = provider_unavailable(
+                        f"Live method is not implemented for {action_id}"
+                    )
+                    error.details["action_id"] = action_id
+                    raise error
+                try:
+                    impl = backend_for(source)
+                except KeyError:
+                    error = provider_unavailable(
+                        f"Live backend is not registered for source '{source}'"
+                    )
+                    error.details["action_id"] = action_id
+                    raise error
+
+            if not hasattr(impl, "read"):
+                raise provider_unavailable("Provider method is not registered.")
+            try:
+                return impl.read(action_id, arguments, context=context)
+            except TypeError as exc:
+                # Совместимость со старыми backend'ами без параметра context.
+                if "context" not in str(exc):
+                    raise
+                return impl.read(action_id, arguments)
+        except ToolError:
+            raise
         except ProviderError as exc:
             details = {
                 "retryable": exc.retryable,

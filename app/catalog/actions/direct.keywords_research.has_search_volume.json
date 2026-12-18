@@ -81,7 +81,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.keywords_research.has_search_volume"
+    "action_id": "direct.keywords_research.has_search_volume",
+    "live_method": "keywordsresearch"
   },
   "input_schema": {
     "additionalProperties": false,

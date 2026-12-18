@@ -76,7 +76,8 @@
   "provider": {
     "adapter": "fixture",
     "method": "generic_read",
-    "action_id": "direct.dictionaries.get"
+    "action_id": "direct.dictionaries.get",
+    "live_method": "dictionaries"
   },
   "input_schema": {
     "additionalProperties": false,

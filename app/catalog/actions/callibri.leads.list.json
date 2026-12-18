@@ -51,7 +51,8 @@
   "requires_connection": true,
   "provider": {
     "adapter": "fixture",
-    "method": "callibri_statistics"
+    "method": "callibri_statistics",
+    "live_method": "read"
   },
   "input_schema": {
     "type": "object",
