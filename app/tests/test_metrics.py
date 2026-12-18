@@ -46,7 +46,10 @@ class RequestIdTest(unittest.TestCase):
 
             t1 = threading.Thread(target=worker, args=(0,))
             t2 = threading.Thread(target=worker, args=(1,))
-            t1.start(); t2.start(); t1.join(); t2.join()
+            t1.start()
+            t2.start()
+            t1.join()
+            t2.join()
         finally:
             logger.setLevel(old)
             logger.removeHandler(handler)
