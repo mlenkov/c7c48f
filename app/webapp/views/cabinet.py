@@ -46,6 +46,7 @@ def integrations():
         groups.append({
             "code": code, "label": meta["label"], "category": meta["category"],
             "oauth": store.oauth_available(code),
+            "code_flow": oauth_ready[code] and not oauth_apps.web_redirect(code),
             "issues": issues, "unchecked": unchecked, "builtin": builtin,
             "rows": [{"id": r["connection_id"], "label": r["label"],
                       "account_ref": r.get("account_ref") or "",
