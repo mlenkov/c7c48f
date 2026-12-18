@@ -271,6 +271,150 @@ TOOL_DEFINITIONS: list[dict] = [
 
 TOOLS_BY_NAME = {t["name"]: t for t in TOOL_DEFINITIONS}
 
+
+def _admin_schema(properties: dict, required: list[str], description: str) -> dict:
+    return _schema(properties, required, description)
+
+
+ADMIN_TOOL_DEFINITIONS: list[dict] = [
+    {
+        "name": "admin_list_accounts",
+        "description": (
+            "ADMIN ONLY. List MAIS MCP accounts for debugging/support. "
+            "Hidden from non-admin users."
+        ),
+        "inputSchema": _admin_schema(
+            {
+                "query": {"anyOf": [{"type": "string", "maxLength": 128}, {"type": "null"}]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+                "cursor": {"anyOf": [{"type": "string", "maxLength": 256}, {"type": "null"}]},
+            },
+            [],
+            "Optional account search and pagination.",
+        ),
+        "outputSchema": _admin_schema(
+            {
+                "accounts": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "owner": {"type": "string"},
+                            "login": {"type": "string"},
+                            "name": {"type": "string"},
+                            "role": {"type": "string"},
+                            "status": {"type": "string"},
+                            "created_at": {"type": "string"},
+                            "updated_at": {"type": "string"},
+                            "has_password": {"type": "boolean"},
+                            "connections_count": {"type": "integer"},
+                            "projects_count": {"type": "integer"},
+                            "agent_tokens_count": {"type": "integer"},
+                        },
+                        "required": ["owner", "login", "role", "status", "created_at"],
+                        "additionalProperties": False,
+                    },
+                },
+                "next_cursor": NULLABLE_STRING,
+                "evidence": EVIDENCE_SCHEMA,
+            },
+            ["accounts", "evidence"],
+            "Safe account summaries for admin debugging.",
+        ),
+        "annotations": {
+            "readOnlyHint": True, "destructiveHint": False,
+            "idempotentHint": True, "openWorldHint": False,
+        },
+    },
+    {
+        "name": "admin_get_account",
+        "description": (
+            "ADMIN ONLY. Get safe account details for a target owner for debugging. "
+            "Hidden from non-admin users."
+        ),
+        "inputSchema": _admin_schema(
+            {
+                "target_owner": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            ["target_owner"],
+            "Target account owner/login.",
+        ),
+        "outputSchema": _admin_schema(
+            {
+                "account": {"type": "object"},
+                "evidence": EVIDENCE_SCHEMA,
+            },
+            ["account", "evidence"],
+            "Safe target account details.",
+        ),
+        "annotations": {
+            "readOnlyHint": True, "destructiveHint": False,
+            "idempotentHint": True, "openWorldHint": False,
+        },
+    },
+    {
+        "name": "admin_list_integrations",
+        "description": (
+            "ADMIN ONLY. List integrations/connections as seen by a target owner (act-as debug view). "
+            "Hidden from non-admin users."
+        ),
+        "inputSchema": _admin_schema(
+            {
+                "target_owner": {"type": "string", "minLength": 1, "maxLength": 128},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+                "cursor": {"anyOf": [{"type": "string", "maxLength": 256}, {"type": "null"}]},
+                "include_context": {"type": "boolean"},
+                "connection_offset": {"type": "integer", "minimum": 0},
+            },
+            ["target_owner"],
+            "Target owner and pagination flags.",
+        ),
+        "outputSchema": _admin_schema(
+            {
+                "target_owner": {"type": "string"},
+                "integrations": {"type": "array", "maxItems": 100, "items": INTEGRATION_SCHEMA},
+                "next_cursor": NULLABLE_STRING,
+                "partial": {"type": "boolean"},
+                "context": {"anyOf": [{"type": "object"}, {"type": "null"}]},
+                "evidence": EVIDENCE_SCHEMA,
+            },
+            ["target_owner", "integrations", "evidence"],
+            "Target owner's integrations view.",
+        ),
+        "annotations": {
+            "readOnlyHint": True, "destructiveHint": False,
+            "idempotentHint": True, "openWorldHint": False,
+        },
+    },
+]
+
+ADMIN_TOOLS_BY_NAME = {t["name"]: t for t in ADMIN_TOOL_DEFINITIONS}
+ALL_TOOLS_BY_NAME = {**TOOLS_BY_NAME, **ADMIN_TOOLS_BY_NAME}
+
+
+def is_admin_owner(owner: str | None) -> bool:
+    if not owner:
+        return False
+    from auth import admins
+
+    return admins.is_admin(owner)
+
+
+def definitions_for_owner(owner: str | None) -> list[dict]:
+    if is_admin_owner(owner):
+        return [*TOOL_DEFINITIONS, *ADMIN_TOOL_DEFINITIONS]
+    return list(TOOL_DEFINITIONS)
+
+
+def get_visible_tool(name: str, owner: str | None) -> dict | None:
+    tool = TOOLS_BY_NAME.get(name)
+    if tool is not None:
+        return tool
+    tool = ADMIN_TOOLS_BY_NAME.get(name)
+    if tool is not None and is_admin_owner(owner):
+        return tool
+    return None
+
 MODE_ALLOWED_FIELDS = {
     "read": {"action_id", "connection_id", "correlation_id", "mode", "input", "idempotency_key"},
     "prepare": {"action_id", "connection_id", "correlation_id", "mode", "input", "idempotency_key"},
