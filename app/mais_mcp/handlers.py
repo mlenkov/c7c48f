@@ -1265,7 +1265,11 @@ def _resolve_target_owner(target_owner) -> dict:
         raise invalid_input("target_owner is required")
     owner = target_owner.strip()
     row = db.query_one(
-        "SELECT owner, login, name, role, status, created_at, updated_at, password_hash FROM users WHERE owner=? OR login=? LIMIT 1",
+        """
+        SELECT owner, login, name, role, status, created_at, updated_at,
+               CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END AS has_password
+        FROM users WHERE owner=? OR login=? LIMIT 1
+        """,
         (owner, owner),
     )
     if row is None:
@@ -1281,6 +1285,9 @@ def _safe_account_row(row: dict) -> dict:
         "SELECT COUNT(*) AS n FROM agent_tokens WHERE owner=? AND revoked_at IS NULL",
         (owner,),
     )["n"]
+    has_password = row.get("has_password")
+    if has_password is None:
+        has_password = bool(row.get("password_hash"))
     return {
         "owner": owner,
         "login": row.get("login") or owner,
@@ -1289,7 +1296,7 @@ def _safe_account_row(row: dict) -> dict:
         "status": row.get("status") or "active",
         "created_at": row.get("created_at") or "",
         "updated_at": row.get("updated_at") or "",
-        "has_password": bool(row.get("password_hash")),
+        "has_password": bool(has_password),
         "connections_count": int(connections_count or 0),
         "projects_count": int(projects_count or 0),
         "agent_tokens_count": int(tokens_count or 0),
@@ -1301,7 +1308,17 @@ def admin_list_accounts(params: dict, ctx: dict) -> dict:
     query = (params.get("query") or "").strip().lower()
     limit = params.get("limit", 100)
     offset = decode_cursor(params.get("cursor"))
-    rows = [dict(r) for r in db.query("SELECT * FROM users ORDER BY created_at")]
+    rows = [
+        dict(r)
+        for r in db.query(
+            """
+            SELECT owner, login, name, role, status, created_at, updated_at,
+                   CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 1 ELSE 0 END AS has_password
+            FROM users
+            ORDER BY created_at
+            """
+        )
+    ]
     items = []
     for row in rows:
         hay = " ".join([str(row.get("owner", "")), str(row.get("login", "")), str(row.get("name", ""))]).lower()
