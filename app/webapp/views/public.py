@@ -324,6 +324,14 @@ def healthz():
     return jsonify({"status": "ok", "service": "mais-mcp", "version": "0.1.0"})
 
 
+@bp.get("/metrics")
+def metrics():
+    """Prometheus text metrics (no secrets/PII)."""
+    from mcp.protocol import render_prometheus
+
+    return Response(render_prometheus(), mimetype="text/plain; version=0.0.4; charset=utf-8")
+
+
 @bp.get("/llms.txt")
 def llms():
     return Response(ui_markdown.llms_index(loader.load_actions()),

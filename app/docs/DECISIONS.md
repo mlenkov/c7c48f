@@ -1894,3 +1894,11 @@ post-submit проверке статуса в «Интеграции». Фор�
 добавлены регрессионные тесты `test_direct_code_flow.py` (no browser-OAuth wording,
 foreign login refusal, provider error без утечки токена). Callback/core OAuth не
 менялись; Web-callback источники (`metrica`/`disk`/`audience`) сохраняют browser OAuth.
+
+## A14 observability: request_id + /metrics + alerts (T-6.4, 2026-12-17)
+
+**Решение:** `mcp.protocol.dispatch` генерирует correlation `request_id` (uuid hex) на каждый входящий запрос (или принимает переданный), сохраняет в contextvar, добавляет в JSON-RPC ответ (`request_id`) и в structured JSON logs (`event= mcp.call`, `request_id`/`correlation_id`/`action`/`outcome`/`latency_ms`/`source`). Для совместимости с A13 лог содержит legacy-строку с `source=mcp.protocol ... latency_ms=...`.
+**Metrics:** `/metrics` (Prometheus text, public, без секретов/PII) экспортирует `mcp_requests_total{tool,source,outcome}`, `mcp_request_latency_ms_sum/count{tool,source}`, `mcp_provider_errors_total{source,code}`, `mcp_auth_failures_total`, `mcp_rate_limited_total`, `mcp_db_busy_total`. Provider HTTP/transport ошибки фиксируются в `providers.yandex.common` (только logging/metrics hook, без изменения requestState/retry семантики).
+**Alerts:** `docs/alerts.md` — 5xx/internal rate, auth failures spike, provider timeout/5xx spike, DB busy, backup stale.
+**Ограничение:** audit/evidence storage schema не менялась (ownership); request_id прокинут в protocol logs/response и provider logs. Полная пропагация в audit_events/evidence metadata — follow-up при расширении ownership.
+**Evidence:** `tests/test_metrics.py` (2 parallel requests => different request_id in logs/response; /metrics no secrets/PII; provider error increments metric) красный на parent, зелёный на head; `tests.test_observability tests.test_redact_secrets` зелёные.
