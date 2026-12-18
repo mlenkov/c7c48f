@@ -75,10 +75,19 @@ def integrations():
                             "check": "—" if not rows else "частично",
                             "issues": sum(1 for r in rows
                                           if (r.get("validation_state") or "") != "verified")})
+    connected = (request.args.get("connected") or "").strip()
+    connected_source = next((s for s in sources if s["code"] == connected), None)
+    connected_rows = (grouped.get(connected) or []) if connected else []
+    connected_row_id = connected_rows[-1]["connection_id"] if connected_rows else ""
+    base = (current_app.config.get("PUBLIC_BASE") or request.url_root).rstrip("/")
+    mcp_url = base + "/mcp"
     return cabinet(owner, "integrations", "Интеграции", "cabinet/integrations.html",
                    total=sum(len(v) for v in grouped.values()), groups=groups,
                    sources=sources, diagnostics=diagnostics,
-                   categories=categories)
+                   categories=categories,
+                   connected_source=connected_source,
+                   connected_row_id=connected_row_id,
+                   mcp_url=mcp_url)
 
 
 @bp.get("/projects")
