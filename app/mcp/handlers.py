@@ -11,6 +11,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from auth.store import STORE
+from auth import admins as auth_admins
+from auth import users as auth_users
 from billing import service as billing_service
 from billing.units import units_for
 from catalog import loader
@@ -1131,9 +1133,101 @@ def execute_action(params: dict, ctx: dict) -> dict:
             )
 
 
+
+def _require_admin(ctx: dict) -> str:
+    owner = ctx["owner"]
+    if not auth_admins.is_admin(owner):
+        # Defence in depth: protocol should already hide admin tools.
+        from mcp.errors import tool_not_found
+        raise tool_not_found("admin")
+    return owner
+
+
+def _resolve_target_owner(value: str) -> dict:
+    target = (value or "").strip().lower()
+    if not target:
+        raise invalid_input("target_owner is required")
+    row = auth_users.get(target)
+    if row is None:
+        raise invalid_input("Unknown target_owner", "Укажите существующий owner/login пользователя.")
+    return dict(row)
+
+
+def _safe_account_row(row: dict) -> dict:
+    owner = row["owner"]
+    connections_count = db.query_one("SELECT COUNT(*) AS n FROM connections WHERE owner=?", (owner,))["n"]
+    projects_count = db.query_one("SELECT COUNT(*) AS n FROM projects WHERE owner=?", (owner,))["n"]
+    tokens_count = db.query_one(
+        "SELECT COUNT(*) AS n FROM agent_tokens WHERE owner=? AND revoked_at IS NULL",
+        (owner,),
+    )["n"]
+    return {
+        "owner": owner,
+        "login": row.get("login") or owner,
+        "name": row.get("name") or "",
+        "role": row.get("role") or "user",
+        "status": row.get("status") or "active",
+        "created_at": row.get("created_at") or "",
+        "updated_at": row.get("updated_at") or "",
+        "has_password": bool(row.get("password_hash")),
+        "connections_count": int(connections_count or 0),
+        "projects_count": int(projects_count or 0),
+        "agent_tokens_count": int(tokens_count or 0),
+    }
+
+
+def admin_list_accounts(params: dict, ctx: dict) -> dict:
+    actor = _require_admin(ctx)
+    query = (params.get("query") or "").strip().lower()
+    limit = params.get("limit", 100)
+    offset = decode_cursor(params.get("cursor"))
+    rows = [dict(r) for r in db.query("SELECT * FROM users ORDER BY created_at")]
+    items = []
+    for row in rows:
+        hay = " ".join([str(row.get("owner", "")), str(row.get("login", "")), str(row.get("name", ""))]).lower()
+        if query and query not in hay:
+            continue
+        items.append(_safe_account_row(row))
+    page = items[offset: offset + limit]
+    next_offset = offset + limit
+    audit.log_event("admin_list_accounts", owner=actor, tool="admin_list_accounts", outcome="ok",
+                    input_data={"query": query, "limit": limit, "offset": offset})
+    return {
+        "accounts": page,
+        "next_cursor": encode_cursor(next_offset) if next_offset < len(items) else None,
+        "evidence": evidence.make(
+            source="sqlite://mais-mcp/users",
+            locator="admin_list_accounts",
+            authority="local-db",
+            confidence="high",
+            limitations=["Секреты и password_hash не возвращаются."],
+        ),
+    }
+
+
+def admin_get_account(params: dict, ctx: dict) -> dict:
+    actor = _require_admin(ctx)
+    target = _resolve_target_owner(params.get("target_owner"))
+    account = _safe_account_row(target)
+    audit.log_event("admin_get_account", owner=actor, tool="admin_get_account", outcome="ok",
+                    input_data={"target_owner": account["owner"]})
+    return {
+        "account": account,
+        "evidence": evidence.make(
+            source="sqlite://mais-mcp/users",
+            locator=f"admin_get_account:{account['owner']}",
+            authority="local-db",
+            confidence="high",
+            limitations=["Секреты и password_hash не возвращаются."],
+        ),
+    }
+
+
 HANDLERS = {
     "list_integrations": list_integrations,
     "search_actions": search_actions,
     "get_action_knowledge": get_action_knowledge,
     "execute_action": execute_action,
+    "admin_list_accounts": admin_list_accounts,
+    "admin_get_account": admin_get_account,
 }

@@ -106,7 +106,7 @@ def validate_schema(schema: dict, value, path: str = "input") -> list[str]:
 
 def validate_tool_input(name: str, params: dict) -> None:
     """Жёстко проверяет вход инструмента; бросает ToolError при нарушении."""
-    tool = TOOLS_BY_NAME.get(name)
+    tool = ALL_TOOLS_BY_NAME.get(name)
     if tool is None:
         raise invalid_input("Unknown tool", f"Available tools: {', '.join(TOOLS_BY_NAME)}")
     # Сначала режим: неизвестный режим — отдельная предсказуемая ошибка,

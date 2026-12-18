@@ -1,6 +1,23 @@
+import json
 import unittest
 
-from mcp import protocol
+from auth import users as auth_users
+from auth import admins as auth_admins
+from mcp import handlers, protocol
+from mcp.errors import ToolError
+from storage import db
+from tests.db_isolation import TemporaryDatabaseTest
+
+
+def _call(name, arguments, owner):
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": name, "arguments": arguments},
+    }
+    res = protocol.dispatch(body, owner=owner)
+    return res["result"]["structuredContent"]
 
 
 class AdminDebugToolsVisibilityTest(unittest.TestCase):
@@ -27,11 +44,47 @@ class AdminDebugToolsVisibilityTest(unittest.TestCase):
 
     def test_tools_list_shows_admin_tools_for_admin(self):
         body = {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}}
-        # default admin is demo-owner (MAIS_MCP_ADMIN_OWNERS default)
         res = protocol.dispatch(body, owner="demo-owner")
         names = [t["name"] for t in res["result"]["tools"]]
         self.assertIn("admin_list_accounts", names)
         self.assertIn("admin_get_account", names)
         self.assertIn("admin_list_integrations", names)
-        # public tools still present
         self.assertIn("list_integrations", names)
+
+
+class AdminDebugToolsHandlersTest(TemporaryDatabaseTest, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        # seed admin and regular user
+        db.execute(
+            "INSERT INTO users(owner,login,email,name,status,created_at,updated_at,role,password_hash) VALUES(?,?,?,?,?,?,?,?,?)",
+            ("demo-owner", "demo-owner", "", "Demo Owner", "active", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "owner", "pbkdf2:hash"),
+        )
+        db.execute(
+            "INSERT INTO users(owner,login,email,name,status,created_at,updated_at,role,password_hash) VALUES(?,?,?,?,?,?,?,?,?)",
+            ("mllenkov", "mllenkov", "m@example.com", "M L", "active", "2026-01-02T00:00:00Z", "2026-01-02T00:00:00Z", "user", "pbkdf2:secret"),
+        )
+
+    def test_admin_can_list_accounts_without_secrets(self):
+        res = _call("admin_list_accounts", {}, owner="demo-owner")
+        accounts = res["accounts"]
+        self.assertTrue(any(a["owner"] == "mllenkov" for a in accounts))
+        dumped = json.dumps(res, ensure_ascii=False)
+        # no secret values / secret fields
+        for forbidden in ('"password_hash"', '"token_ref"', '"access_token"', '"refresh_token"', "pbkdf2:secret", "pbkdf2:hash"):
+            self.assertNotIn(forbidden, dumped)
+
+    def test_admin_get_account_unknown_target(self):
+        with self.assertRaises(ToolError) as e:
+            handlers.admin_get_account({"target_owner": "nope"}, {"owner": "demo-owner"})
+        self.assertIn(e.exception.code, ("not_found", "invalid_input"))
+
+    def test_non_admin_get_account_hidden(self):
+        body = {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "admin_get_account", "arguments": {"target_owner": "mllenkov"}},
+        }
+        res = protocol.dispatch(body, owner="mllenkov")
+        self.assertEqual(res["result"]["structuredContent"]["error"]["code"], "tool_not_found")
