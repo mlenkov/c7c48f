@@ -2043,3 +2043,16 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Добавлен `tests/test_plugin_registry_compat.py`.
 
 **Инварианты:** контракт MCP (4 tools), порядок `SOURCE_ORDER`, accountless/units/oauth/web_redirect semantics сохранены; `MAIS_MCP_WRITE_ENABLED` default `false`; fail-closed manifest validation сохранён.
+
+## P2 Max pilot as self-contained integration plugin folder (2026-12-19)
+
+**Контекст:** P2 плана plugin-архитектуры после P1a/P1b. Нужен эталон переносимой папки интеграции.
+
+**Решение:**
+- Добавлен pilot `app/integrations/plugins/max/` (manifest.json, plugin.py, backend.py, actions/*.json, units.json, __init__). `providers/max/live.py` оставлен compat-shim на canonical backend.
+- `catalog.loader` агрегирует actions из plugin `actions/` + legacy `catalog/actions` (plugin-first, duplicate fail-closed). Max action cards перенесены в plugin folder.
+- `runtime`/discovery мерджит plugin folders с legacy manifests (plugin wins по code), public order = `SOURCE_ORDER`.
+- `billing.units` подмешивает plugin `units.json` (max units source of truth) с проверкой конфликтов.
+- Добавлен `tests/test_plugin_portability.py` (валидация в изоляции, no /srv|/etc/mais literals, no cross-plugin imports).
+
+**Инварианты:** поведение max/контракт не изменены; другие интеграции остаются на legacy manifests; `MAIS_MCP_WRITE_ENABLED` default `false`; секретов/DB-настроек в папке плагина нет.
