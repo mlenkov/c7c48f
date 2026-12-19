@@ -101,9 +101,19 @@ class AgentsPointerTest(unittest.TestCase):
 class CrossFileInspectorTest(unittest.TestCase):
     def _catalog_actions(self) -> dict[str, dict]:
         actions = {}
-        for path in sorted((ROOT / "catalog" / "actions").glob("*.json")):
+        action_paths = list(sorted((ROOT / "catalog" / "actions").glob("*.json")))
+        plugins_root = ROOT / "integrations" / "plugins"
+        if plugins_root.exists():
+            for plugin_dir in sorted(plugins_root.iterdir(), key=lambda p: p.name):
+                actions_dir = plugin_dir / "actions"
+                if actions_dir.is_dir():
+                    action_paths.extend(sorted(actions_dir.glob("*.json")))
+        for path in action_paths:
             data = json.loads(path.read_text(encoding="utf-8"))
-            actions[data["action_id"]] = data
+            action_id = data["action_id"]
+            if action_id in actions:
+                raise AssertionError(f"duplicate action_id in test scan: {action_id}")
+            actions[action_id] = data
         return actions
 
     def test_every_manifest_has_a_live_backend(self):
