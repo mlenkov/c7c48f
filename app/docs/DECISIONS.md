@@ -2079,3 +2079,11 @@ foreign login refusal, provider error без утечки токена). Callbac
 - `auth/oauth_apps.web_redirect()` читает effective oauth_flow; admin OAuth apps UI показывает effective значение/источник и позволяет сохранить oauth_flow в DB.
 
 **Инварианты:** секреты не хранятся в integration_settings; /admin/oauth-apps сохранён; существующие flows byte-compatible; `MAIS_MCP_WRITE_ENABLED` default `false`.
+
+## P5 Plugin cleanup (vk_ads plugin + manifest compat) (2026-12-19)
+
+**Контекст:** После P3 оставались legacy manifest-дубли и vk_ads не был мигрирован в plugin-папку.
+
+**Решение:** `vk_ads` мигрирован в `app/integrations/plugins/vk_ads/*` (compat shim сохранён). Loader/manifest discovery сделан plugin-aware (plugin manifest приоритетный, legacy только для отсутствующих), дубли legacy manifests удалены; `SOURCE_ORDER` и fail-closed сохранены. XMLRiver не затронут.
+
+**Инварианты:** секретов нет; `MAIS_MCP_WRITE_ENABLED` default `false`; VK Ads остаётся read-only и default-off.
