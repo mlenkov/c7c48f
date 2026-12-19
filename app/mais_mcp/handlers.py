@@ -86,6 +86,12 @@ ACCOUNTLESS_SOURCES = frozenset(
     code for code, _title, _summary, requires in INTEGRATIONS if not requires
 )
 
+# Backended-источники с единым live-dispatch (Provider.read). Wordstat исключён:
+# у него есть отдельная xmlriver-ветка. Инвариант проверяется тестом.
+READ_DISPATCH_SOURCES = frozenset(
+    {"direct", "metrica", "callibri", "disk", "audience", "max", "vk_ads"}
+)
+
 
 def _backend_mode(source: str | None) -> str:
     """Режим источника: ``"live"`` или ``"fixture"``.

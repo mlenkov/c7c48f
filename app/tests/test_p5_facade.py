@@ -68,6 +68,57 @@ class P5FacadeTest(unittest.TestCase):
                     self.assertEqual(method_for(action_id), "read")
 
 
+class P5LiveDispatchTest(unittest.TestCase):
+    def test_disk_and_audience_live_dispatch_goes_through_backend_read(self):
+        from unittest.mock import MagicMock, patch
+
+        from mais_mcp import handlers
+
+        cases = [
+            ("disk", "disk.files.list"),
+            ("audience", "audience.segments.list"),
+        ]
+        for source, action_id in cases:
+            with self.subTest(source=source):
+                action = {
+                    "action_id": action_id,
+                    "source": source,
+                    "provider": {"method": "generic_read"},
+                    "modes": ["read"],
+                    "requires_connection": True,
+                }
+                backend = MagicMock()
+                backend.accepts_context = True
+                backend.read.return_value = {"ok": True, "source": source}
+                with patch.dict(
+                    "os.environ",
+                    {
+                        "MAIS_MCP_PROVIDER_BACKEND": "live",
+                        "MAIS_MCP_LIVE_SOURCES": source,
+                    },
+                ), patch(
+                    "providers.registry.backend_for", return_value=backend
+                ) as backend_for, patch(
+                    "providers.registry.method_for", return_value="read"
+                ):
+                    out = handlers.call_provider(
+                        action,
+                        {"limit": 1},
+                        connection={
+                            "token_ref": "tok",
+                            "source": source,
+                            "owner": "o",
+                            "connection_id": "c",
+                        },
+                    )
+                self.assertEqual(out, {"ok": True, "source": source})
+                backend_for.assert_called_once_with(source)
+                backend.read.assert_called_once()
+                self.assertEqual(backend.read.call_args.args[0], action_id)
+                self.assertEqual(backend.read.call_args.args[1], {"limit": 1})
+                self.assertEqual(backend.read.call_args.kwargs["context"].token_ref, "tok")
+
+
 class P5OAuthTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
         self._old_key = os.environ.get("MAIS_MCP_TOKEN_ENCRYPTION_KEY")

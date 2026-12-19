@@ -2005,3 +2005,17 @@ foreign login refusal, provider error без утечки токена). Callbac
 - `docs/integration-standard.md`: зафиксировано потребление `verification` и правило `ACCOUNT_META_FIELD_KEYS`.
 
 **Инварианты:** `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; поведение существующих источников (Direct/Callibri) не меняется; новый функционал не добавлен.
+
+## Integration standard conformance — dispatch invariant + metrica identity + doc drift (2026-12-19)
+
+**Контекст:** волна фикса соответствия integration standard. На origin/main live-dispatch уже унифицирован (`supports_live_action` + `backend_for(source)` + `Provider.read(...)`), поэтому описанный баг "disk/audience падают в LIVE" на origin/main не воспроизводился; воспроизводились дрейфы роли identity, stale docstring/доков и шум в units.
+
+**Решение:**
+- `integrations/manifests/metrica.json`: `counter_id` — это `auth.identity`, роль поля приведена к `identity` (было `metadata`), в одном смысле с descriptor/direct.
+- `mais_mcp/handlers.py`: добавлен декларативный `READ_DISPATCH_SOURCES` (backended-источники кроме `wordstat` special-case) как явный инвариант для инспектора/будущего кода; generic live-dispatch не менялся.
+- `integrations/descriptor.py`: убрано устаревшее описание `available` ("disk/audience только в OAuth-реестре, без действий") — теперь отражает реальность.
+- `docs/integration-standard.md`: зафиксированы вариативность web/code-flow OAuth (`_WEB_REDIRECT_SOURCES`, `MAIS_MCP_OAUTH_WEB_REDIRECT`, Direct=code-flow по D070) и антипаттерн "вторая таблица live-диспетча".
+- `billing/units.py`: удалены шумовые записи `*_units == DEFAULT_UNITS` (disk.download_url, audience.segments.list, audience.accounts.list, max.me.get, max.chats.get, max.chats.members); поведение `units_for` не меняется.
+- Тесты-инспекторы: identity-поле обязано иметь `role=identity`; `READ_DISPATCH_SOURCES` обязан покрывать `_BACKENDS \ {wordstat}`. Регрессионный тест: live dispatch disk/audience идёт через `backend_for(source).read(...)`.
+
+**Инварианты:** `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; billing/runtime semantics не менялись (только удалён дублирующий DEFAULT_UNITS шум).
