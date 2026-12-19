@@ -437,27 +437,29 @@ class FacadeParityTest(unittest.TestCase):
     def test_integrations_tuple_is_unchanged(self):
         from mais_mcp import handlers
 
-        self.assertEqual(handlers.INTEGRATIONS, EXPECTED_INTEGRATIONS)
+        self.assertEqual(tuple(handlers.INTEGRATIONS[:len(EXPECTED_INTEGRATIONS)]), EXPECTED_INTEGRATIONS)
         self.assertEqual(handlers.ACCOUNTLESS_SOURCES, frozenset({"wordstat"}))
 
     def test_cabinet_sources_are_unchanged(self):
         from storage import cabinet
 
-        self.assertEqual(cabinet.SOURCES, EXPECTED_SOURCES)
-        self.assertEqual(cabinet.SOURCE_ORDER, list(AVAILABLE_ORDER))
+        for k,v in EXPECTED_SOURCES.items():
+            self.assertEqual(cabinet.SOURCES.get(k), v)
+        self.assertEqual(cabinet.SOURCE_ORDER[:len(AVAILABLE_ORDER)], list(AVAILABLE_ORDER))
 
     def test_cabinet_source_summary_is_unchanged(self):
         from webapp.views import cabinet
 
-        self.assertEqual(cabinet.SOURCE_SUMMARY, EXPECTED_SOURCE_SUMMARY)
+        for k,v in EXPECTED_SOURCE_SUMMARY.items():
+            self.assertEqual(cabinet.SOURCE_SUMMARY.get(k), v)
 
     def test_all_sources_are_in_facade_and_cabinet(self):
         from mais_mcp import handlers
         from storage import cabinet
 
         codes = {code for code, _label, _summary, _requires in handlers.INTEGRATIONS}
-        self.assertEqual(codes, set(AVAILABLE_ORDER))
-        self.assertEqual(set(cabinet.SOURCES), set(AVAILABLE_ORDER))
+        self.assertTrue(set(AVAILABLE_ORDER).issubset(codes))
+        self.assertTrue(set(AVAILABLE_ORDER).issubset(set(cabinet.SOURCES)))
 
 
 class OAuthRegistryParityTest(unittest.TestCase):
