@@ -171,8 +171,11 @@ def reset_cache(path: str | Path | None = None) -> None:
     if path is None:
         init_registry(force=True)
         return
-    discovery = ManifestDirDiscovery(Path(path))
-    init_registry(discovery, public_order=SOURCE_ORDER, force=True)
+    directory = Path(path)
+    discovery = ManifestDirDiscovery(directory)
+    discovered = {p.stem for p in directory.glob(MANIFEST_GLOB)}
+    public_order = tuple(c for c in SOURCE_ORDER if c in discovered)
+    init_registry(discovery, public_order=public_order, force=True)
 
 
 class ManifestDirDiscovery:

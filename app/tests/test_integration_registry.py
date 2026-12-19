@@ -216,7 +216,7 @@ class DescriptorRegistryTest(unittest.TestCase):
 
         self.assertEqual(
             set(registry.DESCRIPTORS),
-            {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"},
+            {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"},
         )
         self.assertEqual(tuple(d.code for d in registry.available()), AVAILABLE_ORDER)
 
@@ -680,7 +680,7 @@ class ResetCacheTest(unittest.TestCase):
                 registry.reset_cache(copy)
                 self.assertEqual(registry.get("direct").summary, "Изменённое описание")
                 self.assertEqual(registry.ORDER, registry.SOURCE_ORDER)
-                self.assertEqual(len(registry.DESCRIPTORS), 8)
+                self.assertEqual(len(registry.DESCRIPTORS), 15)
             finally:
                 registry.reset_cache()
 

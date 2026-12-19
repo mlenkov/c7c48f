@@ -50,10 +50,13 @@ class PluginRuntimeTest(unittest.TestCase):
         # P1b: consumers may call get_registry() lazily; default init loads
         # legacy manifests when no plugin folders exist.
         reg = get_registry()
+        codes = reg.ordered_codes()
         self.assertEqual(
-            reg.ordered_codes(),
+            codes[:8],
             ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
+        for code in ("appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"):
+            self.assertIn(code, codes)
 
     def test_init_registry_stores_singleton_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -95,10 +98,12 @@ class PluginRuntimeTest(unittest.TestCase):
             # After reset, lazy get_registry() reinitializes from default source.
             reg2 = get_registry()
             self.assertIsNot(reg, reg2)
+            codes = reg2.ordered_codes()
             self.assertEqual(
-                reg2.ordered_codes(),
+                codes[:8],
                 ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
             )
+            self.assertIn("appmetrica", codes)
 
     def test_default_init_missing_plugins_dir_uses_legacy_manifests(self):
         # P1b: no integrations/plugins/ folder yet, so default init falls back to
@@ -107,10 +112,12 @@ class PluginRuntimeTest(unittest.TestCase):
         if plugins_dir.exists():
             self.skipTest("plugins dir exists in this environment")
         reg = init_registry()
+        codes = registry_order(reg)
         self.assertEqual(
-            registry_order(reg),
+            codes[:8],
             ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
+        self.assertIn("appmetrica", codes)
         self.assertIs(get_registry(), reg)
 
 
