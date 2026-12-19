@@ -34,9 +34,10 @@ def start():
                                        "Подключите его через токен или обратитесь "
                                        "к администратору."), 503
     if not oauth_apps.web_redirect(source):
-        # API-приложение без Web-платформы: Яндекс покажет код, пользователь
-        # вставит его на странице /oauth/yandex-provider/code.
-        return redirect(yandex_provider.code_authorize_url(source), code=302)
+        # API-приложение без Web-платформы: используем локальную страницу
+        # кода подтверждения (не прямой редирект на Яндекс, чтобы не попасть
+        # в callback без state при redirect-URI, настроенном в приложении).
+        return redirect(f"/oauth/yandex-provider/code?source={source}", code=302)
     state = store.create_oauth_state(owner, source, request.args.get("integration_id"))
     return redirect(yandex_provider.authorize_url(source, state), code=302)
 
@@ -143,8 +144,14 @@ def callback():
     state = request.args.get("state", "")
     row = store.pop_oauth_state(state, owner) if state else None
     if not code or row is None:
+        # Нет state: устаревшая ссылка или код подтверждения (Direct code-flow)
+        # ошибочно попал в callback. Направляем на повторное подключение.
         return render_template("public/error.html", code=400,
-                               message="OAuth state истёк или не совпал."), 400
+                               message="OAuth state истёк или не совпал. "
+                                       "Если вы подключаете Директ по коду подтверждения, "
+                                       "вставьте код на странице подключения (не открывайте "
+                                       "ссылку callback). Начните подключение заново на "
+                                       "странице «Интеграции»."), 400
     try:
         source = row["source"]
         data = yandex_provider.exchange(code, source)

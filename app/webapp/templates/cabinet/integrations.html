@@ -142,7 +142,7 @@
 {% if r.expires_at %}<span class="account-expires"{% if r.checked_at %} title="Проверено: {{ r.checked_at }}"{% endif %}>Действует до {{ r.expires_at[:10] }}</span>{% endif %}
 <span class="account-issue">{{ r.message }}</span>
 <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-verify-connection="{{ r.id }}">Проверить подключение</button>
-{% if r.auth_type == "oauth" and g.oauth %}<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/oauth/yandex-provider/start?source={{ g.code }}&amp;integration_id={{ r.id }}">Переподключить</a>{% endif %}
+{% if r.auth_type == "oauth" and g.oauth %}{% if g.code_flow %}<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/oauth/yandex-provider/code?source={{ g.code }}&amp;integration_id={{ r.id }}">Переподключить</a>{% else %}<a class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" href="/oauth/yandex-provider/start?source={{ g.code }}&amp;integration_id={{ r.id }}">Переподключить</a>{% endif %}{% endif %}
 <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="button" data-edit-connection="{{ r.id }}">Редактировать аккаунт</button>
 </div>{% endfor %}
 </div>

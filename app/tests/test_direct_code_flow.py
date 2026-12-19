@@ -63,16 +63,14 @@ class DirectCodeFlowTest(unittest.TestCase):
     def _connections(self) -> list[dict]:
         return [c for c in cabinet.connections(OWNER) if c["source"] == "direct"]
 
-    def test_start_redirects_to_code_flow_without_redirect_uri(self):
+    def test_start_redirects_to_local_code_page_for_code_flow_source(self):
         response = self.client.get("/oauth/yandex-provider/start?source=direct")
         self.assertEqual(response.status_code, 302)
         location = response.headers["Location"]
-        self.assertTrue(location.startswith("https://oauth.yandex.ru/authorize?"))
-        parsed = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)
-        self.assertEqual(parsed["client_id"], ["test-direct"])
-        self.assertEqual(parsed["scope"], ["direct:api"])
-        self.assertEqual(parsed["force_confirm"], ["yes"])
-        self.assertNotIn("redirect_uri", parsed)
+        # Code-flow sources must not be sent directly to Yandex from /start:
+        # Yandex may redirect to callback without state. Use local code page.
+        self.assertIn("/oauth/yandex-provider/code?source=direct", location)
+        self.assertNotIn("oauth.yandex.ru/authorize", location)
 
     def test_code_page_requires_login_and_shows_form(self):
         page = self.client.get("/oauth/yandex-provider/code?source=direct")
