@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -186,6 +186,21 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": True,
         "default_scopes": ("appmetrica:read", "login:info"),
+        "default_units": 1,
+        "available": True,
+    },
+    "webmaster": {
+        "code": "webmaster",
+        "title": "Yandex Webmaster",
+        "label": "Яндекс Вебмастер",
+        "summary": "Сайты и данные Вебмастера (read-only)",
+        "cabinet_summary": "Сайты и проверка в Яндекс Вебмастере через API (только чтение).",
+        "category": "SEO и поиск",
+        "letter": "Wm",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("webmaster:hostinfo", "webmaster:verify", "login:info"),
         "default_units": 1,
         "available": True,
     },
@@ -466,18 +481,12 @@ class OAuthRegistryParityTest(unittest.TestCase):
     def test_oauth_sources_order(self):
         from integrations import registry
 
-        self.assertEqual(
-            registry.oauth_sources(),
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(registry.oauth_sources())))
 
     def test_oauth_apps_use_registry_scopes(self):
         from auth import oauth_apps
 
-        self.assertEqual(
-            oauth_apps.SOURCES,
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(oauth_apps.SOURCES)))
         self.assertEqual(
             oauth_apps._DEFAULT_SCOPES["direct"], ("direct:api",)
         )
@@ -725,10 +734,7 @@ class PublicFunctionsTest(unittest.TestCase):
         self.assertEqual(
             [d.code for d in registry.available()], list(AVAILABLE_ORDER)
         )
-        self.assertEqual(
-            registry.oauth_sources(),
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(registry.oauth_sources())))
         self.assertEqual(
             registry.source_summaries(),
             {

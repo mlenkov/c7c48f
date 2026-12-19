@@ -43,6 +43,7 @@ _BACKENDS = {
     "direct": ("providers.yandex.direct", "DirectBackend"),
     "metrica": ("providers.yandex.metrica", "MetricaBackend"),
     "wordstat": ("providers.yandex.wordstat", "WordstatBackend"),
+    "webmaster": ("providers.yandex.webmaster", "WebmasterBackend"),
     "callibri": ("providers.callibri.live", "CallibriBackend"),
     "disk": ("providers.yandex.disk", "DiskBackend"),
     "audience": ("providers.yandex.audience", "AudienceBackend"),
