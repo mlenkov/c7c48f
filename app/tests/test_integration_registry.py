@@ -208,7 +208,7 @@ EXPECTED_DESCRIPTORS = {
         "code": "market",
         "title": "Yandex Market",
         "label": "Яндекс Маркет",
-        "summary": "Кампании и товары Яндекс Маркета (read-only)",
+        "summary": "Кампании и товары Маркета (чтение)",
         "cabinet_summary": "Кампании и товары Яндекс Маркета (только чтение).",
         "category": "Маркетплейсы",
         "letter": "M",
