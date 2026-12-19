@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica")
 
 DESCRIPTOR_FIELDS = (
     "code",
