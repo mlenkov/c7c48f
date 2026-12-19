@@ -3,34 +3,22 @@
   "title": "AppMetrica",
   "label": "AppMetrica",
   "summary": "Аналитика мобильных приложений",
-  "cabinet_summary": "События, установки и отчёты AppMetrica.",
+  "cabinet_summary": "Приложения и метаданные AppMetrica через Management API.",
   "category": "Аналитика приложений",
   "letter": "A",
   "cols": 5,
   "requires_connection": true,
-  "oauth": false,
-  "default_scopes": [],
+  "oauth": true,
+  "default_scopes": [
+    "appmetrica:read",
+    "login:info"
+  ],
   "default_units": 1,
-  "available": false,
+  "available": true,
   "auth": {
-    "kind": "manual",
+    "kind": "oauth",
     "connect_flow": "form",
-    "identity": "account_id",
-    "fields": [
-      {
-        "key": "account_id",
-        "label": "ID аккаунта",
-        "type": "text",
-        "role": "identity",
-        "max_length": 120
-      },
-      {
-        "key": "token",
-        "label": "Токен",
-        "type": "password",
-        "required": true,
-        "secret": true
-      }
-    ]
+    "identity": "login",
+    "fields": []
   }
 }

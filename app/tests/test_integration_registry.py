@@ -450,13 +450,17 @@ class OAuthRegistryParityTest(unittest.TestCase):
         from integrations import registry
 
         self.assertEqual(
-            registry.oauth_sources(), ("direct", "metrica", "disk", "audience")
+            registry.oauth_sources(),
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
         )
 
     def test_oauth_apps_use_registry_scopes(self):
         from auth import oauth_apps
 
-        self.assertEqual(oauth_apps.SOURCES, ("direct", "metrica", "disk", "audience"))
+        self.assertEqual(
+            oauth_apps.SOURCES,
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
+        )
         self.assertEqual(
             oauth_apps._DEFAULT_SCOPES["direct"], ("direct:api",)
         )
@@ -467,6 +471,10 @@ class OAuthRegistryParityTest(unittest.TestCase):
         self.assertIsNone(oauth_apps.allowed_scopes("audience"))
         self.assertEqual(
             oauth_apps.allowed_scopes("metrica"), ("metrika:read", "login:info")
+        )
+        self.assertEqual(
+            oauth_apps.allowed_scopes("appmetrica"),
+            ("appmetrica:read", "login:info"),
         )
 
 
@@ -701,7 +709,8 @@ class PublicFunctionsTest(unittest.TestCase):
             [d.code for d in registry.available()], list(AVAILABLE_ORDER)
         )
         self.assertEqual(
-            registry.oauth_sources(), ("direct", "metrica", "disk", "audience")
+            registry.oauth_sources(),
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
         )
         self.assertEqual(
             registry.source_summaries(),

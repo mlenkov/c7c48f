@@ -14,7 +14,10 @@ class PluginRegistryCompatTest(unittest.TestCase):
         self.assertEqual(set(manifests.keys()), set(SOURCE_ORDER))
         self.assertEqual(registry.ORDER, SOURCE_ORDER)
         self.assertEqual(tuple(registry.DESCRIPTORS.keys()), SOURCE_ORDER)
-        self.assertEqual(registry.oauth_sources(), ("direct", "metrica", "disk", "audience"))
+        self.assertEqual(
+            registry.oauth_sources(),
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
+        )
         self.assertEqual(registry.default_units(), 1)
 
     def test_handlers_integration_tuples_match_registry(self):
@@ -52,7 +55,10 @@ class PluginRegistryCompatTest(unittest.TestCase):
         from integrations import registry
 
         self.assertEqual(oauth_apps.SOURCES, registry.oauth_sources())
-        self.assertEqual(oauth_apps._WEB_REDIRECT_SOURCES, ("metrica", "disk", "audience"))
+        self.assertEqual(
+            oauth_apps._WEB_REDIRECT_SOURCES,
+            ("metrica", "disk", "audience", "appmetrica"),
+        )
         # env override semantics preserved
         import os
 

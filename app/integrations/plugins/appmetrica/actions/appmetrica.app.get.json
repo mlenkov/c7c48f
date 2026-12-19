@@ -1,0 +1,50 @@
+{
+  "action_id": "appmetrica.app.get",
+  "source": "appmetrica",
+  "summary": "Метаданные приложения AppMetrica по application_id",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "app_get",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "application_id": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "application_id"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Нужен идентификатор приложения AppMetrica (application_id)"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "application_id": 12345
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/docs/sources#appmetrica",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}
