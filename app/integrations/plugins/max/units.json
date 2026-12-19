@@ -1,0 +1,6 @@
+{
+  "max.messages.list": 2,
+  "max.messages.send": 5,
+  "max.messages.edit": 5,
+  "max.messages.delete": 5
+}

@@ -13,6 +13,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 ACTIONS_DIR = Path(__file__).with_name("actions")
+PLUGINS_ROOT = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
 SCHEMA_PATH = Path(__file__).with_name("action.schema.json")
 
 _cache: dict[str, dict] | None = None
@@ -49,19 +50,61 @@ def validate_action_card(data: dict, *, source: str = "<card>") -> None:
     raise ValueError(f"Invalid action card {source}: {path}: {err.message}")
 
 
-def _load_from_disk() -> dict[str, dict]:
-    if not ACTIONS_DIR.is_dir():
-        return {}
-    actions: dict[str, dict] = {}
-    for path in sorted(ACTIONS_DIR.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        validate_action_card(data, source=path.name)
-        action_id = data.get("action_id") or path.stem
-        if action_id != path.stem:
+def _load_action_file(path: Path, *, expected_source: str | None = None) -> tuple[str, dict]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    validate_action_card(data, source=path.name)
+    action_id = data.get("action_id") or path.stem
+    if action_id != path.stem:
+        raise ValueError(
+            f"Invalid action card {path.name}: action_id '{action_id}' does not match filename '{path.stem}'"
+        )
+    if expected_source is not None:
+        actual = data.get("source")
+        if actual != expected_source:
             raise ValueError(
-                f"Invalid action card {path.name}: action_id '{action_id}' does not match filename '{path.stem}'"
+                f"Invalid action card {path.name}: source {actual!r} does not match plugin code {expected_source!r}"
             )
-        actions[action_id] = data
+    return action_id, data
+
+
+def _iter_plugin_action_dirs(plugins_root: Path) -> list[tuple[str, Path]]:
+    if not plugins_root.exists() or not plugins_root.is_dir():
+        return []
+    result: list[tuple[str, Path]] = []
+    for plugin_dir in sorted(plugins_root.iterdir(), key=lambda p: p.name):
+        if not plugin_dir.is_dir():
+            continue
+        actions_dir = plugin_dir / "actions"
+        if actions_dir.is_dir():
+            result.append((plugin_dir.name, actions_dir))
+    return result
+
+
+def _load_from_disk() -> dict[str, dict]:
+    actions: dict[str, dict] = {}
+    origins: dict[str, str] = {}
+
+    # Plugin actions first (self-contained pilot plugins).
+    for plugin_code, actions_dir in _iter_plugin_action_dirs(PLUGINS_ROOT):
+        for path in sorted(actions_dir.glob("*.json")):
+            action_id, data = _load_action_file(path, expected_source=plugin_code)
+            if action_id in actions:
+                raise ValueError(
+                    f"Duplicate action card {action_id!r}: {origins[action_id]} and plugin:{plugin_code}/{path.name}"
+                )
+            actions[action_id] = data
+            origins[action_id] = f"plugin:{plugin_code}/{path.name}"
+
+    # Global actions remain for not-yet-migrated integrations.
+    if ACTIONS_DIR.is_dir():
+        for path in sorted(ACTIONS_DIR.glob("*.json")):
+            action_id, data = _load_action_file(path)
+            if action_id in actions:
+                raise ValueError(
+                    f"Duplicate action card {action_id!r}: {origins[action_id]} and {path.name}"
+                )
+            actions[action_id] = data
+            origins[action_id] = path.name
     return actions
 
 

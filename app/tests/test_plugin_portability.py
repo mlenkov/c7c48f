@@ -1,0 +1,92 @@
+"""P2 pilot: max plugin folder is self-contained and portable."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from integrations.manager import PluginManager, RepoConventionDiscovery
+from integrations.plugin import PluginInfo, validate_manifest_dict, validate_plugin_info
+
+
+class MaxPluginPortabilityTest(unittest.TestCase):
+    def _copy_max_plugin(self, root: Path) -> Path:
+        src = Path(__file__).resolve().parents[1] / "integrations" / "plugins" / "max"
+        dst = root / "max"
+        shutil.copytree(src, dst)
+        return dst
+
+    def test_plugin_folder_validates_in_isolation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            plugin_dir = self._copy_max_plugin(root)
+
+            manifest_path = plugin_dir / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_for_validation = {
+                k: v for k, v in manifest.items()
+                if k not in ("version", "dependencies", "requires", "provides")
+            }
+            descriptor = validate_manifest_dict(manifest_for_validation, source=str(manifest_path))
+
+            info = PluginInfo(
+                code=descriptor.code,
+                version=manifest.get("version", "0.0.0"),
+                api_version="1",
+                dependencies=tuple(manifest.get("dependencies", [])),
+                requires=tuple(manifest.get("requires", [])),
+                provides=tuple(manifest.get("provides", [])),
+                manifest="manifest.json",
+            )
+            validate_plugin_info(info, manifest)
+
+            # Actions validate: schema/filename/source==plugin code.
+            from catalog.loader import validate_action_card
+
+            actions_dir = plugin_dir / "actions"
+            action_files = sorted(actions_dir.glob("*.json"))
+            self.assertTrue(action_files)
+            seen: set[str] = set()
+            for path in action_files:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                validate_action_card(data, source=path.name)
+                self.assertEqual(data.get("action_id"), path.stem)
+                self.assertEqual(data.get("source"), "max")
+                self.assertNotIn(data["action_id"], seen)
+                seen.add(data["action_id"])
+
+            # Manager can load the copied plugin folder without DB/env secrets.
+            reg = PluginManager().load(RepoConventionDiscovery(root), public_order=["max"])
+            self.assertEqual(reg.ordered_codes(), ("max",))
+            self.assertEqual(reg.get("max").manifest.code, "max")
+
+    def test_plugin_folder_has_no_forbidden_literals(self):
+        plugin_dir = Path(__file__).resolve().parents[1] / "integrations" / "plugins" / "max"
+        forbidden = ("/srv/", "/etc/mais")
+        for path in plugin_dir.rglob("*"):
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for token in forbidden:
+                self.assertNotIn(token, text, f"{path} contains forbidden literal {token!r}")
+
+    def test_plugin_folder_has_no_other_plugin_imports(self):
+        plugin_dir = Path(__file__).resolve().parents[1] / "integrations" / "plugins" / "max"
+        for path in plugin_dir.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                stripped = line.strip()
+                if not (stripped.startswith("import ") or stripped.startswith("from ")):
+                    continue
+                if "integrations.plugins." in stripped:
+                    # only self-imports allowed
+                    self.assertIn("integrations.plugins.max", stripped, f"{path}: {line}")
+                if "from integrations.plugins import" in stripped:
+                    self.fail(f"{path}: imports plugin package namespace: {line}")
+
+
+if __name__ == "__main__":
+    unittest.main()
