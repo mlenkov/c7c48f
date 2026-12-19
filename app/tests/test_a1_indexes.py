@@ -52,7 +52,7 @@ class IndexMigrationTest(TemporaryDatabaseTest, unittest.TestCase):
                 "SELECT version FROM schema_migrations ORDER BY version"
             )
         ]
-        self.assertEqual(versions, [2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual(versions, [2, 3, 4, 5, 6, 7, 8, 9])
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 8)
 
 
