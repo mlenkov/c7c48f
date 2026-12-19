@@ -225,6 +225,23 @@ def _token_scope_up(con: sqlite3.Connection) -> None:
         )
 
 
+_INTEGRATION_SETTINGS_DDL = (
+    "CREATE TABLE IF NOT EXISTS integration_settings("
+    " plugin_code TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,"
+    " updated_at TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '',"
+    " PRIMARY KEY(plugin_code, key))"
+)
+
+
+def _integration_settings_up(con: sqlite3.Connection) -> None:
+    """Настройки интеграций (без секретов): plugin_code+key -> JSON value."""
+    con.execute(_INTEGRATION_SETTINGS_DDL)
+
+
+def _integration_settings_down(con: sqlite3.Connection) -> None:
+    con.execute("DROP TABLE IF EXISTS integration_settings")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(BASELINE_VERSION, "baseline", _baseline_up),
     Migration(3, "query-indexes", _indexes_up, _indexes_down),
@@ -237,6 +254,12 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     Migration(7, "intent-expires-at", _intent_expires_at_up),
     Migration(8, "token-scope", _token_scope_up),
+    Migration(
+        9,
+        "integration-settings",
+        _integration_settings_up,
+        _integration_settings_down,
+    ),
 )
 
 
