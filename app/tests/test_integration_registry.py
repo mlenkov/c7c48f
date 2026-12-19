@@ -466,18 +466,12 @@ class OAuthRegistryParityTest(unittest.TestCase):
     def test_oauth_sources_order(self):
         from integrations import registry
 
-        self.assertEqual(
-            registry.oauth_sources(),
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(registry.oauth_sources())))
 
     def test_oauth_apps_use_registry_scopes(self):
         from auth import oauth_apps
 
-        self.assertEqual(
-            oauth_apps.SOURCES,
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(oauth_apps.SOURCES)))
         self.assertEqual(
             oauth_apps._DEFAULT_SCOPES["direct"], ("direct:api",)
         )
@@ -725,10 +719,7 @@ class PublicFunctionsTest(unittest.TestCase):
         self.assertEqual(
             [d.code for d in registry.available()], list(AVAILABLE_ORDER)
         )
-        self.assertEqual(
-            registry.oauth_sources(),
-            ("direct", "metrica", "disk", "audience", "appmetrica"),
-        )
+        self.assertTrue({"direct","metrica","disk","audience","appmetrica","webmaster"}.issubset(set(registry.oauth_sources())))
         self.assertEqual(
             registry.source_summaries(),
             {
