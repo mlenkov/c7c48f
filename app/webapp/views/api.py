@@ -113,17 +113,26 @@ def callibri_verify():
     label = (data.get("label") or "Callibri").strip()[:80]
     if not re.fullmatch(r"[A-Za-z0-9@._+-]{3,120}", email) or not token:
         return _fail(400, "Укажите email и API-токен Callibri")
+    from integrations import registry
     from providers.callibri.live import fetch_sites
     from providers.yandex.common import ProviderError, redact
+
+    descriptor = registry.get("callibri")
+    verification = descriptor.verification
+    if verification is None:
+        return _fail(500, "Callibri verification is not configured")
+    if verification.action != "callibri.sites.list":
+        return _fail(500, f"Unsupported verification action: {verification.action}")
+    select_field = verification.select
     try:
         sites = fetch_sites(email, token)
     except ProviderError as exc:
         return _fail(502, redact(str(exc)))
-    clean = [{"site_id": int(s.get("site_id", 0)),
+    clean = [{"site_id": int(s.get(select_field, 0)),
               "sitename": s.get("sitename") or "",
               "domains": s.get("domains") or "",
               "active": str(s.get("active", "")).lower() == "true"}
-             for s in sites if str(s.get("site_id", "")).isdigit()]
+             for s in sites if str(s.get(select_field, "")).isdigit()]
     if not clean:
         return _fail(400, "Доступ подтверждён, но проектов не найдено")
     token_ref = store.create_callibri_pending(owner, email, token, label, clean)
@@ -141,6 +150,11 @@ def callibri_connect():
     site_raw = str(data.get("site_id") or "").strip()
     if not re.fullmatch(r"callibri-[a-f0-9]{10}", token_ref) or not site_raw.isdigit():
         return _fail(400, "Некорректные данные подключения")
+    from integrations import registry
+
+    verification = registry.get("callibri").verification
+    if verification is None or verification.select != "site_id":
+        return _fail(500, "Callibri verification is not configured")
     try:
         connection_id = store.connect_callibri_pending(owner, token_ref, int(site_raw))
     except ValueError as exc:

@@ -1993,3 +1993,15 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Аудит: события `admin_list_accounts` / `admin_get_account` / `admin_list_integrations` с actor owner и target_owner (без секретов).
 
 **Риски/ограничения:** surface read-only, но раскрывает метаданные чужих аккаунтов/интеграций админу; поэтому по умолчанию выключен флагом. Перед включением в prod — отдельное явное решение и review. PR требует ручного review, auto-merge запрещён.
+
+## Manifest engine gaps — verification consumed + metadata account_meta mapping (2026-12-19)
+
+**Контекст:** манифест объявлял поля, которые код молча игнорировал: `verification` (Callibri) был описан в `integrations/manifests/callibri.json`, но backend не читал его; `shared_account_id` был special-case по имени ключа в `storage/cabinet.py::add_connection` вместо общего правила манифеста.
+
+**Решение:**
+- `webapp/views/api.py`: `/api/callibri/verify` и `/api/callibri/connect` читают `verification` из манифеста (`registry.get("callibri").verification`) и используют `verification.action`/`verification.select`; неподдержанная/отсутствующая конфигурация даёт явную ошибку, а не молчаливый хардкод.
+- `storage/cabinet.py`: special-case `shared_account_id` заменён на явный schema-driven allowlist `ACCOUNT_META_FIELD_KEYS` (реальные колонки `account_meta`) + generic mapping для non-secret/non-identity metadata-полей; поведение для Direct не меняется.
+- `tests/test_integration_standard.py::ManifestConsumptionTest`: guard-тесты на то, что verify_then_select источник имеет `verification` и backend его читает, и что metadata-поля, мапящиеся в `account_meta`, входят в поддерживаемый набор колонок.
+- `docs/integration-standard.md`: зафиксировано потребление `verification` и правило `ACCOUNT_META_FIELD_KEYS`.
+
+**Инварианты:** `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; поведение существующих источников (Direct/Callibri) не меняется; новый функционал не добавлен.
