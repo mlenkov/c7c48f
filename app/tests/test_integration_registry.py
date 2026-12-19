@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -201,6 +201,21 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": True,
         "default_scopes": ("webmaster:hostinfo", "webmaster:verify", "login:info"),
+        "default_units": 1,
+        "available": True,
+    },
+    "market": {
+        "code": "market",
+        "title": "Yandex Market",
+        "label": "Яндекс Маркет",
+        "summary": "Магазин и заказы Маркета",
+        "cabinet_summary": "Заказы, товары и показатели Яндекс Маркета.",
+        "category": "Маркетплейсы",
+        "letter": "M",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("market:partner-api", "login:info"),
         "default_units": 1,
         "available": True,
     },

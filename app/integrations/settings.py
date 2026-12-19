@@ -28,6 +28,7 @@ _DEFAULT_OAUTH_FLOW: dict[str, str] = {
     "audience": "web_redirect",
     "appmetrica": "web_redirect",
     "webmaster": "web_redirect",
+    "market": "web_redirect",
 }
 
 

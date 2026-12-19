@@ -1,0 +1,50 @@
+{
+  "action_id": "market.campaign.get",
+  "source": "market",
+  "summary": "Данные кампании Яндекс Маркета по campaign_id",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "campaign_get",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "campaign_id": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "campaign_id"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Только чтение: изменение кампании в контракт не входит"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "campaign_id": 10001
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/market/partner-api/doc/ru/reference/campaigns/getCampaign",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}
