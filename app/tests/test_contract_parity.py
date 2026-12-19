@@ -115,7 +115,7 @@ class ListIntegrationsParityTest(_DbTestCase):
         # more integrations may follow as catalog grows
 
     def test_cursor_out_of_range_returns_empty_page(self):
-        page = self.call("list_integrations", {"limit": 2, "cursor": encode_cursor(10)})
+        page = self.call("list_integrations", {"limit": 2, "cursor": encode_cursor(999)})
         self.assertEqual(page["integrations"], [])
         self.assertIsNone(page["next_cursor"])
         self.assertFalse(page["partial"])
