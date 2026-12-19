@@ -40,7 +40,7 @@ DESCRIPTOR_FIELDS = (
 # ``verification`` необязателен; пока он есть только у Callibri.
 MANIFEST_FIELDS = {
     code: set(DESCRIPTOR_FIELDS) - ({"verification"} if code != "callibri" else set())
-    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
+    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik")
 }
 
 # Поля, которые сравниваются с зафиксированными скалярными значениями;
@@ -171,6 +171,21 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": False,
         "default_scopes": (),
+        "default_units": 1,
+        "available": True,
+    },
+    "appmetrica": {
+        "code": "appmetrica",
+        "title": "AppMetrica",
+        "label": "AppMetrica",
+        "summary": "Аналитика мобильных приложений",
+        "cabinet_summary": "События, установки и отчёты AppMetrica.",
+        "category": "Аналитика приложений",
+        "letter": "A",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("appmetrica:read", "login:info"),
         "default_units": 1,
         "available": True,
     },
