@@ -28,6 +28,8 @@ def build_nav(owner: str, active: str) -> list[dict]:
                     "label": "Пользователи"})
         nav.append({"href": "/admin/oauth-apps", "key": "admin-oauth-apps",
                     "label": "OAuth-приложения"})
+        nav.append({"href": "/admin/plugins", "key": "admin-plugins",
+                    "label": "Плагины"})
         nav.append({"href": "/admin/data", "key": "data", "label": "Данные"})
     nav.append({"href": "/docs", "key": "docs", "label": "Документация"})
     return nav

@@ -1,0 +1,83 @@
+{% extends "layouts/cabinet.html" %}
+{% from "components/ui.html" import page_header, badge with context %}
+{% block body %}
+{% call page_header("Плагины", "Установленные интеграции/плагины и их безопасная конфигурация (без секретов).", "ADMIN") %}
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/oauth-apps">OAuth-приложения</a>
+<a class="btn btn-ghost mais-btn mais-btn-ghost" href="/integrations">Интеграции</a>
+{% endcall %}
+{% include "partials/flash.html" %}
+
+<section class="panel mais-card setup-section">
+  <div class="setup-section-head">
+    <p class="setup-section-kicker">Сводка</p>
+    <h2 class="section-subtitle">Состояние плагинов</h2>
+  </div>
+  <div class="panel mais-note" data-tone="neutral">
+    <div class="setup-note-title">Что показано</div>
+    <ul class="setup-scope-list">
+      <li>Метаданные плагина: код, название, версия, auth/OAuth, capabilities/provides.</li>
+      <li>Статус загрузки/доступности. Секреты и токены не отображаются.</li>
+      <li>Для OAuth-интеграций — эффективный <code>oauth_flow</code> и источник значения (env/db/default).</li>
+    </ul>
+  </div>
+</section>
+
+<div class="mais-table-wrap">
+  <table class="table mais-table">
+    <thead>
+      <tr>
+        <th>Код</th>
+        <th>Название</th>
+        <th>Версия</th>
+        <th>Auth / OAuth</th>
+        <th>Capabilities / provides</th>
+        <th>Статус</th>
+        <th>Эффективная конфигурация</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in plugins %}
+      <tr>
+        <td><code>{{ p.code }}</code></td>
+        <td>
+          <b>{{ p.title }}</b>
+          <div class="form-hint">{{ p.label }}</div>
+        </td>
+        <td>
+          <div>{{ p.version }}</div>
+          <div class="form-hint">api {{ p.api_version }}</div>
+        </td>
+        <td>
+          <div>{{ p.auth_kind }}</div>
+          <div class="form-hint">{% if p.oauth %}OAuth: да{% else %}OAuth: нет{% endif %}{% if not p.requires_connection %} · без подключения{% endif %}</div>
+        </td>
+        <td>
+          {% if p.provides %}
+            {% for cap in p.provides %}<code>{{ cap }}</code>{% if not loop.last %} {% endif %}{% endfor %}
+          {% else %}
+            <span class="form-hint">—</span>
+          {% endif %}
+          {% if p.dependencies %}
+            <div class="form-hint">deps: {% for dep in p.dependencies %}<code>{{ dep }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+          {% endif %}
+        </td>
+        <td>
+          {{ badge(p.status_label, p.status_tone) }}
+          {% if not p.available %}<div class="form-hint">не в каталоге</div>{% endif %}
+        </td>
+        <td>
+          {% if p.oauth_flow %}
+            <div>oauth_flow: <code>{{ p.oauth_flow.value }}</code></div>
+            <div class="form-hint">источник: {{ p.oauth_flow.source }}</div>
+          {% else %}
+            <span class="form-hint">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">Плагины не найдены.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
