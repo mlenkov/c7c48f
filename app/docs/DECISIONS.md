@@ -2079,3 +2079,11 @@ foreign login refusal, provider error без утечки токена). Callbac
 - `auth/oauth_apps.web_redirect()` читает effective oauth_flow; admin OAuth apps UI показывает effective значение/источник и позволяет сохранить oauth_flow в DB.
 
 **Инварианты:** секреты не хранятся в integration_settings; /admin/oauth-apps сохранён; существующие flows byte-compatible; `MAIS_MCP_WRITE_ENABLED` default `false`.
+
+## P5 Admin plugins page (2026-12-19)
+
+**Контекст:** P4 добавил настраиваемый oauth_flow, но не было общего admin-обзора установленных интеграций.
+
+**Решение:** Добавлена admin-only страница `/admin/plugins` со списком интеграций из runtime registry (code/title/version/api/auth/capabilities/status/effective oauth_flow+source). `/admin/oauth-apps` сохранён, добавлена навигация.
+
+**Инварианты:** секреты не отображаются; `MAIS_MCP_WRITE_ENABLED` default `false`.
