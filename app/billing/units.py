@@ -10,27 +10,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# Тяжёлые действия. Простой read (по умолчанию) — DEFAULT_UNITS из реестра.
-# Max units живут в integrations/plugins/max/units.json (P2 pilot) и
-# подмешиваются при загрузке (plugin source of truth for max).
-ACTION_UNITS: dict[str, int] = {
-    "callibri.calls.list": 2,
-    "callibri.leads.list": 2,
-    "direct.reports.get": 5,
-    "direct.reports.submit": 5,
-    "metrica.reports.get": 5,
-    "wordstat.dynamics.get": 2,
-    "wordstat.top_requests.get": 2,
-    "wordstat.regions.distribution.get": 2,
-    "wordstat.semantics.download_url": 5,
-    "wordstat.semantics.get": 5,
-    "wordstat.semantics.rows.get": 5,
-    "wordstat.semantics.submit": 5,
-    "disk.files.read_text": 2,
-    "disk.files.upload_url": 5,
-    "disk.files.mkdir": 5,
-    "disk.files.upload_text": 5,
-}
+# Тяжёлые действия (action_id -> units). Простой read (по умолчанию) —
+# DEFAULT_UNITS из реестра. Per-integration overrides живут в
+# integrations/plugins/<code>/units.json и подмешиваются при загрузке;
+# здесь остаётся только глобальная/дефолтная логика.
+ACTION_UNITS: dict[str, int] = {}
 
 
 def _merge_plugin_units() -> None:

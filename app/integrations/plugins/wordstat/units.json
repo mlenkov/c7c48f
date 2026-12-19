@@ -1,0 +1,9 @@
+{
+  "wordstat.dynamics.get": 2,
+  "wordstat.top_requests.get": 2,
+  "wordstat.regions.distribution.get": 2,
+  "wordstat.semantics.download_url": 5,
+  "wordstat.semantics.get": 5,
+  "wordstat.semantics.rows.get": 5,
+  "wordstat.semantics.submit": 5
+}

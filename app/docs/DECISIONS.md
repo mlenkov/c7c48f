@@ -2056,3 +2056,15 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Добавлен `tests/test_plugin_portability.py` (валидация в изоляции, no /srv|/etc/mais literals, no cross-plugin imports).
 
 **Инварианты:** поведение max/контракт не изменены; другие интеграции остаются на legacy manifests; `MAIS_MCP_WRITE_ENABLED` default `false`; секретов/DB-настроек в папке плагина нет.
+
+## P3 Migrate integrations into plugin folders (2026-12-19)
+
+**Контекст:** P3 плана plugin-архитектуры после P2 (max pilot). Нужно перенести остальные интеграции в самодостаточные папки.
+
+**Решение:**
+- Перенесены `disk,audience,callibri,metrica,direct,wordstat` в `app/integrations/plugins/<code>/` (manifest/plugin/backend/actions/units/__init__). `providers/*` оставлены compat-shim реэкспортами.
+- Action cards перенесены в plugin actions (глобальный каталог очищен для мигрированных; vk_ads оставлен). Per-integration units перенесены в `units.json`.
+- Runtime/loader/registry compat сохранены; plugin manifests имеют приоритет. Legacy `integrations/manifests/*` пока сохранены для manifest-compat полного набора (follow-up).
+- Обновлены тесты/standard/portability checks.
+
+**Инварианты:** контракт/порядок/поведение сохранены; xmlriver backend не затронут; `MAIS_MCP_WRITE_ENABLED` default `false`; секретов нет.

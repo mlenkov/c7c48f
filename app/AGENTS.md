@@ -35,8 +35,8 @@
 8. **Документация.** Для людей — русский; идентификаторы, коды, поля — английский.
    Слаги — `[a-z0-9-]`.
 9. **Не трогать** глобальный `~/.config/opencode/opencode.jsonc` и соседние каталоги.
-10. **Структура.** `mais_mcp/`, `catalog/`, `providers/yandex/`, `context/`, `auth/`,
-    `reports/`, `skills/` (после P4). Один action = один файл в `catalog/`.
+10. **Структура.** `mais_mcp/`, `catalog/`, `integrations/plugins/`, `providers/yandex/`, `context/`, `auth/`,
+    `reports/`, `skills/` (после P4). Один action = один JSON-файл в `integrations/plugins/<code>/actions/` (legacy: `catalog/actions/`).
 11. **Проверка перед завершением.** Запустить тесты/инспектор, процитировать вывод.
     «Готово» без вывода не считается.
 12. **Интеграции.** Прежде чем добавлять или править источник, прочитать
