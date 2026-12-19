@@ -193,7 +193,7 @@ EXPECTED_DESCRIPTORS = {
         "code": "webmaster",
         "title": "Yandex Webmaster",
         "label": "Яндекс Вебмастер",
-        "summary": "Сайты и проверка в Яндекс Вебмастере",
+        "summary": "Сайты и данные Вебмастера (read-only)",
         "cabinet_summary": "Сайты и проверка в Яндекс Вебмастере через API (только чтение).",
         "category": "SEO и поиск",
         "letter": "Wm",
