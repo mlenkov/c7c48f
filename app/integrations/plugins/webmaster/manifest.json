@@ -1,0 +1,36 @@
+{
+  "code": "webmaster",
+  "title": "Yandex Webmaster",
+  "label": "Яндекс Вебмастер",
+  "summary": "Сайты и данные Вебмастера",
+  "cabinet_summary": "Сайты, индексирование и поисковые данные Вебмастера.",
+  "category": "SEO и поиск",
+  "letter": "Wm",
+  "cols": 5,
+  "requires_connection": true,
+  "oauth": false,
+  "default_scopes": [],
+  "default_units": 1,
+  "available": false,
+  "auth": {
+    "kind": "manual",
+    "connect_flow": "form",
+    "identity": "account_id",
+    "fields": [
+      {
+        "key": "account_id",
+        "label": "ID аккаунта",
+        "type": "text",
+        "role": "identity",
+        "max_length": 120
+      },
+      {
+        "key": "token",
+        "label": "Токен",
+        "type": "password",
+        "required": true,
+        "secret": true
+      }
+    ]
+  }
+}

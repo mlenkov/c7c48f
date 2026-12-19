@@ -1,0 +1,36 @@
+{
+  "code": "spravochnik",
+  "title": "Yandex Business",
+  "label": "Яндекс Справочник",
+  "summary": "Организация в Справочнике",
+  "cabinet_summary": "Профиль организации и данные Яндекс Справочника/Бизнеса.",
+  "category": "Справочники",
+  "letter": "S",
+  "cols": 5,
+  "requires_connection": true,
+  "oauth": false,
+  "default_scopes": [],
+  "default_units": 1,
+  "available": false,
+  "auth": {
+    "kind": "manual",
+    "connect_flow": "form",
+    "identity": "account_id",
+    "fields": [
+      {
+        "key": "account_id",
+        "label": "ID аккаунта",
+        "type": "text",
+        "role": "identity",
+        "max_length": 120
+      },
+      {
+        "key": "token",
+        "label": "Токен",
+        "type": "password",
+        "required": true,
+        "secret": true
+      }
+    ]
+  }
+}

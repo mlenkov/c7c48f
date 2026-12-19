@@ -1,0 +1,36 @@
+{
+  "code": "tovary",
+  "title": "Yandex Tovary",
+  "label": "Яндекс Товары",
+  "summary": "Каталог и офферы Товаров",
+  "cabinet_summary": "Товары, офферы и каталоги Яндекс Товаров.",
+  "category": "Маркетплейсы",
+  "letter": "T",
+  "cols": 5,
+  "requires_connection": true,
+  "oauth": false,
+  "default_scopes": [],
+  "default_units": 1,
+  "available": false,
+  "auth": {
+    "kind": "manual",
+    "connect_flow": "form",
+    "identity": "account_id",
+    "fields": [
+      {
+        "key": "account_id",
+        "label": "ID аккаунта",
+        "type": "text",
+        "role": "identity",
+        "max_length": 120
+      },
+      {
+        "key": "token",
+        "label": "Токен",
+        "type": "password",
+        "required": true,
+        "secret": true
+      }
+    ]
+  }
+}

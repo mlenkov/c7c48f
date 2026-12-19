@@ -1,0 +1,46 @@
+{
+  "code": "vk_ads",
+  "title": "VK Ads",
+  "label": "VK Реклама",
+  "summary": "Кампании, объявления, статистика и справочники VK Рекламы (только чтение)",
+  "cabinet_summary": "Read-only подключение VK Рекламы: кампании, группы, объявления, статистика и справочники.",
+  "category": "Рекламные системы",
+  "letter": "V",
+  "cols": 1,
+  "requires_connection": true,
+  "oauth": false,
+  "default_scopes": [],
+  "default_units": 1,
+  "available": true,
+  "auth": {
+    "kind": "manual",
+    "connect_flow": "form",
+    "identity": "account_id",
+    "fields": [
+      {
+        "key": "access_token",
+        "label": "Access token VK Рекламы",
+        "type": "password",
+        "required": true,
+        "secret": true,
+        "store_as": "access_token"
+      },
+      {
+        "key": "account_id",
+        "label": "ID кабинета (account_id)",
+        "type": "text",
+        "role": "identity",
+        "max_length": 64,
+        "inputmode": "numeric"
+      },
+      {
+        "key": "client_id",
+        "label": "Client ID агентского клиента (опционально)",
+        "type": "text",
+        "role": "metadata",
+        "max_length": 64,
+        "inputmode": "numeric"
+      }
+    ]
+  }
+}

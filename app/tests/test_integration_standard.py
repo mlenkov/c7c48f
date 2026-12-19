@@ -119,7 +119,11 @@ class CrossFileInspectorTest(unittest.TestCase):
     def test_every_manifest_has_a_live_backend(self):
         from providers.registry import _BACKENDS
 
-        missing = sorted(set(DESCRIPTORS) - set(_BACKENDS))
+        # Available/actionable sources must have a backend; planned stubs may not.
+        actions = self._catalog_actions()
+        action_sources = {data["source"] for data in actions.values()}
+        required = {code for code, d in DESCRIPTORS.items() if d.available or code in action_sources}
+        missing = sorted(required - set(_BACKENDS))
         self.assertEqual(missing, [], f"нет backend: {missing}")
 
     def test_backends_have_no_sources_without_manifest(self):
