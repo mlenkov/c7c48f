@@ -1,0 +1,112 @@
+"""Runtime singleton for integration plugin registry (P1a)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from integrations.manager import PluginManager, RepoConventionDiscovery
+from integrations.runtime import get_registry, init_registry, reset_registry
+
+
+MANIFESTS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "manifests"
+
+
+def _real_manifest(code: str) -> dict:
+    return json.loads((MANIFESTS_DIR / f"{code}.json").read_text(encoding="utf-8"))
+
+
+def _write_plugin(root: Path, code: str, *, base: str = "max") -> None:
+    plugin_dir = root / code
+    plugin_dir.mkdir(parents=True, exist_ok=True)
+    manifest = _real_manifest(base)
+    manifest["code"] = code
+    (plugin_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+class _FakeDiscovery:
+    def __init__(self, root: Path):
+        self._root = root
+        self.calls = 0
+
+    def discover(self):
+        self.calls += 1
+        return RepoConventionDiscovery(self._root).discover()
+
+
+class PluginRuntimeTest(unittest.TestCase):
+    def setUp(self):
+        reset_registry()
+
+    def tearDown(self):
+        reset_registry()
+
+    def test_get_registry_before_init_raises_clear_runtime_error(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            get_registry()
+        self.assertIn("not initialized", str(ctx.exception).lower())
+
+    def test_init_registry_stores_singleton_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_plugin(root, "alpha", base="max")
+            discovery = _FakeDiscovery(root)
+
+            reg1 = init_registry(discovery)
+            reg2 = init_registry(discovery)
+
+            self.assertIs(reg1, reg2)
+            self.assertIs(get_registry(), reg1)
+            self.assertEqual(registry_order(reg1), ("alpha",))
+            # second call should not rebuild
+            self.assertEqual(discovery.calls, 1)
+
+    def test_force_reload_returns_new_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_plugin(root, "alpha", base="max")
+            discovery = _FakeDiscovery(root)
+
+            reg1 = init_registry(discovery)
+            reg2 = init_registry(discovery, force=True)
+
+            self.assertIsNot(reg1, reg2)
+            self.assertIs(get_registry(), reg2)
+            self.assertEqual(registry_order(reg2), ("alpha",))
+            self.assertEqual(discovery.calls, 2)
+
+    def test_reset_registry_clears_singleton(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_plugin(root, "alpha", base="max")
+            reg = init_registry(_FakeDiscovery(root))
+            self.assertIs(get_registry(), reg)
+
+            reset_registry()
+
+            with self.assertRaises(RuntimeError):
+                get_registry()
+
+    def test_default_init_missing_plugins_dir_returns_empty_registry(self):
+        # P1a has no integrations/plugins/ folder; default init must be safe.
+        # Default root is integrations/plugins next to runtime.py; in this repo it
+        # does not exist yet, so default init must return an empty registry.
+        plugins_dir = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+        if plugins_dir.exists():
+            self.skipTest("plugins dir exists in this environment")
+        reg = init_registry()
+        self.assertEqual(registry_order(reg), ())
+        self.assertIs(get_registry(), reg)
+
+
+def registry_order(reg):
+    return reg.ordered_codes()
+
+
+if __name__ == "__main__":
+    unittest.main()

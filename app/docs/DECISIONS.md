@@ -2019,3 +2019,15 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Тесты-инспекторы: identity-поле обязано иметь `role=identity`; `READ_DISPATCH_SOURCES` обязан покрывать `_BACKENDS \ {wordstat}`. Регрессионный тест: live dispatch disk/audience идёт через `backend_for(source).read(...)`.
 
 **Инварианты:** `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; billing/runtime semantics не менялись (только удалён дублирующий DEFAULT_UNITS шум).
+
+## P1a Integration plugin core contract + manager + runtime (2026-12-19)
+
+**Контекст:** P1a плана `docs/superpowers/plans/2026-12-19-integration-plugin-architecture-plan.md` (spec `docs/superpowers/specs/2026-12-19-integration-plugin-architecture-design.md`). Цель — заложить ядро plugin-архитектуры интеграций без переключения потребителей.
+
+**Решение:**
+- `app/integrations/plugin.py`: `PluginInfo` (pydantic, frozen, extra=forbid; поля code/version/api_version/dependencies/requires/provides/manifest; без secret-полей), `Provider` Protocol (`read(action_id,args,*,context)`), `IntegrationPlugin` ABC (defaults: backend/units/oauth/initialize), `validate_manifest_dict` (wrapper над `IntegrationDescriptor.from_dict`, fail-closed с source) и `validate_plugin_info` (code/version согласование; version optional для back-compat).
+- `app/integrations/manager.py`: `DiscoverySource`/`RepoConventionDiscovery`, `PluginManager.load()` (discover -> read/validate manifest data-first -> PluginInfo -> topo-sort deps через graphlib с детерминированным tie-break по public order -> register -> frozen `IntegrationRegistry`). Public order авторитетен; topo только для init/deps. Missing dep/cycle/mismatch/битый manifest = `ValueError` с путём/кодом. Meta-keys version/dependencies/requires/provides читаются из raw dict с type-validation (path/key-named ValueError); остальные неизвестные поля остаются fail-closed через `IntegrationDescriptor`.
+- `app/integrations/runtime.py`: `init_registry/get_registry/reset_registry` (lazy singleton, explicit `RuntimeError` до init; default missing `integrations/plugins/` -> empty frozen registry, safe для P1a).
+- Тесты: `tests/test_plugin_contract.py`, `tests/test_plugin_manager.py`, `tests/test_plugin_runtime.py`.
+
+**Инварианты:** потребители (handlers/billing/oauth/providers/cabinet) не переключены; `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; секретов в моделях/реестре нет; существующие manifests/descriptor-валидация не ослаблены.
