@@ -189,6 +189,21 @@ EXPECTED_DESCRIPTORS = {
         "default_units": 1,
         "available": True,
     },
+    "webmaster": {
+        "code": "webmaster",
+        "title": "Yandex Webmaster",
+        "label": "Яндекс Вебмастер",
+        "summary": "Сайты и данные Вебмастера",
+        "cabinet_summary": "Сайты, индексирование и поисковые данные Вебмастера.",
+        "category": "SEO и поиск",
+        "letter": "Wm",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("webmaster:hostinfo", "webmaster:verify", "login:info"),
+        "default_units": 1,
+        "available": True,
+    },
 }
 
 EXPECTED_INTEGRATIONS = (
