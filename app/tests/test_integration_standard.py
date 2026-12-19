@@ -174,6 +174,34 @@ class CrossFileInspectorTest(unittest.TestCase):
         missing = sorted(expected - set(ACTION_METHOD))
         self.assertEqual(missing, [], f"нет live-метода: {missing}")
 
+    def test_identity_field_role_matches_identity(self):
+        """Поле, на которое ссылается auth.identity, обязано иметь role=identity."""
+        for code, descriptor in DESCRIPTORS.items():
+            identity = descriptor.auth.identity
+            if identity is None:
+                continue
+            for field in descriptor.auth.fields:
+                if field.key == identity:
+                    self.assertEqual(
+                        field.role,
+                        "identity",
+                        f"{code}.{field.key} is auth.identity but role={field.role!r}",
+                    )
+
+    def test_backended_sources_are_in_read_dispatch_sources(self):
+        """Каждый backended source (кроме wordstat special-case) должен быть в dispatch."""
+        from mais_mcp.handlers import READ_DISPATCH_SOURCES
+        from providers.registry import _BACKENDS
+
+        expected = frozenset(_BACKENDS) - {"wordstat"}
+        self.assertEqual(
+            READ_DISPATCH_SOURCES,
+            expected,
+            "READ_DISPATCH_SOURCES must cover every backended source except "
+            "wordstat (special xmlriver branch); update both sides together",
+        )
+
+
 class RepoLinkExtractionTest(unittest.TestCase):
     def test_extracts_paths_from_all_packages(self):
         links = _repo_links("`billing/units.py` `auth/oauth_apps.py` `mais_mcp/handlers.py`")

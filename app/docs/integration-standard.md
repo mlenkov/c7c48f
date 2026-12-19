@@ -83,6 +83,12 @@
 | `available` | `true` требует хотя бы одного действия в `catalog/actions/` | фасад, кабинет | источник без действий остаётся `false` |
 | `default_units` | целое ≥ 0 | квоты | 1 для обычного чтения; тяжёлые действия — в `billing/units.py` |
 
+OAuth web-flow (code-flow) — отдельная вариативность подключения, не поле
+манифеста: источник добавляется в `auth/oauth_apps.py::_WEB_REDIRECT_SOURCES`
+и использует redirect `/oauth/yandex/web/callback` (override —
+`MAIS_MCP_OAUTH_WEB_REDIRECT`). Direct по умолчанию идёт через code-flow
+(D070); остальные OAuth-источники — token-flow.
+
 Правила, которые проверяет `IntegrationDescriptor`, а не ревьюер:
 `secret` ⇒ `password` и роль `secret`; `role: secret` без `secret: true`
 запрещена; `store_as` — только у `secret` и `secret_copy`; `identity`
@@ -124,6 +130,11 @@
 - **Вторая формула выбора live/fixture.** Режим источника считается только в
   `mais_mcp/handlers.py::_backend_mode`; собственная копия условия в новом коде
   расходится с фактическим чтением и с полем `backend` в `list_integrations`.
+- **Вторая таблица live-диспетча.** Live-вызов идёт через
+  `providers.registry.backend_for(source)` + `Provider.read(...)`; отдельный
+  allowlist/ветка в `mais_mcp/handlers.py` расходится с `_BACKENDS` и ломает
+  новые backended-источники. Инвариант: каждый source из `_BACKENDS` (кроме
+  `wordstat` со специальной xmlriver-веткой) должен проходить общий live-dispatch.
 - **Fixture как «правдоподобный» ответ.** Тестовые кампании и метрики
   выглядят как настоящие; без `authority: local-fixture` и явного флага
   потребитель отчёта примет их за данные кабинета.

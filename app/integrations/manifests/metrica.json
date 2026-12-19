@@ -25,7 +25,7 @@
         "label": "Номер счётчика",
         "type": "text",
         "required": true,
-        "role": "metadata",
+        "role": "identity",
         "max_length": 40,
         "inputmode": "numeric"
       },
