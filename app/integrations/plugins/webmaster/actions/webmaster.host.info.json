@@ -1,0 +1,63 @@
+{
+  "action_id": "webmaster.host.info",
+  "source": "webmaster",
+  "summary": "Информация о сайте (хосте) в Яндекс Вебмастере",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "yandex_webmaster",
+    "method": "host_info",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "ID пользователя Вебмастера (из webmaster.user.get)"
+      },
+      "host_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "ID хоста (из webmaster.hosts.list), например https:example.com:443"
+      }
+    },
+    "required": ["user_id", "host_id"],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "user_id": { "type": "integer" },
+      "host_id": { "type": "string" },
+      "host": { "type": "object" },
+      "evidence": { "type": "object" }
+    },
+    "required": ["user_id", "host_id", "host", "evidence"],
+    "additionalProperties": true
+  },
+  "limits": [
+    "Только чтение. Требуется user_id и host_id."
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "user_id": 123456,
+        "host_id": "https:example.com:443"
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/webmaster/doc/en/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

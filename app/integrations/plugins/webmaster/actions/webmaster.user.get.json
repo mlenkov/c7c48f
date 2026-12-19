@@ -1,0 +1,46 @@
+{
+  "action_id": "webmaster.user.get",
+  "source": "webmaster",
+  "summary": "Текущий пользователь Яндекс Вебмастера (user_id)",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "yandex_webmaster",
+    "method": "user_get",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "user": { "type": "object" },
+      "evidence": { "type": "object" }
+    },
+    "required": ["user", "evidence"],
+    "additionalProperties": true
+  },
+  "limits": [
+    "Только чтение. Используйте user_id из ответа для hosts.list."
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {}
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/webmaster/doc/en/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

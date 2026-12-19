@@ -1,0 +1,56 @@
+{
+  "action_id": "webmaster.hosts.list",
+  "source": "webmaster",
+  "summary": "Список сайтов (хостов) пользователя в Яндекс Вебмастере",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "yandex_webmaster",
+    "method": "hosts_list",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "ID пользователя Вебмастера (из webmaster.user.get)"
+      }
+    },
+    "required": ["user_id"],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "user_id": { "type": "integer" },
+      "items": { "type": "array" },
+      "evidence": { "type": "object" }
+    },
+    "required": ["user_id", "items", "evidence"],
+    "additionalProperties": true
+  },
+  "limits": [
+    "Только чтение. Требуется user_id из webmaster.user.get."
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "user_id": 123456
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/webmaster/doc/en/",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

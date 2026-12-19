@@ -1,1 +1,5 @@
-{}
+{
+  "webmaster.user.get": 1,
+  "webmaster.hosts.list": 1,
+  "webmaster.host.info": 1
+}
