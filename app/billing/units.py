@@ -31,6 +31,13 @@ ACTION_UNITS: dict[str, int] = {
     "max.messages.delete": 5,
 }
 
+# Ожидаемая стоимость платных действий до ответа провайдера (рубли).
+EXPECTED_COST_RUB: dict[str, float] = {
+    "wordstat.dynamics.get": 0.02,
+    "wordstat.top_requests.get": 0.02,
+    "wordstat.regions.distribution.get": 0.05,
+}
+
 FREE_MODES = ("status", "reconcile")
 WRITE_MODES = ("prepare", "execute")
 WRITE_UNITS = 5

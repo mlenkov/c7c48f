@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from auth.store import STORE
 from auth import admins as auth_admins
 from billing import service as billing_service
-from billing.units import units_for
+from billing.units import EXPECTED_COST_RUB, units_for
 from catalog import loader
 from mais_mcp import audit, evidence, telemetry_health
 from mais_mcp.errors import (
@@ -115,13 +115,6 @@ def _backend_mode(source: str | None) -> str:
     }
     return "live" if backend == "live" or source in live_sources else "fixture"
 
-
-# Платные действия Wordstat: ожидаемая стоимость до ответа провайдера.
-WORDSTAT_EXPECTED_COST_RUB = {
-    "wordstat.dynamics.get": 0.02,
-    "wordstat.top_requests.get": 0.02,
-    "wordstat.regions.distribution.get": 0.05,
-}
 
 # Куда вести пользователя при исчерпании лимита тарифа.
 UPGRADE_URL = "/billing"
@@ -681,7 +674,7 @@ def _legacy_rollup_rows(
 
 def expected_cost_for(action_id: str) -> float:
     """Ожидаемая стоимость действия до ответа провайдера."""
-    return WORDSTAT_EXPECTED_COST_RUB.get(action_id, 0.0)
+    return EXPECTED_COST_RUB.get(action_id, 0.0)
 
 
 def _result_cost(result: dict | None, fallback: float) -> float:
