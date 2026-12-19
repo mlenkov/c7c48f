@@ -80,6 +80,8 @@ canonical backend из plugin folder.
 `metrica` — счётчики, цели и отчёты, `wordstat` — семантика без аккаунта,
 `callibri` — звонки и лиды, `disk` — файлы и документы, `audience` — сегменты,
 `max` — сообщения и чаты, `vk_ads` — read-only кампании/статистика/справочники.
+Запланированные (stub, `available: false`, без действий): `appmetrica`, `mediametrica`,
+`webmaster`, `tovary`, `eda`, `market`, `spravochnik`.
 
 ## Точки вариативности
 

@@ -30,6 +30,13 @@ SOURCE_ORDER: tuple[str, ...] = (
     "audience",
     "max",
     "vk_ads",
+    "appmetrica",
+    "mediametrica",
+    "webmaster",
+    "tovary",
+    "eda",
+    "market",
+    "spravochnik",
 )
 
 
@@ -49,21 +56,10 @@ def _parse_manifest(path: Path) -> IntegrationDescriptor:
         raise ValueError(f"{path.name}: {exc}") from exc
 
 
-def load_manifests(path: str | Path | None = None) -> dict[str, IntegrationDescriptor]:
-    """Загрузить все манифесты каталога (по умолчанию ``MANIFESTS_DIR``).
-
-    Проверяет читаемость и структуру каждого файла, уникальность ``code`` и
-    соответствие ``code`` имени файла. Любая ошибка — ``ValueError`` с именем
-    файла: молчаливый пропуск битого манифеста скрыл бы потерю источника.
-    """
-    directory = Path(path) if path is not None else MANIFESTS_DIR
-    files = sorted(directory.glob(MANIFEST_GLOB))
-    if not files:
-        raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
-
+def _load_manifest_dir(directory: Path) -> dict[str, IntegrationDescriptor]:
     descriptors: dict[str, IntegrationDescriptor] = {}
     origins: dict[str, Path] = {}
-    for file in files:
+    for file in sorted(directory.glob(MANIFEST_GLOB)):
         descriptor = _parse_manifest(file)
         if descriptor.code in descriptors:
             first = origins[descriptor.code]
@@ -77,6 +73,39 @@ def load_manifests(path: str | Path | None = None) -> dict[str, IntegrationDescr
             )
         descriptors[descriptor.code] = descriptor
         origins[descriptor.code] = file
+    return descriptors
+
+
+def load_manifests(path: str | Path | None = None) -> dict[str, IntegrationDescriptor]:
+    """Загрузить все манифесты каталога (по умолчанию ``MANIFESTS_DIR``).
+
+    Проверяет читаемость и структуру каждого файла, уникальность ``code`` и
+    соответствие ``code`` имени файла. Любая ошибка — ``ValueError`` с именем
+    файла: молчаливый пропуск битого манифеста скрыл бы потерю источника.
+
+    Для default path также подмешивает plugin-folder manifests
+    (``integrations/plugins/*/manifest.json``), plugin wins on same code.
+    """
+    directory = Path(path) if path is not None else MANIFESTS_DIR
+    descriptors = _load_manifest_dir(directory)
+
+    # Plugin-aware compat for default manifest dir.
+    if path is None:
+        plugins_root = Path(__file__).resolve().parent / "plugins"
+        if plugins_root.is_dir():
+            for plugin_dir in sorted(plugins_root.iterdir(), key=lambda p: p.name):
+                manifest = plugin_dir / "manifest.json"
+                if not manifest.is_file():
+                    continue
+                descriptor = _parse_manifest(manifest)
+                if descriptor.code != plugin_dir.name:
+                    raise ValueError(
+                        f"{manifest}: code {descriptor.code!r} does not match plugin dir"
+                    )
+                descriptors[descriptor.code] = descriptor
+
+    if not descriptors:
+        raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
     return descriptors
 
 

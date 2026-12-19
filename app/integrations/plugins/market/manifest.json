@@ -1,0 +1,36 @@
+{
+  "code": "market",
+  "title": "Yandex Market",
+  "label": "Яндекс Маркет",
+  "summary": "Магазин и заказы Маркета",
+  "cabinet_summary": "Заказы, товары и показатели Яндекс Маркета.",
+  "category": "Маркетплейсы",
+  "letter": "M",
+  "cols": 5,
+  "requires_connection": true,
+  "oauth": false,
+  "default_scopes": [],
+  "default_units": 1,
+  "available": false,
+  "auth": {
+    "kind": "manual",
+    "connect_flow": "form",
+    "identity": "account_id",
+    "fields": [
+      {
+        "key": "account_id",
+        "label": "ID аккаунта",
+        "type": "text",
+        "role": "identity",
+        "max_length": 120
+      },
+      {
+        "key": "token",
+        "label": "Токен",
+        "type": "password",
+        "required": true,
+        "secret": true
+      }
+    ]
+  }
+}
