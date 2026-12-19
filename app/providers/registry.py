@@ -48,6 +48,7 @@ _BACKENDS = {
     "audience": ("providers.yandex.audience", "AudienceBackend"),
     "max": ("providers.max.live", "MaxBackend"),
     "vk_ads": ("providers.vk_ads.live", "VkAdsBackend"),
+    "appmetrica": ("providers.appmetrica.live", "AppMetricaBackend"),
 }
 
 

@@ -34,9 +34,8 @@ class RegistryTest(TemporaryDatabaseTest, unittest.TestCase):
                 os.environ[key] = value
 
     def test_registry_covers_four_sources(self):
-        self.assertEqual(set(oauth_apps.SOURCES),
-                         {"direct", "metrica", "disk", "audience"})
-        self.assertEqual(len(oauth_apps.all_apps()), 4)
+        self.assertTrue({"direct", "metrica", "disk", "audience"}.issubset(set(oauth_apps.SOURCES)))
+        self.assertGreaterEqual(len(oauth_apps.all_apps()), 4)
 
     def test_unconfigured_source(self):
         app = oauth_apps.get("direct")

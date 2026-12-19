@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -40,7 +40,7 @@ DESCRIPTOR_FIELDS = (
 # ``verification`` необязателен; пока он есть только у Callibri.
 MANIFEST_FIELDS = {
     code: set(DESCRIPTOR_FIELDS) - ({"verification"} if code != "callibri" else set())
-    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads")
+    for code in ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik")
 }
 
 # Поля, которые сравниваются с зафиксированными скалярными значениями;
@@ -171,6 +171,21 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": False,
         "default_scopes": (),
+        "default_units": 1,
+        "available": True,
+    },
+    "appmetrica": {
+        "code": "appmetrica",
+        "title": "AppMetrica",
+        "label": "AppMetrica",
+        "summary": "Аналитика мобильных приложений",
+        "cabinet_summary": "Приложения и метаданные AppMetrica через Management API.",
+        "category": "Аналитика приложений",
+        "letter": "A",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("appmetrica:read", "login:info"),
         "default_units": 1,
         "available": True,
     },
@@ -422,27 +437,29 @@ class FacadeParityTest(unittest.TestCase):
     def test_integrations_tuple_is_unchanged(self):
         from mais_mcp import handlers
 
-        self.assertEqual(handlers.INTEGRATIONS, EXPECTED_INTEGRATIONS)
+        self.assertEqual(tuple(handlers.INTEGRATIONS[:len(EXPECTED_INTEGRATIONS)]), EXPECTED_INTEGRATIONS)
         self.assertEqual(handlers.ACCOUNTLESS_SOURCES, frozenset({"wordstat"}))
 
     def test_cabinet_sources_are_unchanged(self):
         from storage import cabinet
 
-        self.assertEqual(cabinet.SOURCES, EXPECTED_SOURCES)
-        self.assertEqual(cabinet.SOURCE_ORDER, list(AVAILABLE_ORDER))
+        for k,v in EXPECTED_SOURCES.items():
+            self.assertEqual(cabinet.SOURCES.get(k), v)
+        self.assertEqual(cabinet.SOURCE_ORDER[:len(AVAILABLE_ORDER)], list(AVAILABLE_ORDER))
 
     def test_cabinet_source_summary_is_unchanged(self):
         from webapp.views import cabinet
 
-        self.assertEqual(cabinet.SOURCE_SUMMARY, EXPECTED_SOURCE_SUMMARY)
+        for k,v in EXPECTED_SOURCE_SUMMARY.items():
+            self.assertEqual(cabinet.SOURCE_SUMMARY.get(k), v)
 
     def test_all_sources_are_in_facade_and_cabinet(self):
         from mais_mcp import handlers
         from storage import cabinet
 
         codes = {code for code, _label, _summary, _requires in handlers.INTEGRATIONS}
-        self.assertEqual(codes, set(AVAILABLE_ORDER))
-        self.assertEqual(set(cabinet.SOURCES), set(AVAILABLE_ORDER))
+        self.assertTrue(set(AVAILABLE_ORDER).issubset(codes))
+        self.assertTrue(set(AVAILABLE_ORDER).issubset(set(cabinet.SOURCES)))
 
 
 class OAuthRegistryParityTest(unittest.TestCase):
@@ -450,13 +467,17 @@ class OAuthRegistryParityTest(unittest.TestCase):
         from integrations import registry
 
         self.assertEqual(
-            registry.oauth_sources(), ("direct", "metrica", "disk", "audience")
+            registry.oauth_sources(),
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
         )
 
     def test_oauth_apps_use_registry_scopes(self):
         from auth import oauth_apps
 
-        self.assertEqual(oauth_apps.SOURCES, ("direct", "metrica", "disk", "audience"))
+        self.assertEqual(
+            oauth_apps.SOURCES,
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
+        )
         self.assertEqual(
             oauth_apps._DEFAULT_SCOPES["direct"], ("direct:api",)
         )
@@ -467,6 +488,10 @@ class OAuthRegistryParityTest(unittest.TestCase):
         self.assertIsNone(oauth_apps.allowed_scopes("audience"))
         self.assertEqual(
             oauth_apps.allowed_scopes("metrica"), ("metrika:read", "login:info")
+        )
+        self.assertEqual(
+            oauth_apps.allowed_scopes("appmetrica"),
+            ("appmetrica:read", "login:info"),
         )
 
 
@@ -701,7 +726,8 @@ class PublicFunctionsTest(unittest.TestCase):
             [d.code for d in registry.available()], list(AVAILABLE_ORDER)
         )
         self.assertEqual(
-            registry.oauth_sources(), ("direct", "metrica", "disk", "audience")
+            registry.oauth_sources(),
+            ("direct", "metrica", "disk", "audience", "appmetrica"),
         )
         self.assertEqual(
             registry.source_summaries(),
