@@ -1,7 +1,7 @@
 # Стандарт интеграций mais-mcp
 
 Источник истины для добавления и правки источника. Читать до работы с
-`integrations/manifests/`, `providers/registry.py` и `catalog/actions/`.
+`integrations/plugins/` (plugin folders), `providers/registry.py` и (для legacy) `catalog/actions/`/`integrations/manifests/`.
 Стандартные поля не дублируются по источникам; меняется только то, что
 документ разрешает менять.
 
@@ -36,9 +36,24 @@
 
 ## Скелет манифеста
 
-Один источник — один файл `integrations/manifests/`, разбираемый
-`IntegrationDescriptor` (`integrations/descriptor.py`). Лишний или
+Один источник — один self-contained plugin folder
+`integrations/plugins/` (`<code>/`), разбираемый `IntegrationDescriptor`
+(`integrations/descriptor.py`) из `manifest.json`. Лишний или
 пропущенный ключ — ошибка загрузки, а не тихое изменение поведения.
+
+Структура plugin folder (канон):
+- `manifest.json` — манифест (канонический источник метаданных).
+- `plugin.py` — `IntegrationPlugin` с `PluginInfo(code, version, api_version="1")`,
+  `config_schema()`, `backend()`, `units()`.
+- `backend.py` — канонический backend-код (живой адаптер).
+- `actions/*.json` — карточки действий (source = code).
+- `units.json` — non-default units для действий интеграции.
+- `__init__.py` — экспорт `PLUGIN`/класса.
+
+Legacy-совместимость: `integrations/manifests/` может содержать
+дублирующий manifest (compat); `catalog/actions/` — только для
+не-мигрированных источников. Модули в `providers/` — compat shim, реэкспортирующий
+canonical backend из plugin folder.
 
 | Поле | Смысл | Обязательность |
 |---|---|---|
@@ -81,7 +96,7 @@
 | `verification` | объект `action`, `select` | шаг после подключения | `callibri` — `callibri.sites.list`, `site_id` |
 | `oauth` + `default_scopes` | OAuth-источник — непустые scopes; не-OAuth — `[]` | authorize URL | `direct` — `direct:api` |
 | `available` | `true` требует хотя бы одного действия в `catalog/actions/` | фасад, кабинет | источник без действий остаётся `false` |
-| `default_units` | целое ≥ 0 | квоты | 1 для обычного чтения; тяжёлые действия — в `billing/units.py` |
+| `default_units` | целое ≥ 0 | квоты | 1 для обычного чтения; тяжёлые/non-default действия — в `units.json` plugin folder |
 
 OAuth web-flow (code-flow) — отдельная вариативность подключения, не поле
 манифеста: источник добавляется в `auth/oauth_apps.py::_WEB_REDIRECT_SOURCES`
@@ -105,22 +120,27 @@ OAuth web-flow (code-flow) — отдельная вариативность п�
 
 ## Чеклист добавления источника
 
-1. `integrations/manifests/` — манифест по скелету выше.
+1. `integrations/plugins/` (`<code>/`) — self-contained plugin folder (по коду источника): `manifest.json`
+   (по скелету выше), `plugin.py` (`IntegrationPlugin`), `backend.py`
+   (canonical), `actions/*.json`, `units.json`, `__init__.py`.
 2. `integrations/registry.py` — добавить `code` в `SOURCE_ORDER` (публичный
    порядок — часть контракта фасада).
-3. `providers/registry.py` — `_BACKENDS` и `ACTION_METHOD` для каждого
-   действия источника.
-4. `catalog/actions/` — карточки действий с полем `source`, равным `code`;
-   минимум одна для `available: true`.
-5. `billing/units.py` — `ACTION_UNITS` для платных и тяжёлых действий.
-6. `.env.example` — `MAIS_MCP_LIVE_SOURCES`, только когда live реально готов;
+3. `providers/registry.py` — `_BACKENDS` запись для source (compat;
+   backend_for/import path). `ACTION_METHOD` генерируется из каталога.
+4. Соответствующий модуль в `providers/` — compat shim, реэкспортирующий canonical backend из
+   `integrations.plugins.<code>.backend` (не ломать существующие импорты).
+5. `.env.example` — `MAIS_MCP_LIVE_SOURCES`, только когда live реально готов;
    до этого источник остаётся fixture.
-7. OAuth-источник — `auth/oauth_apps.py`: приложение, scopes, а при
+6. OAuth-источник — `auth/oauth_apps.py`: приложение, scopes, а при
    необходимости `login:info` для логина в `Client-Login`.
-8. `storage/cabinet.py` — только если источник требует особого хранения;
+7. `storage/cabinet.py` — только если источник требует особого хранения;
    обычная форма строится из `auth.fields`.
-9. Тесты: `tests/test_integration_registry.py` при изменении формы и
+8. Тесты: `tests/test_integration_registry.py` при изменении формы и
    `tests/test_integration_standard.py` (cross-файловые связи) всегда.
+
+Для не-мигрированных legacy-источников допустим старый путь
+(`integrations/manifests/` + `catalog/actions/` + `billing/units.py`), но
+новые интеграции добавляются только как plugin folder.
 
 ## Антипаттерны
 
