@@ -531,6 +531,73 @@ def oauth_apps_save(source: str):
     return redirect("/admin/oauth-apps?ok=1", code=303)
 
 
+def _plugin_rows() -> list[dict]:
+    """Интеграции/плагины для админ-страницы (без секретов)."""
+    from integrations import settings as integration_settings
+    from integrations.runtime import get_registry
+
+    reg = get_registry()
+    rows: list[dict] = []
+    for code in reg.ordered_codes():
+        plugin = reg.get(code)
+        manifest = plugin.manifest
+        auth = manifest.auth
+
+        status = plugin.status or "loaded"
+        status_label = {
+            "loaded": "Загружен",
+            "degraded": "Деградирован",
+            "misconfigured": "Некорректная конфигурация",
+            "disabled": "Отключён",
+        }.get(status, status)
+        status_tone = {
+            "loaded": "success",
+            "degraded": "warning",
+            "misconfigured": "danger",
+            "disabled": "neutral",
+        }.get(status, "neutral")
+        if not manifest.available and status == "loaded":
+            status = "disabled"
+            status_label = "Отключён"
+            status_tone = "neutral"
+
+        oauth_flow = None
+        if manifest.oauth:
+            oauth_flow = integration_settings.effective_oauth_flow(code)
+
+        rows.append({
+            "code": code,
+            "title": manifest.title,
+            "label": manifest.label,
+            "version": plugin.info.version,
+            "api_version": plugin.info.api_version,
+            "oauth": bool(manifest.oauth),
+            "auth_kind": auth.kind,
+            "requires_connection": bool(manifest.requires_connection),
+            "provides": list(plugin.info.provides),
+            "dependencies": list(plugin.info.dependencies),
+            "requires": list(plugin.info.requires),
+            "available": bool(manifest.available),
+            "status": status,
+            "status_label": status_label,
+            "status_tone": status_tone,
+            "oauth_flow": oauth_flow,
+            "config_highlights": integration_settings.effective_config(code),
+            "source_path": str(plugin.path),
+        })
+    return rows
+
+
+@bp.get("/plugins")
+@admin_required
+def plugins():
+    response = make_response(cabinet(
+        current_owner(), "admin-plugins", "Плагины", "admin/plugins.html",
+        plugins=_plugin_rows()))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.get("/logs")
 @admin_required
 def logs():
