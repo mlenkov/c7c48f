@@ -226,5 +226,40 @@ class AccountlessInvariantTest(unittest.TestCase):
         self.assertTrue(_accountless_violations("wordstat", broken))
 
 
+class ManifestConsumptionTest(unittest.TestCase):
+    def test_verify_then_select_sources_have_verification_and_backend_consults_it(self):
+        """Manifest declares verification; backend must read it (not ignore)."""
+        for code, descriptor in DESCRIPTORS.items():
+            if descriptor.auth.connect_flow == "verify_then_select":
+                self.assertIsNotNone(
+                    descriptor.verification,
+                    f"{code}: verify_then_select without verification",
+                )
+
+        api = (ROOT / "webapp" / "views" / "api.py").read_text(encoding="utf-8")
+        self.assertIn('registry.get("callibri")', api)
+        self.assertIn("verification.action", api)
+        self.assertIn("verification.select", api)
+
+    def test_metadata_manifest_fields_map_to_known_account_meta_columns(self):
+        """Metadata fields stored in account_meta must be in the supported set."""
+        from storage.cabinet import ACCOUNT_META_FIELD_KEYS
+
+        # Only real account_meta columns may be mapped from manifest fields.
+        self.assertEqual(ACCOUNT_META_FIELD_KEYS, frozenset({"shared_account_id"}))
+        known_account_meta_columns = {
+            "connection_id", "context_md", "goals", "shared_account_id",
+            "validation_state", "validation_message", "checked_at",
+        }
+        self.assertTrue(ACCOUNT_META_FIELD_KEYS.issubset(known_account_meta_columns))
+        for code, descriptor in DESCRIPTORS.items():
+            for field in descriptor.auth.fields:
+                if field.key in ACCOUNT_META_FIELD_KEYS:
+                    self.assertEqual(field.role, "metadata", code)
+                    self.assertFalse(field.secret, code)
+                    self.assertFalse(field.secret_copy, code)
+                    self.assertNotEqual(field.key, descriptor.auth.identity, code)
+
+
 if __name__ == "__main__":
     unittest.main()

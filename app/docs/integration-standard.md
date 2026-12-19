@@ -88,6 +88,15 @@
 запрещена; `store_as` — только у `secret` и `secret_copy`; `identity`
 обязан указывать на объявленное поле.
 
+Потребление (manifest = source of truth, код не дублирует значения):
+- `verification` (`action`, `select`) читается backend-ом шага проверки
+  (`webapp/views/api.py`), а не хардкодится строками; источник с
+  `verify_then_select` обязан объявить `verification`.
+- metadata-поле манифеста (не `identity`, не secret) попадает в
+  `account_meta` только если его ключ входит в
+  `storage/cabinet.py::ACCOUNT_META_FIELD_KEYS` и является реальной колонкой
+  `account_meta`; иначе это ошибка стандарта, а не молчаливое игнорирование.
+
 ## Чеклист добавления источника
 
 1. `integrations/manifests/` — манифест по скелету выше.

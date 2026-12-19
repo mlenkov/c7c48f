@@ -126,15 +126,21 @@ def connections_by_source(owner: str) -> dict[str, list[dict]]:
     return grouped
 
 
+# Metadata-role manifest fields that map to account_meta columns (not secrets,
+# not identity). The key must match a real account_meta column name.
+ACCOUNT_META_FIELD_KEYS = frozenset({"shared_account_id"})
+
+
 def add_connection(owner: str, source: str, label: str, fields: dict) -> str:
     """Создать подключение, разложив поля по правилам манифеста.
 
     Состав полей, их роль и имена секретов задаёт ``IntegrationDescriptor.auth``
     (``integrations/manifests/<code>.json``). Здесь нет веток по источнику:
     поле с ``secret``/``secret_copy`` попадает в SecretStore под ``store_as``
-    или своим ``key``, поле ``identity`` — в ``account_ref``, поле
-    ``shared_account_id`` — в ``account_meta``. ``site_id`` остаётся колонкой
-    и заполняется только у flow ``verify_then_select``.
+    или своим ``key``, поле ``identity`` — в ``account_ref``, metadata-поле из
+    ``ACCOUNT_META_FIELD_KEYS`` — в одноимённую колонку ``account_meta``.
+    ``site_id`` остаётся колонкой и заполняется только у flow
+    ``verify_then_select``.
     """
     if source not in SOURCES:
         raise ValueError("unknown source")
@@ -143,18 +149,18 @@ def add_connection(owner: str, source: str, label: str, fields: dict) -> str:
     connection_id = str(uuid.uuid4())
     token_ref = ""
     account_ref = ""
-    shared_account_id = ""
     site_id = None
     secret: dict[str, str] = {}
+    account_meta_fields: dict[str, str] = {key: "" for key in ACCOUNT_META_FIELD_KEYS}
     for spec in auth.fields:
         value = str(fields.get(spec.key) or "")
         limit = spec.max_length or 120
         if spec.key == auth.identity:
             account_ref = value.strip()[:limit]
-        if spec.key == "shared_account_id":
-            shared_account_id = value.strip()[:limit]
         if spec.secret or spec.secret_copy:
             secret[spec.store_as or spec.key] = value
+        elif spec.role == "metadata" and spec.key in ACCOUNT_META_FIELD_KEYS:
+            account_meta_fields[spec.key] = value.strip()[:limit]
     if auth.connect_flow == "verify_then_select":
         raw_site = str(fields.get("site_id") or "").strip()
         site_id = int(raw_site) if raw_site.isdigit() else None
@@ -169,7 +175,7 @@ def add_connection(owner: str, source: str, label: str, fields: dict) -> str:
     db.execute(
         "INSERT OR REPLACE INTO account_meta(connection_id,context_md,goals,shared_account_id,"
         "validation_state,validation_message,checked_at) VALUES(?,?,?,?,?,?,?)",
-        (connection_id, "", "[]", shared_account_id,
+        (connection_id, "", "[]", account_meta_fields.get("shared_account_id", ""),
          "unchecked", "Доступ ещё не подтверждён проверкой.", None),
     )
     return connection_id
