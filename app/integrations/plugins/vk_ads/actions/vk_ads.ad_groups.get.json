@@ -1,0 +1,54 @@
+{
+  "action_id": "vk_ads.ad_groups.get",
+  "source": "vk_ads",
+  "summary": "Детали группы объявлений по ID",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "ad_group_id"
+    ],
+    "properties": {
+      "ad_group_id": {
+        "type": [
+          "integer",
+          "string"
+        ],
+        "description": "ID группы объявлений"
+      }
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Токен доступа читается только из подключения (SecretStore); в ответ не попадает",
+    "Read-only: создание/изменение/удаление недоступны в этой волне"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "ad_group_id": 12345
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://ads.vk.com/help/articles/help_api",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}
