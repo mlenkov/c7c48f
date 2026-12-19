@@ -23,7 +23,7 @@ _CALLBACK_PATH = "/oauth/yandex-provider/callback"
 
 # Источники с зарегистрированным Web-callback. Direct исключён: его
 # API-приложение не имеет Web-платформы и использует поток кода.
-_WEB_REDIRECT_SOURCES = ("metrica", "disk", "audience", "appmetrica", "webmaster")
+_WEB_REDIRECT_SOURCES = ("metrica", "disk", "audience", "appmetrica", "webmaster", "market")
 
 _SOURCES_CACHE: tuple[str, ...] | None = None
 _SOURCE_LABELS_CACHE: dict[str, str] | None = None

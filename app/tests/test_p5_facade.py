@@ -18,7 +18,7 @@ class P5FacadeTest(unittest.TestCase):
         codes = [code for code, _label, _summary, _requires in handlers.INTEGRATIONS]
         self.assertEqual(
             codes,
-            ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster"],
+            ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market"],
         )
 
     def test_p5_sources_require_a_connection(self):
