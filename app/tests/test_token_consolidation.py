@@ -112,7 +112,7 @@ class LegacyMigrationTest(_TokenTestCase):
 
         # Первый connect применяет pending-миграции 3+.
         db.query_one("SELECT 1 AS n")
-        self.assertEqual(self._versions(), [2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual(self._versions(), [2, 3, 4, 5, 6, 7, 8, 9])
         row = db.query_one(
             "SELECT * FROM agent_tokens WHERE token_hash=?", (digest,)
         )

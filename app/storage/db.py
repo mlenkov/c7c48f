@@ -118,6 +118,11 @@ CREATE TABLE IF NOT EXISTS account_meta(
  shared_account_id TEXT DEFAULT '', validation_state TEXT DEFAULT 'unchecked',
  validation_message TEXT DEFAULT '', checked_at TEXT
 );
+CREATE TABLE IF NOT EXISTS integration_settings(
+ plugin_code TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
+ updated_at TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(plugin_code, key)
+);
 CREATE TABLE IF NOT EXISTS knowledge_grants(
  owner TEXT NOT NULL, action_id TEXT NOT NULL, granted_at TEXT NOT NULL,
  expires_at TEXT NOT NULL, PRIMARY KEY(owner, action_id)

@@ -2068,3 +2068,14 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Обновлены тесты/standard/portability checks.
 
 **Инварианты:** контракт/порядок/поведение сохранены; xmlriver backend не затронут; `MAIS_MCP_WRITE_ENABLED` default `false`; секретов нет.
+
+## P4 Integration settings + configurable oauth_flow (2026-12-19)
+
+**Контекст:** P4 плана plugin-архитектуры. Тип подключения (web_redirect vs code_flow) был размазан по коду/env и не настраивался в админке.
+
+**Решение:**
+- Добавлена таблица `integration_settings` (per-key, non-secret) + сервис `app/integrations/settings.py` (allowlist ключей, JSON validation).
+- `oauth_flow` настраивается per-integration: приоритет `MAIS_MCP_OAUTH_WEB_REDIRECT` env (deprecated compat, highest) > DB `integration_settings` > default (direct=code_flow, metrica/disk/audience=web_redirect).
+- `auth/oauth_apps.web_redirect()` читает effective oauth_flow; admin OAuth apps UI показывает effective значение/источник и позволяет сохранить oauth_flow в DB.
+
+**Инварианты:** секреты не хранятся в integration_settings; /admin/oauth-apps сохранён; существующие flows byte-compatible; `MAIS_MCP_WRITE_ENABLED` default `false`.

@@ -80,13 +80,12 @@ def _allowed_scopes_map() -> dict[str, tuple[str, ...]]:
 def web_redirect(source: str) -> bool:
     """Есть ли у источника браузерный callback (иначе — поток кода).
 
-    Переопределяется `MAIS_MCP_OAUTH_WEB_REDIRECT` (comma list) для
-    временных конфигураций без изменения кода.
+    Приоритет (P4): env `MAIS_MCP_OAUTH_WEB_REDIRECT` (deprecated, compat)
+    > integration_settings DB (oauth_flow) > manifest/default.
     """
-    override = os.environ.get("MAIS_MCP_OAUTH_WEB_REDIRECT")
-    if override is not None:
-        return source in {item.strip() for item in override.split(",") if item.strip()}
-    return source in _WEB_REDIRECT_SOURCES
+    from integrations.settings import effective_oauth_flow
+
+    return effective_oauth_flow(source)["value"] == "web_redirect"
 
 
 def _now() -> str:

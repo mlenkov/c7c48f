@@ -131,6 +131,19 @@
             </div>
 
             <div class="form-group mais-field">
+              <label class="form-label mais-label" for="oauth-flow-{{ app.source }}">OAuth flow</label>
+              <select class="form-input mais-input" id="oauth-flow-{{ app.source }}" name="oauth_flow">
+                <option value="code_flow" {% if app.oauth_flow == 'code_flow' %}selected{% endif %}>code_flow (код подтверждения)</option>
+                <option value="web_redirect" {% if app.oauth_flow == 'web_redirect' %}selected{% endif %}>web_redirect (браузерный callback)</option>
+              </select>
+              <p class="form-hint mais-help">
+                Эффективно: <code>{{ app.oauth_flow }}</code>
+                (источник: {{ app.oauth_flow_source }}{% if app.oauth_flow_source == 'env' %}, env MAIS_MCP_OAUTH_WEB_REDIRECT — приоритет compat{% endif %}).
+                По умолчанию: Direct=code_flow, Metrica/Disk/Audience=web_redirect.
+              </p>
+            </div>
+
+            <div class="form-group mais-field">
               <label class="scope-check"><input type="checkbox" name="enabled" value="1" {% if app.enabled or app.origin == 'none' %}checked{% endif %}> Приложение включено</label>
             </div>
 

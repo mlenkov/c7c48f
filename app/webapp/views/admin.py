@@ -334,6 +334,8 @@ OAUTH_APP_META = {
 
 def _oauth_app_rows() -> list[dict]:
     """Приложения OAuth по источникам для шаблона админки."""
+    from integrations import settings as integration_settings
+
     rows = []
     for app in oauth_apps.all_apps():
         meta = OAUTH_APP_META.get(app["source"], {})
@@ -349,6 +351,7 @@ def _oauth_app_rows() -> list[dict]:
             status_label, status_tone = "секрет не читается", "warning"
         else:
             status_label, status_tone = "не настроено", "neutral"
+        oauth_flow = integration_settings.effective_oauth_flow(app["source"])
         rows.append({
             **app,
             "source_label": oauth_apps.SOURCE_LABELS.get(app["source"], app["source"]),
@@ -357,6 +360,8 @@ def _oauth_app_rows() -> list[dict]:
             "scope_hints": meta.get("scope_hints", {}),
             "app_type": meta.get("app_type", "Доступ к API сервисов Яндекса"),
             "docs_url": meta.get("docs_url", ""),
+            "oauth_flow": oauth_flow["value"],
+            "oauth_flow_source": oauth_flow["source"],
             "status_label": status_label,
             "status_tone": status_tone,
             "is_legacy": False,
@@ -493,6 +498,8 @@ def oauth_apps_test(source: str):
 @bp.post("/oauth-apps/<source>")
 @admin_required
 def oauth_apps_save(source: str):
+    from integrations import settings as integration_settings
+
     if source not in oauth_apps.SOURCES:
         abort(404)
     scopes = request.form.getlist("scopes")
@@ -511,6 +518,9 @@ def oauth_apps_save(source: str):
             enabled=request.form.get("enabled") == "1",
             updated_by=current_owner() or "",
         )
+        oauth_flow = (request.form.get("oauth_flow") or "").strip()
+        if oauth_flow:
+            integration_settings.set(source, "oauth_flow", oauth_flow, updated_by=current_owner() or "")
     except ValueError as exc:
         return redirect(
             "/admin/oauth-apps?error=" + quote(_oauth_error(source, exc)), code=303
