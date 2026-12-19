@@ -53,7 +53,7 @@ class IndexMigrationTest(TemporaryDatabaseTest, unittest.TestCase):
             )
         ]
         self.assertEqual(versions, [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 8)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 9)
 
 
 class DueRowsPlanTest(TemporaryDatabaseTest, unittest.TestCase):
