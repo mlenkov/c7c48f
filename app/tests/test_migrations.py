@@ -119,10 +119,10 @@ class FreshDatabaseTest(MigrationsTestCase):
         def up(con):
             con.execute("CREATE TABLE probe_version(x INTEGER)")
 
-        registry = list(migrations.MIGRATIONS) + [Migration(9, "probe", up)]
-        self.assertEqual(migrations.apply_pending(con, registry), [9])
-        self.assertEqual(self._user_version(con), 9)
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        registry = list(migrations.MIGRATIONS) + [Migration(99, "probe", up)]
+        self.assertEqual(migrations.apply_pending(con, registry), [99])
+        self.assertEqual(self._user_version(con), 99)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 99])
 
 
 class LegacyDatabaseTest(MigrationsTestCase):
@@ -194,11 +194,11 @@ class LegacyDatabaseTest(MigrationsTestCase):
             con.execute("CREATE TABLE probe_after_baseline(x INTEGER)")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(9, "after-baseline", up)
+            Migration(99, "after-baseline", up)
         ]
-        self.assertEqual(migrations.apply_pending(con, registry), [9])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(migrations.apply_pending(con, registry), [99])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 99])
+        self.assertEqual(self._user_version(con), 99)
         self.assertIn("probe_after_baseline", self._tables(con))
 
 
@@ -321,7 +321,7 @@ class FailingMigrationTest(MigrationsTestCase):
             raise RuntimeError("boom")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(9, "explode", explode)
+            Migration(99, "explode", explode)
         ]
         con = db.connect()
         self.addCleanup(con.close)
@@ -329,14 +329,14 @@ class FailingMigrationTest(MigrationsTestCase):
             migrations.apply_pending(con, registry)
 
         message = str(ctx.exception)
-        self.assertIn("9", message)
+        self.assertIn("99", message)
         self.assertIn("explode", message)
-        self.assertEqual(ctx.exception.version, 9)
+        self.assertEqual(ctx.exception.version, 99)
         self.assertEqual(ctx.exception.name, "explode")
 
         self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
         self.assertNotIn("rollback_probe", self._tables(con))
-        self.assertEqual(self._user_version(con), 8)
+        self.assertEqual(self._user_version(con), 9)
 
     def test_failure_blocks_later_migrations(self):
         db.query_one("SELECT 1 AS n")
@@ -351,7 +351,7 @@ class FailingMigrationTest(MigrationsTestCase):
             con.execute("CREATE TABLE later_probe(x INTEGER)")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(9, "bad", bad),
+            Migration(99, "bad", bad),
             Migration(10, "later", later),
         ]
         con = db.connect()
@@ -425,18 +425,18 @@ class DownMigrationTest(MigrationsTestCase):
             con.execute("DROP TABLE feature_probe")
 
         registry = list(migrations.MIGRATIONS) + [
-            Migration(9, "feature", up, down)
+            Migration(99, "feature", up, down)
         ]
         con = db.connect()
         self.addCleanup(con.close)
-        self.assertEqual(migrations.apply_pending(con, registry), [9])
+        self.assertEqual(migrations.apply_pending(con, registry), [99])
         self.assertIn("feature_probe", self._tables(con))
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._user_version(con), 99)
 
-        self.assertEqual(migrations.revert(con, 9, registry), 9)
+        self.assertEqual(migrations.revert(con, 99, registry), 99)
         self.assertNotIn("feature_probe", self._tables(con))
         self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(self._user_version(con), 8)
+        self.assertEqual(self._user_version(con), 9)
 
     def test_revert_without_down_raises(self):
         db.query_one("SELECT 1 AS n")
