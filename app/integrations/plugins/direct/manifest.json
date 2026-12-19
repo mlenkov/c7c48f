@@ -1,0 +1,46 @@
+{
+  "code": "direct",
+  "title": "Yandex Direct",
+  "label": "Яндекс Директ",
+  "summary": "Кампании, объявления, бюджеты и отчёты Директа",
+  "cabinet_summary": "Подключения, аккаунты, чтение Direct API/Reports и контролируемые изменения.",
+  "category": "Рекламные системы",
+  "letter": "Д",
+  "cols": 1,
+  "requires_connection": true,
+  "oauth": true,
+  "default_scopes": [
+    "direct:api"
+  ],
+  "default_units": 1,
+  "available": true,
+  "auth": {
+    "kind": "oauth_or_manual",
+    "connect_flow": "form",
+    "identity": "login",
+    "fields": [
+      {
+        "key": "login",
+        "label": "Логин Яндекс Директа",
+        "type": "text",
+        "role": "identity",
+        "max_length": 120
+      },
+      {
+        "key": "token",
+        "label": "OAuth-токен Директа",
+        "type": "password",
+        "required": true,
+        "secret": true
+      },
+      {
+        "key": "shared_account_id",
+        "label": "ID общего счёта",
+        "type": "text",
+        "role": "metadata",
+        "max_length": 40,
+        "inputmode": "numeric"
+      }
+    ]
+  }
+}
