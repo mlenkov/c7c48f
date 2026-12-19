@@ -134,12 +134,14 @@ class PluginManager:
 
         for loc in locations:
             manifest_dict = self._read_manifest(loc.manifest_path)
+            manifest_code = manifest_dict.get("code")
+            code_hint = repr(manifest_code) if isinstance(manifest_code, str) and manifest_code else None
 
             # Read plugin metadata from raw dict with defaults (manifest schema stays as-is).
-            version = manifest_dict.get("version", "0.0.0")
-            dependencies = tuple(manifest_dict.get("dependencies", []))
-            requires = tuple(manifest_dict.get("requires", []))
-            provides = tuple(manifest_dict.get("provides", []))
+            version = self._meta_str(manifest_dict, "version", "0.0.0", loc.manifest_path, code_hint)
+            dependencies = self._meta_str_tuple(manifest_dict, "dependencies", loc.manifest_path, code_hint)
+            requires = self._meta_str_tuple(manifest_dict, "requires", loc.manifest_path, code_hint)
+            provides = self._meta_str_tuple(manifest_dict, "provides", loc.manifest_path, code_hint)
 
             # Validate manifest schema (strict, unchanged) on a copy without meta keys.
             manifest_for_validation = {
@@ -196,6 +198,49 @@ class PluginManager:
         # Register in public order.
         ordered_plugins = tuple(loaded_by_code[code] for code in resolved_public_order)
         return IntegrationRegistry(ordered_plugins)
+
+    def _meta_str(
+        self,
+        manifest_dict: dict,
+        key: str,
+        default: str,
+        manifest_path: Path,
+        code_hint: str | None,
+    ) -> str:
+        if key not in manifest_dict:
+            return default
+        value = manifest_dict[key]
+        if not isinstance(value, str):
+            where = f" for {code_hint}" if code_hint else ""
+            raise ValueError(
+                f"{manifest_path}: field {key!r}{where} must be a string, got {type(value).__name__}"
+            )
+        return value
+
+    def _meta_str_tuple(
+        self,
+        manifest_dict: dict,
+        key: str,
+        manifest_path: Path,
+        code_hint: str | None,
+    ) -> tuple[str, ...]:
+        if key not in manifest_dict:
+            return ()
+        value = manifest_dict[key]
+        if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)):
+            where = f" for {code_hint}" if code_hint else ""
+            raise ValueError(
+                f"{manifest_path}: field {key!r}{where} must be a list of strings"
+            )
+        result: list[str] = []
+        for i, item in enumerate(value):
+            if not isinstance(item, str):
+                where = f" for {code_hint}" if code_hint else ""
+                raise ValueError(
+                    f"{manifest_path}: field {key!r}{where} must contain only strings (index {i} is {type(item).__name__})"
+                )
+            result.append(item)
+        return tuple(result)
 
     def _read_manifest(self, manifest_path: Path) -> dict:
         try:

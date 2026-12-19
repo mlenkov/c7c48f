@@ -130,6 +130,28 @@ class PluginManagerLoadTest(unittest.TestCase):
                 PluginManager().load(RepoConventionDiscovery(root))
             self.assertIn("manifest.json", str(ctx.exception))
 
+    def test_malformed_meta_key_types_fail_closed_with_path(self):
+        bad_values = [
+            ("dependencies", "direct"),
+            ("dependencies", None),
+            ("dependencies", [1]),
+            ("requires", "x"),
+            ("provides", {"a": 1}),
+            ("version", 1),
+        ]
+        for key, bad in bad_values:
+            with self.subTest(key=key, bad=bad):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    manifest = _manifest_for_folder("alpha", base="max")
+                    manifest[key] = bad
+                    _write_plugin(root, "alpha", manifest)
+                    with self.assertRaises(ValueError) as ctx:
+                        PluginManager().load(RepoConventionDiscovery(root))
+                    msg = str(ctx.exception)
+                    self.assertIn("manifest.json", msg)
+                    self.assertIn(key, msg)
+
 
 if __name__ == "__main__":
     unittest.main()
