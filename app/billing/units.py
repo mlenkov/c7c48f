@@ -7,12 +7,7 @@ Discovery-инструменты (`list_integrations`, `search_actions`,
 
 from __future__ import annotations
 
-from integrations import registry
-
-# Стоимость read-действия по умолчанию — из реестра интеграций.
-DEFAULT_UNITS = registry.default_units()
-
-# Тяжёлые действия. Простой read (по умолчанию) — DEFAULT_UNITS.
+# Тяжёлые действия. Простой read (по умолчанию) — DEFAULT_UNITS из реестра.
 ACTION_UNITS: dict[str, int] = {
     "callibri.calls.list": 2,
     "callibri.leads.list": 2,
@@ -40,6 +35,17 @@ FREE_MODES = ("status", "reconcile")
 WRITE_MODES = ("prepare", "execute")
 WRITE_UNITS = 5
 
+_DEFAULT_UNITS_CACHE: int | None = None
+
+
+def _default_units() -> int:
+    global _DEFAULT_UNITS_CACHE
+    if _DEFAULT_UNITS_CACHE is None:
+        from integrations import registry
+
+        _DEFAULT_UNITS_CACHE = registry.default_units()
+    return _DEFAULT_UNITS_CACHE
+
 
 def units_for(action_id: str, mode: str = "read") -> int:
     """Сколько units списывается за действие в указанном режиме."""
@@ -49,4 +55,10 @@ def units_for(action_id: str, mode: str = "read") -> int:
         return ACTION_UNITS[action_id]
     if mode in WRITE_MODES:
         return WRITE_UNITS
-    return DEFAULT_UNITS
+    return _default_units()
+
+
+def __getattr__(name: str):
+    if name == "DEFAULT_UNITS":
+        return _default_units()
+    raise AttributeError(name)

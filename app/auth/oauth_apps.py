@@ -16,37 +16,65 @@ import os
 from datetime import datetime, timezone
 
 from auth.secrets import decrypt_value, encrypt_value, resolve_key
-from integrations import registry
 from storage import db
-
-SOURCES = registry.oauth_sources()
-
-SOURCE_LABELS = {source: registry.get(source).label for source in SOURCES}
 
 DEFAULT_PUBLIC_BASE = "http://100.75.118.96:18773"
 _CALLBACK_PATH = "/oauth/yandex-provider/callback"
 
-# Scope по умолчанию для приложения источника. Интеграция Direct использует
-# Web-приложение `yandex-direct`: `login:info` нужен, чтобы сверить Яндекс-логин
-# согласия с владельцем сессии. (`yandex-direct-api` — только owner-токены.)
-_DEFAULT_SCOPES = {
-    source: registry.get(source).default_scopes for source in SOURCES
-}
-
-# Известный список scope, который админ вправе включить в приложение источника.
-# Для audience список не задан: scopes свободные (сверяются с правами приложения).
-_ALLOWED_SCOPES = {
-    source: scopes for source, scopes in _DEFAULT_SCOPES.items() if source != "audience"
-}
-# Direct по умолчанию использует API-приложение без `login`, но если у источника
-# появится Web-приложение, админ вправе добавить `login:info` вручную.
-_ALLOWED_SCOPES["direct"] = tuple(
-    dict.fromkeys(_DEFAULT_SCOPES["direct"] + ("login:info",))
-)
-
 # Источники с зарегистрированным Web-callback. Direct исключён: его
 # API-приложение не имеет Web-платформы и использует поток кода.
 _WEB_REDIRECT_SOURCES = ("metrica", "disk", "audience")
+
+_SOURCES_CACHE: tuple[str, ...] | None = None
+_SOURCE_LABELS_CACHE: dict[str, str] | None = None
+_DEFAULT_SCOPES_CACHE: dict[str, tuple[str, ...]] | None = None
+_ALLOWED_SCOPES_CACHE: dict[str, tuple[str, ...]] | None = None
+
+
+def _registry():
+    from integrations import registry
+
+    return registry
+
+
+def _sources() -> tuple[str, ...]:
+    global _SOURCES_CACHE
+    if _SOURCES_CACHE is None:
+        _SOURCES_CACHE = _registry().oauth_sources()
+    return _SOURCES_CACHE
+
+
+def _source_labels() -> dict[str, str]:
+    global _SOURCE_LABELS_CACHE
+    if _SOURCE_LABELS_CACHE is None:
+        reg = _registry()
+        _SOURCE_LABELS_CACHE = {source: reg.get(source).label for source in _sources()}
+    return _SOURCE_LABELS_CACHE
+
+
+def _default_scopes_map() -> dict[str, tuple[str, ...]]:
+    global _DEFAULT_SCOPES_CACHE
+    if _DEFAULT_SCOPES_CACHE is None:
+        reg = _registry()
+        _DEFAULT_SCOPES_CACHE = {
+            source: reg.get(source).default_scopes for source in _sources()
+        }
+    return _DEFAULT_SCOPES_CACHE
+
+
+def _allowed_scopes_map() -> dict[str, tuple[str, ...]]:
+    global _ALLOWED_SCOPES_CACHE
+    if _ALLOWED_SCOPES_CACHE is None:
+        defaults = _default_scopes_map()
+        allowed = {
+            source: scopes for source, scopes in defaults.items() if source != "audience"
+        }
+        # Direct по умолчанию использует API-приложение без `login`, но если у источника
+        # появится Web-приложение, админ вправе добавить `login:info` вручную.
+        if "direct" in defaults:
+            allowed["direct"] = tuple(dict.fromkeys(defaults["direct"] + ("login:info",)))
+        _ALLOWED_SCOPES_CACHE = allowed
+    return _ALLOWED_SCOPES_CACHE
 
 
 def web_redirect(source: str) -> bool:
@@ -71,12 +99,12 @@ def _default_scopes(source: str) -> str:
     override = os.environ.get(f"YANDEX_{source.upper()}_SCOPES")
     if override:
         return " ".join(override.split())
-    return " ".join(_DEFAULT_SCOPES.get(source, ()))
+    return " ".join(_default_scopes_map().get(source, ()))
 
 
 def allowed_scopes(source: str) -> tuple[str, ...] | None:
     """Известные scope источника; ``None`` — свободный ввод (audience)."""
-    return _ALLOWED_SCOPES.get(source)
+    return _allowed_scopes_map().get(source)
 
 
 def callback_url() -> str:
@@ -109,7 +137,7 @@ def _app(
 
 
 def _require_source(source: str) -> None:
-    if source not in SOURCES:
+    if source not in _sources():
         raise ValueError(f"Unknown source: {source}")
 
 
@@ -190,7 +218,7 @@ def configured(source: str) -> bool:
 
 def all_apps() -> list[dict]:
     """Все источники реестра без клиентского секрета (для админки)."""
-    return [_public(get(source)) for source in SOURCES]
+    return [_public(get(source)) for source in _sources()]
 
 
 def _public(app: dict) -> dict:
@@ -299,3 +327,15 @@ def save(
         ),
     )
     return _public(get(source))
+
+
+def __getattr__(name: str):
+    if name == "SOURCES":
+        return _sources()
+    if name == "SOURCE_LABELS":
+        return _source_labels()
+    if name == "_DEFAULT_SCOPES":
+        return _default_scopes_map()
+    if name == "_ALLOWED_SCOPES":
+        return _allowed_scopes_map()
+    raise AttributeError(name)

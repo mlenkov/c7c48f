@@ -46,10 +46,14 @@ class PluginRuntimeTest(unittest.TestCase):
     def tearDown(self):
         reset_registry()
 
-    def test_get_registry_before_init_raises_clear_runtime_error(self):
-        with self.assertRaises(RuntimeError) as ctx:
-            get_registry()
-        self.assertIn("not initialized", str(ctx.exception).lower())
+    def test_get_registry_before_init_lazy_initializes_legacy_registry(self):
+        # P1b: consumers may call get_registry() lazily; default init loads
+        # legacy manifests when no plugin folders exist.
+        reg = get_registry()
+        self.assertEqual(
+            reg.ordered_codes(),
+            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+        )
 
     def test_init_registry_stores_singleton_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,19 +92,25 @@ class PluginRuntimeTest(unittest.TestCase):
             self.assertIs(get_registry(), reg)
 
             reset_registry()
+            # After reset, lazy get_registry() reinitializes from default source.
+            reg2 = get_registry()
+            self.assertIsNot(reg, reg2)
+            self.assertEqual(
+                reg2.ordered_codes(),
+                ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+            )
 
-            with self.assertRaises(RuntimeError):
-                get_registry()
-
-    def test_default_init_missing_plugins_dir_returns_empty_registry(self):
-        # P1a has no integrations/plugins/ folder; default init must be safe.
-        # Default root is integrations/plugins next to runtime.py; in this repo it
-        # does not exist yet, so default init must return an empty registry.
+    def test_default_init_missing_plugins_dir_uses_legacy_manifests(self):
+        # P1b: no integrations/plugins/ folder yet, so default init falls back to
+        # legacy manifests/SOURCE_ORDER (fail-closed) and exposes real registry.
         plugins_dir = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
         if plugins_dir.exists():
             self.skipTest("plugins dir exists in this environment")
         reg = init_registry()
-        self.assertEqual(registry_order(reg), ())
+        self.assertEqual(
+            registry_order(reg),
+            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+        )
         self.assertIs(get_registry(), reg)
 
 

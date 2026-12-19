@@ -16,7 +16,6 @@ from auth import admins as auth_admins
 from billing import service as billing_service
 from billing.units import units_for
 from catalog import loader
-from integrations import registry
 from mais_mcp import audit, evidence, telemetry_health
 from mais_mcp.errors import (
     ToolError,
@@ -42,12 +41,22 @@ from storage import writer as telemetry_writer
 
 log = logging.getLogger(__name__)
 
-INTEGRATIONS = tuple(
-    (d.code, d.title, d.summary, d.requires_connection) for d in registry.available()
-)
-
 CONNECTIONS_PAGE_SIZE = 100
 CURSOR_PREFIX = "v1:"
+
+_INTEGRATIONS_CACHE: tuple[tuple[str, str, str, bool], ...] | None = None
+
+
+def _integrations() -> tuple[tuple[str, str, str, bool], ...]:
+    global _INTEGRATIONS_CACHE
+    if _INTEGRATIONS_CACHE is None:
+        from integrations import registry
+
+        _INTEGRATIONS_CACHE = tuple(
+            (d.code, d.title, d.summary, d.requires_connection) for d in registry.available()
+        )
+    return _INTEGRATIONS_CACHE
+
 
 # Параллелизм по источнику: Direct reports — не более 5 одновременных вызовов.
 _SOURCE_SEMAPHORES: dict[str, threading.Semaphore] = {}
@@ -81,10 +90,9 @@ def _acquire_source_slot(action: dict):
     return sem
 
 
-# Источники, у которых нет аккаунта: для них connection_id обязан быть null.
-ACCOUNTLESS_SOURCES = frozenset(
-    code for code, _title, _summary, requires in INTEGRATIONS if not requires
-)
+def _accountless_sources() -> frozenset[str]:
+    return frozenset(code for code, _title, _summary, requires in _integrations() if not requires)
+
 
 # Backended-источники с единым live-dispatch (Provider.read). Wordstat исключён:
 # у него есть отдельная xmlriver-ветка. Инвариант проверяется тестом.
@@ -229,7 +237,8 @@ def _list_integrations_for_owner(owner: str, params: dict) -> dict:
     limit = params.get("limit", CONNECTIONS_PAGE_SIZE)
     offset = decode_cursor(params.get("cursor"))
     connection_offset = params.get("connection_offset", 0)
-    page = INTEGRATIONS[offset : offset + limit]
+    all_integrations = _integrations()
+    page = all_integrations[offset : offset + limit]
     integrations = []
     for code, title, summary, requires_connection in page:
         if not requires_connection:
@@ -272,7 +281,7 @@ def _list_integrations_for_owner(owner: str, params: dict) -> dict:
             }
         )
 
-    more_integrations = offset + limit < len(INTEGRATIONS)
+    more_integrations = offset + limit < len(all_integrations)
     next_cursor = encode_cursor(offset + limit) if more_integrations else None
     truncated = more_integrations or any(i.get("partial") for i in integrations)
     result = {
@@ -465,7 +474,7 @@ def _requires_connection(action: dict) -> bool:
     explicit = action.get("requires_connection")
     if isinstance(explicit, bool):
         return explicit
-    return action.get("source") not in ACCOUNTLESS_SOURCES
+    return action.get("source") not in _accountless_sources()
 
 
 def call_provider(action: dict, arguments: dict, connection: dict | None = None) -> dict:
@@ -1386,3 +1395,11 @@ HANDLERS = {
     "admin_get_account": admin_get_account,
     "admin_list_integrations": admin_list_integrations,
 }
+
+
+def __getattr__(name: str):
+    if name == "INTEGRATIONS":
+        return _integrations()
+    if name == "ACCOUNTLESS_SOURCES":
+        return _accountless_sources()
+    raise AttributeError(name)
