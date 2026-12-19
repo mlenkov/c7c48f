@@ -27,10 +27,15 @@ def _build_action_method() -> dict[str, str]:
     return mapping
 
 
-# action_id -> live-метод/группа. Генерируется из catalog/actions/*.json.
-# Для Direct значение — имя сервиса/группы (совместимость с READ_SERVICES);
-# для остальных live-источников — "read" (единый Provider.read).
-ACTION_METHOD: dict[str, str] = _build_action_method()
+_ACTION_METHOD_CACHE: dict[str, str] | None = None
+
+
+def _action_method() -> dict[str, str]:
+    global _ACTION_METHOD_CACHE
+    if _ACTION_METHOD_CACHE is None:
+        _ACTION_METHOD_CACHE = _build_action_method()
+    return _ACTION_METHOD_CACHE
+
 
 # source -> (модуль, имя класса). Ленивый импорт не даёт реестру зависеть от
 # модулей, которые подключаются отдельными задачами.
@@ -48,7 +53,7 @@ _BACKENDS = {
 
 def method_for(action_id: str) -> str:
     """Имя live-метода для действия; неизвестное действие — KeyError."""
-    return ACTION_METHOD[action_id]
+    return _action_method()[action_id]
 
 
 def backend_for(source: str) -> object:
@@ -60,7 +65,13 @@ def backend_for(source: str) -> object:
 
 def supports_live_action(action_id: str) -> bool:
     """Есть ли live-dispatch для action_id (по каталогу)."""
-    return action_id in ACTION_METHOD
+    return action_id in _action_method()
+
+
+def __getattr__(name: str):
+    if name == "ACTION_METHOD":
+        return _action_method()
+    raise AttributeError(name)
 
 
 def dispatch_live(

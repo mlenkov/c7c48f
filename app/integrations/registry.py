@@ -1,16 +1,13 @@
-"""Реестр интеграций MAIS MCP по манифестам «инфоблок».
+"""Compat shim: integration metadata sourced from the runtime plugin registry.
 
-Один источник = один ``integrations/manifests/<code>.json``. Манифест —
-единственное место, где живут метаданные интеграции; реестр только читает,
-проверяет и индексирует их при импорте. Потребители (``mcp.handlers``,
-``storage.cabinet``, ``webapp.views.cabinet``, ``auth.oauth_apps``,
-``billing.units``) читают реестр, чтобы не держать собственные копии.
+P1b routes consumers through a single registry (PluginManager/runtime) while
+preserving the legacy public API and values. The real source of truth is the
+legacy manifests in ``integrations/manifests/*.json`` + explicit
+``SOURCE_ORDER`` (until P2/P3 migrate to plugin folders).
 
-Порядок ``ORDER`` задан явно списком ``SOURCE_ORDER``, а не порядком файлов:
-каталог не гарантирует стабильную сортировку между файловыми системами, а
-публичный порядок выдачи (сначала источники фасада и кабинета, затем
-OAuth-only приложения) — часть контракта. Список перекрёстно проверяется с
-манифестами: расхождение — ошибка конфигурации, а не повод что-то пропустить.
+Public API preserved: ``get``, ``available``, ``oauth_sources``,
+``source_summaries``, ``default_units``, ``DESCRIPTORS``, ``ORDER``,
+``reset_cache``, ``load_manifests``, ``SOURCE_ORDER``, ``MANIFESTS_DIR``.
 """
 
 from __future__ import annotations
@@ -95,39 +92,31 @@ def _resolve_order(descriptors: dict[str, IntegrationDescriptor]) -> tuple[str, 
     return SOURCE_ORDER
 
 
-def _initialize(path: str | Path | None = None) -> None:
-    """(Пере)загрузить реестр. Вызывается при импорте и из ``reset_cache``."""
-    global DESCRIPTORS, ORDER
-    loaded = load_manifests(path)
-    ORDER = _resolve_order(loaded)
-    # Сам словарь тоже в публичном порядке, а не в порядке файлов.
-    DESCRIPTORS = {code: loaded[code] for code in ORDER}
+def _runtime_registry():
+    # Lazy import to avoid import-time side effects / cycles.
+    from integrations.runtime import get_registry
+
+    return get_registry()
 
 
-DESCRIPTORS: dict[str, IntegrationDescriptor] = {}
-ORDER: tuple[str, ...] = ()
-
-_initialize(MANIFESTS_DIR)
-
-
-def reset_cache(path: str | Path | None = None) -> None:
-    """Перечитать манифесты; для тестов можно указать временный каталог."""
-    _initialize(path)
+def _ordered_descriptors() -> list[IntegrationDescriptor]:
+    reg = _runtime_registry()
+    return [reg.get(code).manifest for code in reg.ordered_codes()]
 
 
 def get(code: str) -> IntegrationDescriptor:
     """Дескриптор по коду; неизвестный код — ``KeyError``."""
-    return DESCRIPTORS[code]
+    return _runtime_registry().get(code).manifest
 
 
 def available() -> list[IntegrationDescriptor]:
     """Доступные в фасаде источники в порядке ``ORDER``."""
-    return [DESCRIPTORS[code] for code in ORDER if DESCRIPTORS[code].available]
+    return [d for d in _ordered_descriptors() if d.available]
 
 
 def oauth_sources() -> tuple[str, ...]:
     """Источники с OAuth-приложением в порядке ``ORDER``."""
-    return tuple(code for code in ORDER if DESCRIPTORS[code].oauth)
+    return tuple(d.code for d in _ordered_descriptors() if d.oauth)
 
 
 def source_summaries() -> dict[str, str]:
@@ -137,7 +126,61 @@ def source_summaries() -> dict[str, str]:
 
 def default_units() -> int:
     """Стоимость read-действия по умолчанию, общая для всех источников."""
-    values = {d.default_units for d in DESCRIPTORS.values()}
+    values = {d.default_units for d in _ordered_descriptors()}
+    if not values:
+        raise ValueError("integration registry is empty")
     if len(values) != 1:
         raise ValueError("integration descriptors disagree on default_units")
     return values.pop()
+
+
+def reset_cache(path: str | Path | None = None) -> None:
+    """Перечитать манифесты; для тестов можно указать временный каталог."""
+    from integrations.runtime import init_registry, reset_registry
+
+    reset_registry()
+    if path is None:
+        init_registry(force=True)
+        return
+    discovery = ManifestDirDiscovery(Path(path))
+    init_registry(discovery, public_order=SOURCE_ORDER, force=True)
+
+
+class ManifestDirDiscovery:
+    """Discovery over a flat manifests dir, enforcing SOURCE_ORDER membership.
+
+    Kept here as a compat helper (mirrors manager.ManifestDirDiscovery) so
+    ``reset_cache(path=...)`` can rebind to a temp dir without importing plugin
+    backends. Validation remains fail-closed via PluginManager.
+    """
+
+    def __init__(self, manifests_dir: Path):
+        self._dir = Path(manifests_dir)
+
+    def discover(self):
+        from integrations.manager import PluginLocation
+
+        directory = self._dir
+        if not directory.exists() or not directory.is_dir():
+            raise ValueError(
+                f"manifests directory does not exist or is not a directory: {directory}"
+            )
+        files = sorted(directory.glob(MANIFEST_GLOB))
+        if not files:
+            raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
+        locations = []
+        for file in files:
+            locations.append(
+                PluginLocation(code=file.stem, path=directory, manifest_path=file)
+            )
+        locations.sort(key=lambda loc: loc.code)
+        return locations
+
+
+def __getattr__(name: str):
+    if name == "ORDER":
+        return _runtime_registry().ordered_codes()
+    if name == "DESCRIPTORS":
+        reg = _runtime_registry()
+        return {code: reg.get(code).manifest for code in reg.ordered_codes()}
+    raise AttributeError(name)
