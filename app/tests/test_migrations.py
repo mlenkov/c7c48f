@@ -343,23 +343,23 @@ class FailingMigrationTest(MigrationsTestCase):
         executed: list[int] = []
 
         def bad(con):
-            executed.append(9)
+            executed.append(99)
             raise RuntimeError("boom")
 
         def later(con):
-            executed.append(10)
+            executed.append(100)
             con.execute("CREATE TABLE later_probe(x INTEGER)")
 
         registry = list(migrations.MIGRATIONS) + [
             Migration(99, "bad", bad),
-            Migration(10, "later", later),
+            Migration(100, "later", later),
         ]
         con = db.connect()
         self.addCleanup(con.close)
         with self.assertRaises(MigrationError):
             migrations.apply_pending(con, registry)
 
-        self.assertEqual(executed, [9])
+        self.assertEqual(executed, [99])
         self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
         self.assertNotIn("later_probe", self._tables(con))
 
