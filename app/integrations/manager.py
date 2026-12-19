@@ -67,6 +67,10 @@ class ManifestDirDiscovery:
     ``PluginLocation`` entries from existing manifest JSON files; validation
     and public-order enforcement remain in ``PluginManager`` (fail-closed).
     Does not import plugin backend code.
+
+    An existing-but-empty manifests dir yields no locations: migrated
+    integrations may be supplied by plugin folders, while the final
+    public-order/missing-set check remains fail-closed in PluginManager.
     """
 
     def __init__(self, manifests_dir: Path):
@@ -79,8 +83,6 @@ class ManifestDirDiscovery:
                 f"manifests directory does not exist or is not a directory: {directory}"
             )
         files = sorted(directory.glob("*.json"))
-        if not files:
-            raise ValueError(f"{directory}: no manifest files matched *.json")
         locations: list[PluginLocation] = []
         for file in files:
             locations.append(

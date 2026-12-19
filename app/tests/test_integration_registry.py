@@ -491,14 +491,28 @@ class ManifestRegistryTest(unittest.TestCase):
     def test_one_manifest_per_integration(self):
         from integrations import registry
 
-        manifests = sorted(registry.MANIFESTS_DIR.glob("*.json"))
+        plugins_root = registry.MANIFESTS_DIR.parent / "plugins"
+        plugin_manifests = {
+            p.parent.name: p for p in plugins_root.glob("*/manifest.json")
+        }
+        legacy_manifests = {p.stem: p for p in registry.MANIFESTS_DIR.glob("*.json")}
+
+        # Every SOURCE_ORDER integration must have exactly one canonical manifest
+        # source (plugin folder preferred; legacy flat manifest only for not-yet-
+        # migrated integrations) and no duplicate legacy copy when plugin exists.
         self.assertEqual(
-            sorted(path.stem for path in manifests), sorted(registry.SOURCE_ORDER)
+            sorted(set(plugin_manifests) | set(legacy_manifests)),
+            sorted(registry.SOURCE_ORDER),
         )
-        for path in manifests:
+        for code in registry.SOURCE_ORDER:
+            self.assertFalse(
+                code in plugin_manifests and code in legacy_manifests,
+                f"{code}: duplicate legacy manifest alongside plugin folder",
+            )
+            path = plugin_manifests.get(code) or legacy_manifests[code]
             data = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(data["code"], path.stem, path.name)
-            self.assertEqual(set(data), MANIFEST_FIELDS[path.stem], path.name)
+            self.assertEqual(data["code"], code, path.name)
+            self.assertEqual(set(data), MANIFEST_FIELDS[code], path.name)
 
     def test_descriptors_parity_with_previous_values(self):
         from integrations import registry
@@ -530,7 +544,19 @@ class ManifestValidationTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = Path(self._tmp.name) / "manifests"
-        shutil.copytree(registry.MANIFESTS_DIR, self.dir)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        # Seed from canonical merged source (plugin folders preferred, legacy
+        # flat manifests as fallback) so tests remain valid after migrated
+        # integrations drop duplicate legacy manifest files.
+        plugins_root = registry.MANIFESTS_DIR.parent / "plugins"
+        by_code: dict[str, Path] = {}
+        if plugins_root.exists():
+            for p in plugins_root.glob("*/manifest.json"):
+                by_code[p.parent.name] = p
+        for p in registry.MANIFESTS_DIR.glob("*.json"):
+            by_code.setdefault(p.stem, p)
+        for code, src in by_code.items():
+            shutil.copy2(src, self.dir / f"{code}.json")
 
     def _data(self, name: str) -> dict:
         return json.loads((self.dir / name).read_text(encoding="utf-8"))
@@ -602,9 +628,11 @@ class ManifestValidationTest(unittest.TestCase):
     def test_file_name_must_match_code(self):
         self.dir = Path(self._tmp.name) / "mismatch"
         self.dir.mkdir()
-        data = json.loads(
-            (self.registry.MANIFESTS_DIR / "direct.json").read_text(encoding="utf-8")
-        )
+        plugins_root = self.registry.MANIFESTS_DIR.parent / "plugins"
+        src = plugins_root / "direct" / "manifest.json"
+        if not src.exists():
+            src = self.registry.MANIFESTS_DIR / "direct.json"
+        data = json.loads(src.read_text(encoding="utf-8"))
         self._write("metrica.json", data)
 
         with self.assertRaises(ValueError) as ctx:
@@ -669,7 +697,16 @@ class ResetCacheTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "manifests"
-            shutil.copytree(registry.MANIFESTS_DIR, copy)
+            copy.mkdir(parents=True, exist_ok=True)
+            plugins_root = registry.MANIFESTS_DIR.parent / "plugins"
+            by_code: dict[str, Path] = {}
+            if plugins_root.exists():
+                for p in plugins_root.glob("*/manifest.json"):
+                    by_code[p.parent.name] = p
+            for p in registry.MANIFESTS_DIR.glob("*.json"):
+                by_code.setdefault(p.stem, p)
+            for code, src in by_code.items():
+                shutil.copy2(src, copy / f"{code}.json")
             data = json.loads((copy / "direct.json").read_text(encoding="utf-8"))
             data["summary"] = "Изменённое описание"
             (copy / "direct.json").write_text(

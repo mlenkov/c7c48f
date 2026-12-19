@@ -49,14 +49,40 @@ def _parse_manifest(path: Path) -> IntegrationDescriptor:
         raise ValueError(f"{path.name}: {exc}") from exc
 
 
+def _plugin_manifest_locations(plugins_root: Path) -> list[Path]:
+    """Manifest paths from plugin folders (<root>/<code>/manifest.json)."""
+    root = Path(plugins_root)
+    if not root.exists() or not root.is_dir():
+        return []
+    locations: list[Path] = []
+    for child in sorted(root.iterdir(), key=lambda p: p.name):
+        if not child.is_dir():
+            continue
+        manifest = child / "manifest.json"
+        if manifest.is_file():
+            locations.append(manifest)
+    return locations
+
+
 def load_manifests(path: str | Path | None = None) -> dict[str, IntegrationDescriptor]:
     """Загрузить все манифесты каталога (по умолчанию ``MANIFESTS_DIR``).
 
     Проверяет читаемость и структуру каждого файла, уникальность ``code`` и
     соответствие ``code`` имени файла. Любая ошибка — ``ValueError`` с именем
     файла: молчаливый пропуск битого манифеста скрыл бы потерю источника.
+
+    Для default-пути (``path is None``) загрузка plugin-aware: манифесты из
+    ``integrations/plugins/*/manifest.json`` имеют приоритет, плоские legacy-
+    манифесты из ``MANIFESTS_DIR`` дополняют недостающие коды. Это позволяет
+    мигрированным интеграциям не держать дубликат в ``manifests/*.json`` при
+    сохранении fail-closed проверки набора против ``SOURCE_ORDER``.
+    Для явного ``path`` читается только указанный каталог (legacy-поведение),
+    чтобы тесты валидации оставались детерминированными.
     """
-    directory = Path(path) if path is not None else MANIFESTS_DIR
+    if path is None:
+        return _load_manifests_merged(MANIFESTS_DIR)
+
+    directory = Path(path)
     files = sorted(directory.glob(MANIFEST_GLOB))
     if not files:
         raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
@@ -77,6 +103,50 @@ def load_manifests(path: str | Path | None = None) -> dict[str, IntegrationDescr
             )
         descriptors[descriptor.code] = descriptor
         origins[descriptor.code] = file
+    return descriptors
+
+
+def _load_manifests_merged(manifests_dir: Path) -> dict[str, IntegrationDescriptor]:
+    """Merge plugin-folder manifests (priority) with flat legacy manifests."""
+    plugins_root = Path(__file__).resolve().with_name("plugins")
+
+    descriptors: dict[str, IntegrationDescriptor] = {}
+    origins: dict[str, Path] = {}
+
+    # Plugin folders first (canonical for migrated integrations).
+    for manifest_path in _plugin_manifest_locations(plugins_root):
+        descriptor = _parse_manifest(manifest_path)
+        folder_name = manifest_path.parent.name
+        if descriptor.code != folder_name:
+            raise ValueError(
+                f"{manifest_path.name}: code {descriptor.code!r} does not match plugin folder name {folder_name!r}"
+            )
+        if descriptor.code in descriptors:
+            first = origins[descriptor.code]
+            raise ValueError(
+                f"{manifest_path.name}: duplicate code {descriptor.code!r} "
+                f"(already defined in {first.name})"
+            )
+        descriptors[descriptor.code] = descriptor
+        origins[descriptor.code] = manifest_path
+
+    # Legacy flat manifests fill gaps only.
+    directory = Path(manifests_dir)
+    if directory.exists() and directory.is_dir():
+        for file in sorted(directory.glob(MANIFEST_GLOB)):
+            descriptor = _parse_manifest(file)
+            if descriptor.code != file.stem:
+                raise ValueError(
+                    f"{file.name}: code {descriptor.code!r} does not match file name"
+                )
+            if descriptor.code in descriptors:
+                # Plugin folder takes precedence; duplicate legacy is ignored.
+                continue
+            descriptors[descriptor.code] = descriptor
+            origins[descriptor.code] = file
+
+    if not descriptors:
+        raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
     return descriptors
 
 
@@ -166,8 +236,6 @@ class ManifestDirDiscovery:
                 f"manifests directory does not exist or is not a directory: {directory}"
             )
         files = sorted(directory.glob(MANIFEST_GLOB))
-        if not files:
-            raise ValueError(f"{directory}: no manifest files matched {MANIFEST_GLOB}")
         locations = []
         for file in files:
             locations.append(
