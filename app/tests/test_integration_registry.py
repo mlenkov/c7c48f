@@ -179,7 +179,7 @@ EXPECTED_DESCRIPTORS = {
         "title": "AppMetrica",
         "label": "AppMetrica",
         "summary": "Аналитика мобильных приложений",
-        "cabinet_summary": "События, установки и отчёты AppMetrica.",
+        "cabinet_summary": "Приложения и метаданные AppMetrica через Management API.",
         "category": "Аналитика приложений",
         "letter": "A",
         "cols": 5,
