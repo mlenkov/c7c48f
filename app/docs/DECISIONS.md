@@ -2031,3 +2031,15 @@ foreign login refusal, provider error без утечки токена). Callbac
 - Тесты: `tests/test_plugin_contract.py`, `tests/test_plugin_manager.py`, `tests/test_plugin_runtime.py`.
 
 **Инварианты:** потребители (handlers/billing/oauth/providers/cabinet) не переключены; `MAIS_MCP_WRITE_ENABLED` default остаётся `false`; секретов в моделях/реестре нет; существующие manifests/descriptor-валидация не ослаблены.
+
+## P1b Integration registry adapters + core isolation (2026-12-19)
+
+**Контекст:** P1b плана plugin-архитектуры (после P1a). Нужно переключить потребителей на единый registry без изменения поведения, сохранив fail-closed.
+
+**Решение:**
+- `integrations/manager.py` + `integrations/runtime.py`: добавлен legacy `ManifestDirDiscovery` (data-first по `integrations/manifests/*.json`) и default init runtime из legacy manifests + `SOURCE_ORDER` (public order авторитетен) при отсутствии plugin-папок.
+- `integrations/registry.py`, `providers/registry.py`, `billing/units.py`, `auth/oauth_apps.py`, `mais_mcp/handlers.py`: переведены на compat-shims/lazy чтение registry (INTEGRATIONS/ACCOUNTLESS_SOURCES/units/oauth_sources/backend_for/supports_live_action/method_for) с сохранением byte-compatible поведения; `ACTION_METHOD` строится лениво из каталога. `_BACKENDS`/`READ_DISPATCH_SOURCES` оставлены явными compat-константами до P3.
+- `handlers` больше не содержит `WORDSTAT_EXPECTED_COST_RUB`; карта вынесена в `billing.units.EXPECTED_COST_RUB` (значения идентичны), guard-тест `tests/test_plugin_core_isolation.py`.
+- Добавлен `tests/test_plugin_registry_compat.py`.
+
+**Инварианты:** контракт MCP (4 tools), порядок `SOURCE_ORDER`, accountless/units/oauth/web_redirect semantics сохранены; `MAIS_MCP_WRITE_ENABLED` default `false`; fail-closed manifest validation сохранён.
