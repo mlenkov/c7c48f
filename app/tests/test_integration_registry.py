@@ -275,10 +275,12 @@ EXPECTED_INTEGRATIONS = (
     ("audience", "Яндекс Аудитории", "Сегменты и аккаунты Аудиторий", True),
     ("max", "MAX", "Сообщения и чаты мессенджера MAX", True),
     ("vk_ads", "VK Ads", "Кампании, объявления, статистика и справочники VK Рекламы (только чтение)", True),
-    ("appmetrica", "Yandex AppMetrica", "Приложения, события и базовая статистика AppMetrica", True),
+    ("appmetrica", "AppMetrica", "Аналитика мобильных приложений", True),
     ("mediametrica", "Yandex MediaMetrica", "Кампании и отчёты Медиаметрики (AdMetrica)", True),
-    ("webmaster", "Yandex Webmaster", "Сайты, диагностика и индексирование в Вебмастере", True),
+    ("webmaster", "Yandex Webmaster", "Сайты и данные Вебмастера (read-only)", True),
+    ("tovary", "Yandex Tovary", "Фиды Товаров (Merchants API, чтение)", True),
     ("market", "Yandex Market", "Кампании и товары Маркета (чтение)", True),
+    ("spravochnik", "Yandex Business", "Организации Яндекс Бизнеса (чтение)", True),
 )
 
 EXPECTED_SOURCES = {
