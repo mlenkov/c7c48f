@@ -1,0 +1,41 @@
+{
+  "action_id": "tovary.feeds.list",
+  "source": "tovary",
+  "summary": "Список фидов в Yandex Merchants API, доступных владельцу подключения",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "feeds_list",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Только чтение: создание/изменение/удаление фидов в контракт не входит",
+    "Возвращаются фиды, доступные по OAuth-токену подключения"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {}
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://api.merchants.yandex.net",
+    "authority": "official-doc",
+    "status": "DECLARED"
+  }
+}

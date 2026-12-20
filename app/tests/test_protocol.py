@@ -87,7 +87,7 @@ class ProtocolTest(TemporaryDatabaseTest, unittest.TestCase):
     def test_list_integrations(self):
         data = self.structured(self.call("list_integrations", {}))
         codes = [s["integration_id"] for s in data["integrations"]]
-        self.assertEqual(codes, ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market", "spravochnik"])
+        self.assertEqual(codes, ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "tovary", "market", "spravochnik"])
         wordstat = data["integrations"][2]
         self.assertIsNone(wordstat["connection_id"])
         self.assertFalse(wordstat["requires_connection"])

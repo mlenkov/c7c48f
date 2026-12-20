@@ -1,0 +1,50 @@
+{
+  "action_id": "tovary.feed.get",
+  "source": "tovary",
+  "summary": "Данные/статус фида Yandex Merchants API по feed_id",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "feed_get",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "feed_id": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "feed_id"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Только чтение: изменение фида в контракт не входит"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "feed_id": 1
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://api.merchants.yandex.net",
+    "authority": "official-doc",
+    "status": "DECLARED"
+  }
+}
