@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "tovary", "market", "spravochnik")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -204,6 +204,21 @@ EXPECTED_DESCRIPTORS = {
         "default_units": 1,
         "available": True,
     },
+    "mediametrica": {
+        "code": "mediametrica",
+        "title": "Yandex MediaMetrica",
+        "label": "Яндекс Медиаметрика",
+        "summary": "Кампании и отчёты Медиаметрики (AdMetrica)",
+        "cabinet_summary": "Read-only доступ к кампаниям и отчётам Медиаметрики через API.",
+        "category": "Аналитика и реклама",
+        "letter": "M",
+        "cols": 2,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("mediametrika:read", "mediametrika:write", "login:info"),
+        "default_units": 1,
+        "available": True,
+    },
     "market": {
         "code": "market",
         "title": "Yandex Market",
@@ -260,6 +275,10 @@ EXPECTED_INTEGRATIONS = (
     ("audience", "Яндекс Аудитории", "Сегменты и аккаунты Аудиторий", True),
     ("max", "MAX", "Сообщения и чаты мессенджера MAX", True),
     ("vk_ads", "VK Ads", "Кампании, объявления, статистика и справочники VK Рекламы (только чтение)", True),
+    ("appmetrica", "Yandex AppMetrica", "Приложения, события и базовая статистика AppMetrica", True),
+    ("mediametrica", "Yandex MediaMetrica", "Кампании и отчёты Медиаметрики (AdMetrica)", True),
+    ("webmaster", "Yandex Webmaster", "Сайты, диагностика и индексирование в Вебмастере", True),
+    ("market", "Yandex Market", "Кампании и товары Маркета (чтение)", True),
 )
 
 EXPECTED_SOURCES = {
@@ -271,6 +290,10 @@ EXPECTED_SOURCES = {
     "audience": {"label": "Яндекс Аудитории", "category": "Реклама и аудитории", "letter": "A", "cols": 6},
     "max": {"label": "MAX", "category": "Мессенджеры", "letter": "X", "cols": 7},
     "vk_ads": {"label": "VK Реклама", "category": "Рекламные системы", "letter": "V", "cols": 1},
+    "appmetrica": {"label": "AppMetrica", "category": "Аналитика приложений", "letter": "A", "cols": 5},
+    "mediametrica": {"label": "Яндекс Медиаметрика", "category": "Аналитика и реклама", "letter": "M", "cols": 2},
+    "webmaster": {"label": "Яндекс Вебмастер", "category": "SEO и поиск", "letter": "Wm", "cols": 5},
+    "market": {"label": "Яндекс Маркет", "category": "Маркетплейсы", "letter": "M", "cols": 5},
 }
 
 EXPECTED_SOURCE_SUMMARY = {
@@ -282,6 +305,10 @@ EXPECTED_SOURCE_SUMMARY = {
     "audience": "Сегменты и аккаунты Аудиторий",
     "max": "Сообщения и чаты мессенджера MAX",
     "vk_ads": "Read-only подключение VK Рекламы: кампании, группы, объявления, статистика и справочники.",
+    "appmetrica": "Приложения и метаданные AppMetrica через Management API.",
+    "mediametrica": "Read-only доступ к кампаниям и отчётам Медиаметрики через API.",
+    "webmaster": "Сайты и проверка в Яндекс Вебмастере через API (только чтение).",
+    "market": "Кампании и товары Яндекс Маркета (только чтение).",
 }
 
 
