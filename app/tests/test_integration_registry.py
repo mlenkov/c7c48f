@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market")
+AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market", "spravochnik")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -216,6 +216,21 @@ EXPECTED_DESCRIPTORS = {
         "requires_connection": True,
         "oauth": True,
         "default_scopes": ("market:partner-api", "login:info"),
+        "default_units": 1,
+        "available": True,
+    },
+    "spravochnik": {
+        "code": "spravochnik",
+        "title": "Yandex Business",
+        "label": "Яндекс Справочник",
+        "summary": "Организации Яндекс Бизнеса (чтение)",
+        "cabinet_summary": "Организации Яндекс Бизнеса/Справочника (только чтение).",
+        "category": "Справочники",
+        "letter": "S",
+        "cols": 5,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("sprav:all", "login:info"),
         "default_units": 1,
         "available": True,
     },

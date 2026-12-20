@@ -1,0 +1,51 @@
+{
+  "action_id": "spravochnik.organization.get",
+  "source": "spravochnik",
+  "summary": "Карточка организации Яндекс Бизнеса/Справочника по идентификатору",
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "organization_get",
+    "live_method": "read"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "company_id": {
+        "oneOf": [
+          {"type": "integer", "minimum": 1},
+          {"type": "string", "minLength": 1}
+        ],
+        "description": "Идентификатор организации (company_id/permalink)"
+      }
+    },
+    "required": ["company_id"],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Только чтение: изменение карточки организации в контракт не входит"
+  ],
+  "examples": [
+    {
+      "mode": "read",
+      "arguments": {
+        "company_id": 123456
+      }
+    }
+  ],
+  "confirmation": {
+    "required": false,
+    "rule": "Только чтение, подтверждение не требуется"
+  },
+  "evidence_basis": {
+    "source": "https://yandex.ru/dev/business-api/doc/ref/index.html",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}
