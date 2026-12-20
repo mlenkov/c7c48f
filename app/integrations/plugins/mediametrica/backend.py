@@ -17,6 +17,7 @@ from providers.yandex.common import ProviderError, request_json
 
 BASE = "https://api.media.metrika.yandex.net"
 EVIDENCE_SOURCE = "live://yandex-mediametrica"
+CLIENTS_PATH = "/v1/clients"
 CAMPAIGNS_PATH = "/v1/campaigns"
 REPORT_PATH = "/v1/stat/data"
 
@@ -26,9 +27,12 @@ MAX_LIMIT = 1000
 MAX_REPORT_DAYS = 366
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ID_RE = re.compile(r"^[A-Za-z0-9:_-]{1,128}$")
 
 READ_ACTIONS = {
+    "mediametrica.clients.list": "clients_list",
     "mediametrica.campaigns.list": "campaigns_list",
+    "mediametrica.campaign.get": "campaign_get",
     "mediametrica.report.get": "report_get",
 }
 
@@ -68,6 +72,21 @@ def _int_arg(
     return value
 
 
+def _str_id_arg(args: dict, field: str, *, required: bool = False) -> str | None:
+    value = args.get(field)
+    if value is None or value == "":
+        if required:
+            raise _invalid(f"{field} is required", field)
+        return None
+    if _is_int(value):
+        if value < 1:
+            raise _invalid(f"{field} must be a positive integer", field)
+        return str(value)
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+        raise _invalid(f"{field} must be a safe identifier string", field)
+    return value
+
+
 def _date_arg(args: dict, field: str) -> date:
     value = args.get(field)
     if not isinstance(value, str) or not _DATE_RE.fullmatch(value):
@@ -88,7 +107,6 @@ def _items(payload, *keys: str) -> list[dict]:
         value = payload.get(key)
         if isinstance(value, list):
             return [item for item in value if isinstance(item, dict)]
-    # Частый формат: {"result": [...] } или одиночный объект-обёртка.
     result = payload.get("result")
     if isinstance(result, list):
         return [item for item in result if isinstance(item, dict)]
@@ -98,6 +116,15 @@ def _items(payload, *keys: str) -> list[dict]:
             if isinstance(value, list):
                 return [item for item in value if isinstance(item, dict)]
     return []
+
+
+def _object(payload) -> dict:
+    if isinstance(payload, dict):
+        result = payload.get("result")
+        if isinstance(result, dict):
+            return result
+        return payload
+    return {}
 
 
 class MediaMetricaBackend:
@@ -146,23 +173,21 @@ class MediaMetricaBackend:
             + ["Ответ Live API, не локальные тестовые данные"],
         )
 
-    def campaigns_list(self, args: dict, context=None) -> dict:
+    def clients_list(self, args: dict, context=None) -> dict:
         limit = _int_arg(
             args, "limit", default=DEFAULT_LIMIT, minimum=MIN_LIMIT, maximum=MAX_LIMIT
         )
         offset = _int_arg(args, "offset", default=0, minimum=0)
         params: dict = {"limit": limit, "offset": offset}
 
-        payload = self._get(CAMPAIGNS_PATH, params, context)
-        items = _items(payload, "campaigns", "items", "data")
+        payload = self._get(CLIENTS_PATH, params, context)
+        items = _items(payload, "clients", "items", "data")
         limitations: list[str] = []
         if not items and isinstance(payload, dict):
-            # Сохраняем сырой объект-метаданные, если API вернул нестандартную форму.
-            # Это безопасно: данные только из ответа API.
             raw_keys = sorted(str(k) for k in payload.keys())[:10]
-            if raw_keys and not any(k in payload for k in ("campaigns", "items", "data", "result")):
+            if raw_keys and not any(k in payload for k in ("clients", "items", "data", "result")):
                 limitations.append(
-                    "Ответ API не содержит ожидаемого массива campaigns/items; "
+                    "Ответ API не содержит ожидаемого массива clients/items; "
                     "проверьте формат ответа провайдера"
                 )
         return {
@@ -171,7 +196,47 @@ class MediaMetricaBackend:
             "offset": offset,
             "total": len(items),
             "next_offset": offset + limit if len(items) == limit else None,
+            "evidence": self._evidence("mediametrica.clients.list", limitations),
+        }
+
+    def campaigns_list(self, args: dict, context=None) -> dict:
+        limit = _int_arg(
+            args, "limit", default=DEFAULT_LIMIT, minimum=MIN_LIMIT, maximum=MAX_LIMIT
+        )
+        offset = _int_arg(args, "offset", default=0, minimum=0)
+        client_id = _str_id_arg(args, "client_id")
+        params: dict = {"limit": limit, "offset": offset}
+        if client_id is not None:
+            params["client_id"] = client_id
+
+        payload = self._get(CAMPAIGNS_PATH, params, context)
+        items = _items(payload, "campaigns", "items", "data")
+        limitations: list[str] = []
+        if not items and isinstance(payload, dict):
+            raw_keys = sorted(str(k) for k in payload.keys())[:10]
+            if raw_keys and not any(k in payload for k in ("campaigns", "items", "data", "result")):
+                limitations.append(
+                    "Ответ API не содержит ожидаемого массива campaigns/items; "
+                    "проверьте формат ответа провайдера"
+                )
+        return {
+            "items": items,
+            "client_id": client_id,
+            "limit": limit,
+            "offset": offset,
+            "total": len(items),
+            "next_offset": offset + limit if len(items) == limit else None,
             "evidence": self._evidence("mediametrica.campaigns.list", limitations),
+        }
+
+    def campaign_get(self, args: dict, context=None) -> dict:
+        campaign_id = _str_id_arg(args, "campaign_id", required=True)
+        payload = self._get(f"{CAMPAIGNS_PATH}/{campaign_id}", None, context)
+        item = _object(payload)
+        return {
+            "campaign_id": campaign_id,
+            "item": item,
+            "evidence": self._evidence("mediametrica.campaign.get"),
         }
 
     def report_get(self, args: dict, context=None) -> dict:
@@ -188,7 +253,11 @@ class MediaMetricaBackend:
             args, "limit", default=DEFAULT_LIMIT, minimum=MIN_LIMIT, maximum=MAX_LIMIT
         )
         offset = _int_arg(args, "offset", default=0, minimum=0)
-        campaign_id = _int_arg(args, "campaign_id", default=None, minimum=1)
+        campaign_id = _str_id_arg(args, "campaign_id")
+        client_id = _str_id_arg(args, "client_id")
+        group = args.get("group")
+        if group is not None and (not isinstance(group, str) or not _ID_RE.fullmatch(group)):
+            raise _invalid("group must be a safe identifier string", "group")
 
         params: dict = {
             "date1": args["date_from"],
@@ -198,28 +267,38 @@ class MediaMetricaBackend:
         }
         if campaign_id is not None:
             params["campaign_id"] = campaign_id
+        if client_id is not None:
+            params["client_id"] = client_id
+        if group is not None:
+            params["group"] = group
 
         payload = self._get(REPORT_PATH, params, context)
         rows = _items(payload, "data", "rows", "items", "result")
         limitations: list[str] = []
         if not rows and isinstance(payload, dict):
             raw_keys = sorted(str(k) for k in payload.keys())[:10]
-            if raw_keys and not any(k in payload for k in ("data", "rows", "items", "result")):
+            if raw_keys and not any(k in payload for k in ("data", "rows", "items", "result", "totals")):
                 limitations.append(
                     "Ответ API не содержит ожидаемого массива data/rows; "
                     "проверьте формат ответа провайдера"
                 )
-        return {
+        totals = payload.get("totals") if isinstance(payload, dict) else None
+        out = {
             "rows": rows,
             "date_from": args["date_from"],
             "date_to": args["date_to"],
             "campaign_id": campaign_id,
+            "client_id": client_id,
+            "group": group,
             "limit": limit,
             "offset": offset,
             "total": len(rows),
             "next_offset": offset + limit if len(rows) == limit else None,
             "evidence": self._evidence("mediametrica.report.get", limitations),
         }
+        if isinstance(totals, dict):
+            out["totals"] = totals
+        return out
 
     def read(self, action_id: str, args: dict | None = None, context=None) -> dict:
         """Read-действие каталога MediaMetrica; неизвестное — KeyError."""

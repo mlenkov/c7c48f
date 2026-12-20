@@ -1,7 +1,7 @@
 {
   "action_id": "mediametrica.report.get",
   "source": "mediametrica",
-  "summary": "Отчёт MediaMetrica за период (read-only)",
+  "summary": "Отчёт/таблица данных MediaMetrica за период (read-only)",
   "modes": [
     "read"
   ],
@@ -22,9 +22,23 @@
         "type": "string",
         "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
       },
+      "client_id": {
+        "type": [
+          "string",
+          "integer"
+        ],
+        "minLength": 1
+      },
       "campaign_id": {
-        "type": "integer",
-        "minimum": 1
+        "type": [
+          "string",
+          "integer"
+        ],
+        "minLength": 1
+      },
+      "group": {
+        "type": "string",
+        "maxLength": 128
       },
       "limit": {
         "type": "integer",
@@ -49,8 +63,8 @@
   },
   "limits": [
     "Только чтение: изменение данных/настроек не входит в контракт",
-    "Набор полей отчёта определяется API; неизвестные/неподдерживаемые параметры отклоняются до запроса",
-    "Период ограничен 366 днями для защиты от тяжёлых выгрузок"
+    "Период ограничен 366 днями для защиты от тяжёлых выгрузок",
+    "Набор полей/группировок зависит от API; неизвестные небезопасные идентификаторы отклоняются до запроса"
   ],
   "examples": [
     {
@@ -58,6 +72,7 @@
       "arguments": {
         "date_from": "2026-01-01",
         "date_to": "2026-01-31",
+        "campaign_id": "12345",
         "limit": 100
       }
     }

@@ -1,4 +1,6 @@
 {
+  "mediametrica.clients.list": 1,
   "mediametrica.campaigns.list": 1,
+  "mediametrica.campaign.get": 1,
   "mediametrica.report.get": 1
 }

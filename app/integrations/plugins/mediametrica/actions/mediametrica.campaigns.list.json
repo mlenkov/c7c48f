@@ -1,7 +1,7 @@
 {
   "action_id": "mediametrica.campaigns.list",
   "source": "mediametrica",
-  "summary": "Список кампаний/рекламных объектов MediaMetrica",
+  "summary": "Список кампаний MediaMetrica (опционально по клиенту)",
   "modes": [
     "read"
   ],
@@ -14,6 +14,13 @@
   "input_schema": {
     "type": "object",
     "properties": {
+      "client_id": {
+        "type": [
+          "string",
+          "integer"
+        ],
+        "minLength": 1
+      },
       "limit": {
         "type": "integer",
         "minimum": 1,
@@ -39,6 +46,7 @@
     {
       "mode": "read",
       "arguments": {
+        "client_id": "12345",
         "limit": 100,
         "offset": 0
       }
