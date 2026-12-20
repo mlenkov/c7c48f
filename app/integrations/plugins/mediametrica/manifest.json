@@ -1,36 +1,25 @@
 {
   "code": "mediametrica",
-  "title": "Yandex Mediametrica",
-  "label": "Медиаметрика",
-  "summary": "Медиаданные и аудитория",
-  "cabinet_summary": "Аудитория и медиаданные Яндекс Медиаметрики.",
-  "category": "Аналитика и данные",
-  "letter": "Y",
-  "cols": 5,
+  "title": "Yandex MediaMetrica",
+  "label": "Яндекс Медиаметрика",
+  "summary": "Кампании и отчёты Медиаметрики (AdMetrica)",
+  "cabinet_summary": "Read-only доступ к кампаниям и отчётам Медиаметрики через API.",
+  "category": "Аналитика и реклама",
+  "letter": "M",
+  "cols": 2,
   "requires_connection": true,
-  "oauth": false,
-  "default_scopes": [],
+  "oauth": true,
+  "default_scopes": [
+    "mediametrika:read",
+    "mediametrika:write",
+    "login:info"
+  ],
   "default_units": 1,
-  "available": false,
+  "available": true,
   "auth": {
-    "kind": "manual",
+    "kind": "oauth",
     "connect_flow": "form",
-    "identity": "account_id",
-    "fields": [
-      {
-        "key": "account_id",
-        "label": "ID аккаунта",
-        "type": "text",
-        "role": "identity",
-        "max_length": 120
-      },
-      {
-        "key": "token",
-        "label": "Токен",
-        "type": "password",
-        "required": true,
-        "secret": true
-      }
-    ]
+    "identity": "login",
+    "fields": []
   }
 }

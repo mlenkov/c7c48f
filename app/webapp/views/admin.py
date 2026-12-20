@@ -329,6 +329,17 @@ OAUTH_APP_META = {
         "app_type": "Доступ к API сервисов Яндекса",
         "docs_url": "https://yandex.ru/dev/audience/doc/ru/",
     },
+    "mediametrica": {
+        "display_name": "MAIS MediaMetrica",
+        "recommended_scopes": ["mediametrika:read", "mediametrika:write", "login:info"],
+        "scope_hints": {
+            "mediametrika:read": "чтение кампаний и отчётов Медиаметрики",
+            "mediametrika:write": "зарезервировано (MVP только чтение)",
+            "login:info": "привязка согласия к владельцу сессии",
+        },
+        "app_type": "Доступ к API сервисов Яндекса",
+        "docs_url": "https://yandex.ru/dev/admetrica/",
+    },
 }
 
 
