@@ -97,7 +97,7 @@ def _accountless_sources() -> frozenset[str]:
 # Backended-источники с единым live-dispatch (Provider.read). Wordstat исключён:
 # у него есть отдельная xmlriver-ветка. Инвариант проверяется тестом.
 READ_DISPATCH_SOURCES = frozenset(
-    {"direct", "metrica", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market", "tovary", "spravochnik"}
+    {"direct", "metrica", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market", "mediametrica", "tovary", "spravochnik"}
 )
 
 
