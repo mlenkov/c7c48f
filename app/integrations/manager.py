@@ -63,10 +63,11 @@ class RepoConventionDiscovery:
 class ManifestDirDiscovery:
     """Legacy discovery: flat ``<manifests_dir>/<code>.json`` files.
 
-    Used as the P1b compat path when no plugin folders exist. Builds
-    ``PluginLocation`` entries from existing manifest JSON files; validation
-    and public-order enforcement remain in ``PluginManager`` (fail-closed).
-    Does not import plugin backend code.
+    Used as compat path when no plugin folders exist. Builds ``PluginLocation``
+    entries from existing manifest JSON files; validation and public-order
+    enforcement remain in ``PluginManager`` (fail-closed). Missing/empty dir is
+    treated as "no legacy manifests" so plugin-only setups work; completeness is
+    enforced by ``PluginManager.load(public_order=...)``.
     """
 
     def __init__(self, manifests_dir: Path):
@@ -75,12 +76,8 @@ class ManifestDirDiscovery:
     def discover(self) -> list[PluginLocation]:
         directory = self._dir
         if not directory.exists() or not directory.is_dir():
-            raise ValueError(
-                f"manifests directory does not exist or is not a directory: {directory}"
-            )
+            return []
         files = sorted(directory.glob("*.json"))
-        if not files:
-            raise ValueError(f"{directory}: no manifest files matched *.json")
         locations: list[PluginLocation] = []
         for file in files:
             locations.append(

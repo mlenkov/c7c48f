@@ -24,6 +24,7 @@ statement'ы (в CPython 3.11 ``executescript`` делает неявный COMM
 from __future__ import annotations
 
 import contextlib
+import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -242,6 +243,38 @@ def _integration_settings_down(con: sqlite3.Connection) -> None:
     con.execute("DROP TABLE IF EXISTS integration_settings")
 
 
+def _migrate_oauth_apps_to_integration_settings_up(con: sqlite3.Connection) -> None:
+    """Copy non-secret oauth app config from oauth_apps into integration_settings.
+
+    Source of truth for non-secret config becomes integration_settings.
+    Secret material (secret_enc) stays only in oauth_apps. Idempotent: does not
+    overwrite existing integration_settings keys.
+    """
+    rows = con.execute(
+        "SELECT source, client_id, scopes, enabled, updated_at, updated_by FROM oauth_apps"
+    ).fetchall()
+    for source, client_id, scopes, enabled, updated_at, updated_by in rows:
+        if not source:
+            continue
+        values = {
+            "client_id": str(client_id or ""),
+            "scopes": str(scopes or ""),
+            "enabled": bool(enabled),
+        }
+        for key, value in values.items():
+            con.execute(
+                "INSERT OR IGNORE INTO integration_settings(plugin_code,key,value,updated_at,updated_by)"
+                " VALUES(?,?,?,?,?)",
+                (
+                    str(source),
+                    key,
+                    json.dumps(value, ensure_ascii=False),
+                    str(updated_at or ""),
+                    str(updated_by or ""),
+                ),
+            )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(BASELINE_VERSION, "baseline", _baseline_up),
     Migration(3, "query-indexes", _indexes_up, _indexes_down),
@@ -259,6 +292,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         "integration-settings",
         _integration_settings_up,
         _integration_settings_down,
+    ),
+    Migration(
+        10,
+        "oauth-apps-nonsecret-to-integration-settings",
+        _migrate_oauth_apps_to_integration_settings_up,
     ),
 )
 

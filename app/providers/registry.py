@@ -12,6 +12,7 @@ _BACKENDS (без правок handlers).
 from __future__ import annotations
 
 import importlib
+import os
 
 from catalog.loader import load_actions
 
@@ -57,6 +58,36 @@ _BACKENDS = {
 }
 
 
+def backended_sources() -> frozenset[str]:
+    """All source codes with a registered live backend."""
+    return frozenset(_BACKENDS)
+
+
+# Backended sources using the unified Provider.read dispatch, excluding wordstat
+# which has an alternate XMLRiver backend branch (source-owned special case).
+READ_DISPATCH_SOURCES = frozenset(_BACKENDS) - {"wordstat"}
+
+# Wordstat has an alternate live backend (XMLRiver) selected by env. The action
+# namespace is source-owned data; core only needs the gate/selection helpers.
+_XMLRIVER_ACTION_PREFIX = "wordstat.xmlriver."
+_WORDSTAT_BACKEND_ENV = "MAIS_MCP_WORDSTAT_BACKEND"
+_XMLRIVER_BACKEND = "xmlriver"
+
+
+def is_xmlriver_action(action_id: str) -> bool:
+    """Whether action belongs to the XMLRiver variant of Wordstat."""
+    return str(action_id).startswith(_XMLRIVER_ACTION_PREFIX)
+
+
+def wordstat_backend_mode() -> str:
+    """Selected Wordstat backend mode (source-owned config, env-backed)."""
+    return os.environ.get(_WORDSTAT_BACKEND_ENV, "yandex")
+
+
+def xmlriver_enabled() -> bool:
+    return wordstat_backend_mode() == _XMLRIVER_BACKEND
+
+
 def method_for(action_id: str) -> str:
     """Имя live-метода для действия; неизвестное действие — KeyError."""
     return _action_method()[action_id]
@@ -94,20 +125,24 @@ def dispatch_live(
     Единственная точка выбора backend'а. XMLRiver — отдельный backend,
     но тот же контракт read(action_id, args, context).
     """
-    from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
+    xmlriver_action = bool(is_xmlriver) or is_xmlriver_action(action_id)
+    selected_wordstat_backend = wordstat_backend or wordstat_backend_mode()
 
     if not supports_live_action(action_id):
-        # xmlriver actions не зарегистрированы в ACTION_METHOD, но могут быть live.
-        if not (is_xmlriver and wordstat_backend == "xmlriver"):
+        # XMLRiver actions are source-owned live actions outside the default
+        # catalog->method mapping; they are valid only when that backend is enabled.
+        if not (xmlriver_action and selected_wordstat_backend == _XMLRIVER_BACKEND):
             raise KeyError(action_id)
 
-    if is_xmlriver:
-        if wordstat_backend != "xmlriver":
+    if xmlriver_action:
+        if selected_wordstat_backend != _XMLRIVER_BACKEND:
             from mais_mcp.errors import provider_unavailable
 
             raise provider_unavailable(
                 "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
             )
+        from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
+
         impl = XMLRIVER_LIVE
     else:
         # Проверяем, что действие зарегистрировано для live-dispatch.

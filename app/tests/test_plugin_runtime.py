@@ -11,11 +11,11 @@ from integrations.manager import PluginManager, RepoConventionDiscovery
 from integrations.runtime import get_registry, init_registry, reset_registry
 
 
-MANIFESTS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "manifests"
+PLUGINS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
 
 
 def _real_manifest(code: str) -> dict:
-    return json.loads((MANIFESTS_DIR / f"{code}.json").read_text(encoding="utf-8"))
+    return json.loads((PLUGINS_DIR / code / "manifest.json").read_text(encoding="utf-8"))
 
 
 def _write_plugin(root: Path, code: str, *, base: str = "max") -> None:
@@ -52,8 +52,8 @@ class PluginRuntimeTest(unittest.TestCase):
         reg = get_registry()
         codes = reg.ordered_codes()
         self.assertEqual(
-            codes[:8],
-            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+            codes[:9],
+            ("direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
         for code in ("appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"):
             self.assertIn(code, codes)
@@ -114,8 +114,8 @@ class PluginRuntimeTest(unittest.TestCase):
         reg = init_registry()
         codes = registry_order(reg)
         self.assertEqual(
-            codes[:8],
-            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+            codes[:9],
+            ("direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
         self.assertIn("appmetrica", codes)
         self.assertIs(get_registry(), reg)

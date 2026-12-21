@@ -51,11 +51,85 @@ def _merge_plugin_units() -> None:
 _merge_plugin_units()
 
 # Ожидаемая стоимость платных действий до ответа провайдера (рубли).
-EXPECTED_COST_RUB: dict[str, float] = {
-    "wordstat.dynamics.get": 0.02,
-    "wordstat.top_requests.get": 0.02,
-    "wordstat.regions.distribution.get": 0.05,
-}
+# Core хранит только механизм; значения — source-owned data в plugin cost_rub.json.
+EXPECTED_COST_RUB: dict[str, float] = {}
+
+# Per-source daily unit quotas (plugin-owned). Loaded from quota.json.
+# Shape: {source: {"env": str, "default": int, "label": str}}
+SOURCE_UNIT_QUOTAS: dict[str, dict[str, object]] = {}
+
+
+def _merge_plugin_costs() -> None:
+    root = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+    if not (root.exists() and root.is_dir()):
+        return
+    for plugin_dir in sorted(root.iterdir(), key=lambda p: p.name):
+        if not plugin_dir.is_dir():
+            continue
+        costs_path = plugin_dir / "cost_rub.json"
+        if not costs_path.is_file():
+            continue
+        try:
+            data = json.loads(costs_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"{costs_path}: invalid cost_rub.json: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{costs_path}: cost_rub.json must be a JSON object")
+        for action_id, cost in data.items():
+            if not isinstance(action_id, str) or not action_id:
+                raise ValueError(f"{costs_path}: action_id must be a non-empty string")
+            if isinstance(cost, bool) or not isinstance(cost, (int, float)) or float(cost) < 0:
+                raise ValueError(
+                    f"{costs_path}: cost for {action_id!r} must be a non-negative number"
+                )
+            value = float(cost)
+            existing = EXPECTED_COST_RUB.get(action_id)
+            if existing is not None and existing != value:
+                raise ValueError(
+                    f"{costs_path}: conflicting cost for {action_id!r}: {existing} != {value}"
+                )
+            EXPECTED_COST_RUB[action_id] = value
+
+
+_merge_plugin_costs()
+
+
+def _merge_plugin_quotas() -> None:
+    root = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+    if not (root.exists() and root.is_dir()):
+        return
+    for plugin_dir in sorted(root.iterdir(), key=lambda p: p.name):
+        if not plugin_dir.is_dir():
+            continue
+        quota_path = plugin_dir / "quota.json"
+        if not quota_path.is_file():
+            continue
+        try:
+            data = json.loads(quota_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"{quota_path}: invalid quota.json: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{quota_path}: quota.json must be a JSON object")
+        code = str(data.get("source") or plugin_dir.name)
+        if code != plugin_dir.name:
+            raise ValueError(f"{quota_path}: source {code!r} does not match plugin dir")
+        env = data.get("env")
+        default = data.get("default")
+        label = data.get("label")
+        if not isinstance(env, str) or not env:
+            raise ValueError(f"{quota_path}: env must be a non-empty string")
+        if isinstance(default, bool) or not isinstance(default, int) or default < 0:
+            raise ValueError(f"{quota_path}: default must be a non-negative int")
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"{quota_path}: label must be a non-empty string")
+        existing = SOURCE_UNIT_QUOTAS.get(code)
+        normalized = {"env": env, "default": default, "label": label}
+        if existing is not None and existing != normalized:
+            raise ValueError(f"{quota_path}: conflicting quota for {code!r}")
+        SOURCE_UNIT_QUOTAS[code] = normalized
+
+
+_merge_plugin_quotas()
 
 FREE_MODES = ("status", "reconcile")
 WRITE_MODES = ("prepare", "execute")

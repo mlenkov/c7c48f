@@ -640,7 +640,13 @@ class ManifestValidationTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = Path(self._tmp.name) / "manifests"
-        shutil.copytree(registry.MANIFESTS_DIR, self.dir)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        # Source-of-truth is plugin manifests; build a flat dir for validation tests.
+        plugins_root = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+        for code in registry.SOURCE_ORDER:
+            manifest = plugins_root / code / "manifest.json"
+            if manifest.is_file():
+                shutil.copy2(manifest, self.dir / f"{code}.json")
 
     def _data(self, name: str) -> dict:
         return json.loads((self.dir / name).read_text(encoding="utf-8"))
@@ -713,8 +719,9 @@ class ManifestValidationTest(unittest.TestCase):
     def test_file_name_must_match_code(self):
         self.dir = Path(self._tmp.name) / "mismatch"
         self.dir.mkdir()
+        plugins_dir = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
         data = json.loads(
-            (self.registry.MANIFESTS_DIR / "direct.json").read_text(encoding="utf-8")
+            (plugins_dir / "direct" / "manifest.json").read_text(encoding="utf-8")
         )
         self._write("metrica.json", data)
 
@@ -780,7 +787,12 @@ class ResetCacheTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "manifests"
-            shutil.copytree(registry.MANIFESTS_DIR, copy)
+            copy.mkdir(parents=True, exist_ok=True)
+            plugins_root = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+            for code in registry.SOURCE_ORDER:
+                manifest = plugins_root / code / "manifest.json"
+                if manifest.is_file():
+                    shutil.copy2(manifest, copy / f"{code}.json")
             data = json.loads((copy / "direct.json").read_text(encoding="utf-8"))
             data["summary"] = "Изменённое описание"
             (copy / "direct.json").write_text(

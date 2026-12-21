@@ -90,7 +90,7 @@ class FreshDatabaseTest(MigrationsTestCase):
     def test_fresh_db_applies_baseline(self):
         db.query_one("SELECT 1 AS n")
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
         row = con.execute(
             "SELECT name FROM schema_migrations WHERE version=2"
         ).fetchone()
@@ -100,7 +100,7 @@ class FreshDatabaseTest(MigrationsTestCase):
         ).fetchone()
         self.assertEqual(row[0], "query-indexes")
         self.assertTrue(EXPECTED_TABLES <= self._tables(con))
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._user_version(con), 10)
 
     def test_baseline_records_applied_at(self):
         db.query_one("SELECT 1 AS n")
@@ -122,7 +122,7 @@ class FreshDatabaseTest(MigrationsTestCase):
         registry = list(migrations.MIGRATIONS) + [Migration(99, "probe", up)]
         self.assertEqual(migrations.apply_pending(con, registry), [99])
         self.assertEqual(self._user_version(con), 99)
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 99])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10, 99])
 
 
 class LegacyDatabaseTest(MigrationsTestCase):
@@ -177,8 +177,8 @@ class LegacyDatabaseTest(MigrationsTestCase):
             if row[0] not in {"schema_migrations", "intents", "agent_tokens"}
         }
         self.assertEqual(after, before)
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(self._user_version(con), 10)
         self.assertTrue(EXPECTED_TABLES <= self._tables(con))
 
     def test_legacy_adoption_runs_pending_migrations_after_baseline(self):
@@ -197,7 +197,7 @@ class LegacyDatabaseTest(MigrationsTestCase):
             Migration(99, "after-baseline", up)
         ]
         self.assertEqual(migrations.apply_pending(con, registry), [99])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 99])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10, 99])
         self.assertEqual(self._user_version(con), 99)
         self.assertIn("probe_after_baseline", self._tables(con))
 
@@ -246,9 +246,9 @@ class NewerSchemaTest(MigrationsTestCase):
         self.assertEqual(script.call_count, 0)
 
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
         self.assertIn("schema_migrations", self._tables(con))
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._user_version(con), 10)
 
     def test_newer_database_is_rejected_without_side_effects(self):
         self._build_legacy_db(99)
@@ -298,15 +298,15 @@ class IdempotencyTest(MigrationsTestCase):
         self.assertEqual(init.call_count, 0)
         self.assertEqual(run.call_count, 0)
         con = self._raw()
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(self._user_version(con), 10)
 
     def test_apply_pending_twice_is_noop(self):
         db.query_one("SELECT 1 AS n")
         con = db.connect()
         self.addCleanup(con.close)
         self.assertEqual(migrations.apply_pending(con), [])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
 
 
 class FailingMigrationTest(MigrationsTestCase):
@@ -334,9 +334,9 @@ class FailingMigrationTest(MigrationsTestCase):
         self.assertEqual(ctx.exception.version, 99)
         self.assertEqual(ctx.exception.name, "explode")
 
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
         self.assertNotIn("rollback_probe", self._tables(con))
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._user_version(con), 10)
 
     def test_failure_blocks_later_migrations(self):
         db.query_one("SELECT 1 AS n")
@@ -360,7 +360,7 @@ class FailingMigrationTest(MigrationsTestCase):
             migrations.apply_pending(con, registry)
 
         self.assertEqual(executed, [99])
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
         self.assertNotIn("later_probe", self._tables(con))
 
 
@@ -435,8 +435,8 @@ class DownMigrationTest(MigrationsTestCase):
 
         self.assertEqual(migrations.revert(con, 99, registry), 99)
         self.assertNotIn("feature_probe", self._tables(con))
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(self._user_version(con), 10)
 
     def test_revert_without_down_raises(self):
         db.query_one("SELECT 1 AS n")
@@ -446,7 +446,7 @@ class DownMigrationTest(MigrationsTestCase):
             migrations.revert(con, 2)
         self.assertEqual(ctx.exception.version, 2)
         self.assertIn("baseline", str(ctx.exception))
-        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(self._versions(con), [2, 3, 4, 5, 6, 7, 8, 9, 10])
 
 
 class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase):
@@ -478,7 +478,7 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
     def test_clears_fabricated_logins_and_keeps_real_ones(self):
         con = self._raw()
         without_six = [m for m in migrations.MIGRATIONS if m.version != 6]
-        self.assertEqual(migrations.apply_pending(con, without_six), [2, 3, 4, 5, 7, 8, 9])
+        self.assertEqual(migrations.apply_pending(con, without_six), [2, 3, 4, 5, 7, 8, 9, 10])
         self._seed(con)
 
         self.assertEqual(migrations.apply_pending(con), [6])
@@ -494,7 +494,7 @@ class FabricatedDirectLoginsMigrationTest(MigrationsTestCase, unittest.TestCase)
         # Реальный логин и не-Direct источник не трогаются.
         self.assertEqual(got["conn-real"], "real-client-login")
         self.assertEqual(got["conn-metrica"], "123")
-        self.assertEqual(self._user_version(con), 9)
+        self.assertEqual(self._user_version(con), 10)
 
     def test_rerun_is_noop(self):
         con = self._raw()
@@ -517,7 +517,7 @@ class IntentExpiresAtMigrationTest(MigrationsTestCase):
     def test_v7_adds_expires_at_and_backfills_legacy_active_intents(self):
         con = self._raw()
         without_seven = [m for m in migrations.MIGRATIONS if m.version != 7]
-        self.assertEqual(migrations.apply_pending(con, without_seven), [2, 3, 4, 5, 6, 8, 9])
+        self.assertEqual(migrations.apply_pending(con, without_seven), [2, 3, 4, 5, 6, 8, 9, 10])
         # legacy row without expires_at column value context: simulate pre-v7 rows
         con.execute(
             "INSERT INTO intents(intent_id,owner,action_id,connection_id,status,plan,summary_hash,created_at,updated_at,artifact)"

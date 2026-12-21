@@ -163,15 +163,20 @@ def _context_scope(context) -> str | None:
 
 
 def _reports_put(report_id: str, entry: dict, scope: str | None = None) -> None:
+    # Allow tests/compat shim to patch limits on providers.yandex.direct.
+    import sys as _sys
+    _shim = _sys.modules.get("providers.yandex.direct")
+    _max = getattr(_shim, "REPORTS_MAX_ENTRIES", REPORTS_MAX_ENTRIES) if _shim else REPORTS_MAX_ENTRIES
+    _ttl = getattr(_shim, "REPORTS_TTL_SECONDS", REPORTS_TTL_SECONDS) if _shim else REPORTS_TTL_SECONDS
     now = time.time()
     for key, value in list(_REPORTS.items()):
         if now >= float(value.get("expires_at", now)):
             _REPORTS.pop(key, None)
     entry["created_at"] = now
-    entry["expires_at"] = now + REPORTS_TTL_SECONDS
+    entry["expires_at"] = now + _ttl
     entry["token_ref"] = _reports_scope() if scope is None else scope
     _REPORTS[report_id] = entry
-    overflow = len(_REPORTS) - max(0, REPORTS_MAX_ENTRIES)
+    overflow = len(_REPORTS) - max(0, _max)
     if overflow > 0:
         oldest = sorted(_REPORTS, key=lambda key: _REPORTS[key]["created_at"])
         for key in oldest[:overflow]:

@@ -53,6 +53,11 @@ class AdminOauthAppsTest(TemporaryDatabaseTest, unittest.TestCase):
             sess.permanent = True
 
     def tearDown(self):
+        try:
+            from integrations import settings as integration_settings
+            integration_settings.clear_cache()
+        except Exception:
+            pass
         for key, value in self._old_env.items():
             if value is None:
                 os.environ.pop(key, None)
@@ -363,6 +368,34 @@ class AdminOauthAppsTest(TemporaryDatabaseTest, unittest.TestCase):
         for path in ("/admin/users", "/admin/system"):
             body = self.admin.get(path).get_data(as_text=True)
             self.assertIn('href="/admin/oauth-apps"', body, path)
+
+    def test_admin_plugins_page_shows_effective_config_and_reset(self):
+        from integrations import settings as integration_settings
+
+        integration_settings.set_setting("metrica", "oauth_flow", "code_flow", updated_by=self.ADMIN)
+        page = self.admin.get("/admin/plugins")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        self.assertIn("Плагины", body)
+        self.assertIn("oauth_flow", body)
+        self.assertIn("code_flow", body)
+        self.assertIn("источник: db", body)
+        self.assertIn("default: web_redirect", body)
+        self.assertIn("options: code_flow, web_redirect", body)
+        self.assertIn("/admin/plugins/metrica/settings/oauth_flow/reset", body)
+
+        reset = self.admin.post(
+            "/admin/plugins/metrica/settings/oauth_flow/reset",
+            follow_redirects=True,
+        )
+        self.assertEqual(reset.status_code, 200)
+        reset_body = reset.get_data(as_text=True)
+        self.assertIn("источник: default", reset_body)
+        self.assertEqual(integration_settings.effective_oauth_flow("metrica")["source"], "default")
+
+        event = db.query_one("SELECT * FROM audit_events WHERE event='integration_setting_reset'")
+        self.assertIsNotNone(event)
+        self.assertEqual(event["outcome"], "metrica:oauth_flow")
 
 
 if __name__ == "__main__":

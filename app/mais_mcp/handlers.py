@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from auth.store import STORE
 from auth import admins as auth_admins
 from billing import service as billing_service
-from billing.units import EXPECTED_COST_RUB, units_for
+from billing.units import EXPECTED_COST_RUB, SOURCE_UNIT_QUOTAS, units_for
 from catalog import loader
 from mais_mcp import audit, evidence, telemetry_health
 from mais_mcp.errors import (
@@ -58,12 +58,48 @@ def _integrations() -> tuple[tuple[str, str, str, bool], ...]:
     return _INTEGRATIONS_CACHE
 
 
-# Параллелизм по источнику: Direct reports — не более 5 одновременных вызовов.
+# Параллелизм по источнику/семейству действий. Значения — source-owned policy
+# (лимит отчётов задаётся в integrations/plugins/<source>/limits.json); механизм generic.
 _SOURCE_SEMAPHORES: dict[str, threading.Semaphore] = {}
 _SOURCE_SEMAPHORES_LOCK = threading.Lock()
-_SOURCE_LIMITS = {
-    "direct:reports": 5,
-}
+
+
+def _load_source_limits() -> dict[str, int]:
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).resolve().parents[1] / "integrations" / "plugins"
+    limits: dict[str, int] = {}
+    if not (root.exists() and root.is_dir()):
+        return limits
+    for plugin_dir in sorted(root.iterdir(), key=lambda p: p.name):
+        if not plugin_dir.is_dir():
+            continue
+        path = plugin_dir / "limits.json"
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"{path}: invalid limits.json: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{path}: limits.json must be a JSON object")
+        rc = data.get("reports_concurrency")
+        if rc is None:
+            continue
+        if isinstance(rc, bool) or not isinstance(rc, int) or rc < 1:
+            raise ValueError(f"{path}: reports_concurrency must be a positive int")
+        key = f"{plugin_dir.name}:reports"
+        existing = limits.get(key)
+        if existing is not None and existing != rc:
+            raise ValueError(f"{path}: conflicting reports_concurrency for {key!r}")
+        limits[key] = rc
+    return limits
+
+
+_SOURCE_LIMITS = _load_source_limits()
+
+# Per-source daily unit quotas (core mechanism generic; config is source-owned).
+_SOURCE_UNIT_QUOTAS = SOURCE_UNIT_QUOTAS
 
 
 def _source_limit_key(action: dict) -> str:
@@ -71,8 +107,8 @@ def _source_limit_key(action: dict) -> str:
     action_id = str(action.get("action_id") or "")
     kind = str(action.get("kind") or "")
     is_report = kind == "report" or ".reports." in action_id or action_id.endswith(".report")
-    if source == "direct" and is_report:
-        return "direct:reports"
+    if is_report:
+        return f"{source}:reports"
     return source
 
 
@@ -94,11 +130,9 @@ def _accountless_sources() -> frozenset[str]:
     return frozenset(code for code, _title, _summary, requires in _integrations() if not requires)
 
 
-# Backended-источники с единым live-dispatch (Provider.read). Wordstat исключён:
-# у него есть отдельная xmlriver-ветка. Инвариант проверяется тестом.
-READ_DISPATCH_SOURCES = frozenset(
-    {"direct", "metrica", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "webmaster", "market", "mediametrica", "tovary", "spravochnik"}
-)
+# READ_DISPATCH_SOURCES is derived from providers.registry (backended sources
+# minus wordstat, which has an alternate XMLRiver backend branch). Exposed via
+# __getattr__ for compat; source of truth is providers.registry._BACKENDS.
 
 
 def _backend_mode(source: str | None) -> str:
@@ -360,10 +394,11 @@ def _search_score(query: str, action_id: str, title: str, summary: str, tags: li
 
 def search_actions(params: dict, ctx: dict) -> dict:
     filters = {str(tag).strip().lower() for tag in (params.get("tags") or []) if str(tag).strip()}
-    xmlriver_enabled = os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") == "xmlriver"
+    from providers.registry import is_xmlriver_action, xmlriver_enabled
+
     candidates: list[dict] = []
     for action_id, data in list(loader.load_actions().items()):
-        if action_id.startswith("wordstat.xmlriver.") and not xmlriver_enabled:
+        if is_xmlriver_action(action_id) and not xmlriver_enabled():
             continue
         if params.get("integration_id") and data.get("source") != params["integration_id"]:
             continue
@@ -478,15 +513,18 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
     """
     from mais_mcp.errors import provider_unavailable
     from providers.base import ConnectionContext
-    from providers.registry import backend_for, supports_live_action
+    from providers.registry import (
+        backend_for,
+        is_xmlriver_action,
+        supports_live_action,
+        xmlriver_enabled,
+    )
     from providers.yandex.common import ProviderError, redact
-    from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
-    from providers.xmlriver.live import set_credentials_from_env as xmlriver_credentials
 
     backend = os.environ.get("MAIS_MCP_PROVIDER_BACKEND", "fixture")
     source = action.get("source")
     action_id = action["action_id"]
-    is_xmlriver = action_id.startswith("wordstat.xmlriver.")
+    xmlriver_action = is_xmlriver_action(action_id)
     use_live = _backend_mode(source) == "live"
     token_ref = str((connection or {}).get("token_ref") or "")
     if use_live and _requires_connection(action):
@@ -524,11 +562,18 @@ def call_provider(action: dict, arguments: dict, connection: dict | None = None)
                 return fn(arguments)
 
             # Live dispatch: единый контракт Provider.read(action_id, args, context).
-            if is_xmlriver:
-                if os.environ.get("MAIS_MCP_WORDSTAT_BACKEND", "yandex") != "xmlriver":
+            # XMLRiver is a source-owned alternate backend for Wordstat actions;
+            # selection/gate is centralized in providers.registry helpers.
+            if xmlriver_action:
+                if not xmlriver_enabled():
                     raise provider_unavailable(
                         "XMLRiver Wordstat actions require MAIS_MCP_WORDSTAT_BACKEND=xmlriver"
                     )
+                from providers.xmlriver.live import BACKEND as XMLRIVER_LIVE
+                from providers.xmlriver.live import (
+                    set_credentials_from_env as xmlriver_credentials,
+                )
+
                 impl = XMLRIVER_LIVE
                 xmlriver_marks = xmlriver_credentials()
             else:
@@ -745,14 +790,15 @@ def check_quota(owner: str, source: str, units: int = 1, cost_rub: float = 0.0) 
                     used=used,
                 )
 
-        if source_code == "wordstat":
+        quota_cfg = _SOURCE_UNIT_QUOTAS.get(source_code)
+        if quota_cfg:
             start, reset = windows["daily"]
             used_units = _units_used(owner, source_code, start)
-            units_limit = _env_limit("MAIS_MCP_DAILY_UNITS_WORDSTAT", 20, int)
+            units_limit = _env_limit(quota_cfg["env"], quota_cfg["default"], int)
             requested = max(int(units or 0), 0)
             if used_units + requested > units_limit:
                 raise quota_exceeded(
-                    f"Daily Wordstat unit quota exceeded ({used_units}/{units_limit}).",
+                    f"Daily {quota_cfg['label']} unit quota exceeded ({used_units}/{units_limit}).",
                     retry_after=_retry_after(now, reset),
                     window="daily",
                     limit=units_limit,
@@ -1395,4 +1441,8 @@ def __getattr__(name: str):
         return _integrations()
     if name == "ACCOUNTLESS_SOURCES":
         return _accountless_sources()
+    if name == "READ_DISPATCH_SOURCES":
+        from providers.registry import READ_DISPATCH_SOURCES
+
+        return READ_DISPATCH_SOURCES
     raise AttributeError(name)

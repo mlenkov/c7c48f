@@ -1,0 +1,5 @@
+{
+  "wordstat.dynamics.get": 0.02,
+  "wordstat.top_requests.get": 0.02,
+  "wordstat.regions.distribution.get": 0.05
+}
