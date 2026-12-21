@@ -53,7 +53,7 @@ class PluginRuntimeTest(unittest.TestCase):
         codes = reg.ordered_codes()
         self.assertEqual(
             codes[:9],
-            ("direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
         for code in ("appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"):
             self.assertIn(code, codes)
@@ -115,7 +115,7 @@ class PluginRuntimeTest(unittest.TestCase):
         codes = registry_order(reg)
         self.assertEqual(
             codes[:9],
-            ("direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
+            ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads"),
         )
         self.assertIn("appmetrica", codes)
         self.assertIs(get_registry(), reg)
