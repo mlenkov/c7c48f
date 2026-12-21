@@ -72,7 +72,7 @@
               <div><code>{{ row.key }}</code> = <code>{{ row.value }}</code></div>
               <div class="form-hint">источник: {{ row.source }}{% if row.default is not none %} · default: {{ row.default }}{% endif %}{% if row.options %} · options: {{ row.options|join(", ") }}{% endif %}</div>
               {% if row.source == "db" %}
-              <form method="post" action="/admin/plugins/{{ p.code }}/settings/{{ row.key }}/reset" style="margin:4px 0 8px 0;">
+              <form method="post" action="/admin/plugins/{{ p.code }}/settings/{{ row.key }}/reset" class="inline-reset-form">
                 {{ csrf() }}
                 <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="submit">Сбросить к default/env</button>
               </form>

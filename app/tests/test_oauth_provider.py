@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from auth import oauth_apps, yandex_provider
+from integrations import settings as integration_settings
 from auth.secrets import SecretStore, generate_key
 from auth.store import STORE
 from mais_mcp.errors import ToolError
@@ -27,6 +28,7 @@ _YANDEX_ENV = tuple(
 class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
         super().setUp()
+        integration_settings.clear_cache()
         self._old = {k: os.environ.get(k) for k in (
             "MAIS_MCP_TOKEN_ENCRYPTION_KEY", "MAIS_MCP_SECRET_KEY",
             "MAIS_MCP_OWNER", "MAIS_MCP_ADMIN_OWNERS", "MAIS_MCP_SKIP_LEGACY",
@@ -56,6 +58,7 @@ class ProviderOAuthTest(TemporaryDatabaseTest, unittest.TestCase):
             sess["yandex_login"] = "demo-owner"
 
     def tearDown(self):
+        integration_settings.clear_cache()
         cabinet.ROOT = self._old_root
         super().tearDown()
         for key, value in self._old.items():
