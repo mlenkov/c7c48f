@@ -30,6 +30,7 @@ _SECRET_KEY_MARKERS = ("secret", "token", "password")
 # direct uses code flow (no web callback app); yandex sources use web redirect.
 _DEFAULT_OAUTH_FLOW: dict[str, str] = {
     "direct": "code_flow",
+    "direct2": "code_flow",
     "metrica": "web_redirect",
     "disk": "web_redirect",
     "audience": "web_redirect",

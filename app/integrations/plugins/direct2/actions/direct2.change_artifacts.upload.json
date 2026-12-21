@@ -1,0 +1,142 @@
+{
+  "action_id": "direct2.change_artifacts.upload",
+  "source": "direct2",
+  "version": "1",
+  "title": "Загрузить защищённый файл Direct",
+  "summary": "Загрузить защищённый файл для изменения Direct",
+  "aliases": [
+    "direct change artifact upload",
+    "Direct file upload",
+    "загрузить файл Директа",
+    "direct.change_artifacts.upload"
+  ],
+  "tags": [
+    "direct",
+    "change",
+    "artifact",
+    "upload"
+  ],
+  "description": "Store bounded owner-bound bytes for a later Direct change. The artifact is private to its owner and may be reused across that owner's Direct connections. Prepare binds it to the selected account; upload never sends bytes to Direct.",
+  "when_to_use": [
+    "Перед direct.adimages.add, direct.advideos.add, direct.feeds.add или direct.feeds.update, когда файловые байты нужно передать через защищённый artifact."
+  ],
+  "when_not_to_use": [
+    "Не передавать ImageData, VideoData или FileFeed.Data в params: файловые байты принимаются только как base64 сюда, URL-варианты — без artifact.",
+    "Не использовать для provider write: загрузка только сохраняет artifact, изменение запускается отдельно."
+  ],
+  "limits": [
+    "Аутентификация и доступ к выбранному Direct connection проверяются до записи.",
+    "Не используйте загрузку для токенов или других секретов авторизации."
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Форма загрузки: замените data_base64 настоящим изображением",
+      "input": {
+        "artifact_id": "image-1",
+        "media_type": "image/png",
+        "data_base64": "AQ=="
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "invalid_input",
+      "summary": "Неверный media type, base64, размер или идентификатор artifact.",
+      "retryable": false
+    },
+    {
+      "code": "conflict",
+      "summary": "Такой artifact_id уже связан с другими байтами или владельцем.",
+      "retryable": false
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.change_artifacts.upload",
+    "live_method": "unsupported"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "artifact_id": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+        "type": "string"
+      },
+      "data_base64": {
+        "description": "Padded base64 bytes; never put credentials or secrets in logs.",
+        "maxLength": 13981016,
+        "minLength": 4,
+        "type": "string"
+      },
+      "media_type": {
+        "enum": [
+          "image/png",
+          "image/jpeg",
+          "image/gif",
+          "application/json",
+          "video/mp4",
+          "video/mpeg",
+          "video/quicktime",
+          "application/xml",
+          "text/xml",
+          "text/csv",
+          "application/csv",
+          "text/tab-separated-values",
+          "text/tsv",
+          "application/yaml",
+          "application/x-yaml",
+          "text/yaml",
+          "text/x-yaml",
+          "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/gzip",
+          "application/x-gzip",
+          "application/zip",
+          "application/x-zip-compressed",
+          "application/octet-stream"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "artifact_id",
+      "media_type",
+      "data_base64"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.change_artifacts.upload)"
+  }
+}

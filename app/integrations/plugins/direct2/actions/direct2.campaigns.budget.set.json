@@ -1,0 +1,68 @@
+{
+  "action_id": "direct2.campaigns.budget.set",
+  "source": "direct2",
+  "summary": "Подготовка и применение изменения дневного бюджета кампании (локальная симуляция)",
+  "modes": [
+    "prepare",
+    "execute",
+    "status",
+    "reconcile"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "simulated_write"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "campaign_id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "daily_limit": {
+        "type": "number",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "campaign_id",
+      "daily_limit"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "limits": [
+    "Реальная запись в Яндекс Директ НЕ выполняется: бэкенд только симулирует применение",
+    "Требуется отдельное согласие пользователя в чате до prepare",
+    "execute принимает только точный summary_hash подготовленного плана",
+    "По умолчанию MAIS_MCP_WRITE_ENABLED=false → execute возвращает write_disabled"
+  ],
+  "examples": [
+    {
+      "mode": "prepare",
+      "arguments": {
+        "campaign_id": 1001,
+        "daily_limit": 6000
+      }
+    },
+    {
+      "mode": "execute",
+      "arguments": {
+        "intent_id": "<из prepare>"
+      }
+    }
+  ],
+  "confirmation": {
+    "required": true,
+    "mode": "agent_chat_confirmed",
+    "rule": "Пользователь видит точный план → prepare → execute с тем же intent_id и summary_hash → status"
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/docs/mcp",
+    "authority": "official-doc",
+    "status": "OBSERVED"
+  }
+}

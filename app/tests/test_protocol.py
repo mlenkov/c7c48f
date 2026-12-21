@@ -87,11 +87,12 @@ class ProtocolTest(TemporaryDatabaseTest, unittest.TestCase):
     def test_list_integrations(self):
         data = self.structured(self.call("list_integrations", {}))
         codes = [s["integration_id"] for s in data["integrations"]]
-        self.assertEqual(codes, ["direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik"])
-        wordstat = data["integrations"][2]
+        self.assertEqual(codes, ["direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik"])
+        by_id = {s["integration_id"]: s for s in data["integrations"]}
+        wordstat = by_id["wordstat"]
         self.assertIsNone(wordstat["connection_id"])
         self.assertFalse(wordstat["requires_connection"])
-        direct = data["integrations"][0]
+        direct = by_id["direct"]
         self.assertEqual(direct["connections"][0]["connection_id"], "3f2a1b4c-5d6e-4f80-9a1b-2c3d4e5f6071")
         self.assertTrue(data["evidence"]["source"])
 

@@ -1,0 +1,77 @@
+{
+  "action_id": "direct2.capabilities.list",
+  "source": "direct2",
+  "version": "1.0.0",
+  "title": "Список возможностей Yandex Direct",
+  "summary": "Возвращает перечень разрешённых и заблокированных действий для источника Yandex Direct",
+  "aliases": [
+    "direct.capabilities.list"
+  ],
+  "tags": [
+    "direct",
+    "capabilities",
+    "actions",
+    "read"
+  ],
+  "description": "Возвращает список поддерживаемых действий источника Yandex Direct с разметкой разрешений, блокировок политиками безопасности и требований к полному доступу. Действие разрешено в сводке, если доступно хотя бы одному выбранному подключению. Полный доступ конкретного подключения указан в connections.fullAccess сессионного контекста.",
+  "when_to_use": [
+    "Для безопасной проверки контекста и прав до вызова рабочих операций"
+  ],
+  "when_not_to_use": [
+    "Для изменения данных"
+  ],
+  "limits": [
+    "Не выполняет сетевых вызовов к сторонним провайдерам"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Запрос Список возможностей Yandex Direct",
+      "input": {}
+    }
+  ],
+  "errors": [],
+  "usage_rules": {
+    "mode": "none",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "user",
+    "access_mode": "standard",
+    "connection_required_for_execute": false,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.capabilities.list",
+    "live_method": "unsupported"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.capabilities.list)"
+  }
+}

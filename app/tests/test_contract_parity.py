@@ -88,7 +88,7 @@ class ListIntegrationsParityTest(_DbTestCase):
     def test_limit_truncates_integrations_and_sets_cursor(self):
         first = self.call("list_integrations", {"limit": 2})
         self.assertEqual(
-            [i["integration_id"] for i in first["integrations"]], ["direct", "metrica"]
+            [i["integration_id"] for i in first["integrations"]], ["direct", "direct2"]
         )
         self.assertTrue(first["partial"])
         self.assertIsNotNone(first["next_cursor"])
@@ -96,21 +96,21 @@ class ListIntegrationsParityTest(_DbTestCase):
 
         second = self.call("list_integrations", {"limit": 2, "cursor": first["next_cursor"]})
         self.assertEqual(
-            [i["integration_id"] for i in second["integrations"]], ["wordstat", "callibri"]
+            [i["integration_id"] for i in second["integrations"]], ["metrica", "wordstat"]
         )
         self.assertIsNotNone(second["next_cursor"])
         self.assertTrue(second["partial"])
 
         third = self.call("list_integrations", {"limit": 2, "cursor": second["next_cursor"]})
         self.assertEqual(
-            [i["integration_id"] for i in third["integrations"]], ["disk", "audience"]
+            [i["integration_id"] for i in third["integrations"]], ["callibri", "disk"]
         )
         self.assertIsNotNone(third["next_cursor"])
         self.assertTrue(third["partial"])
 
         fourth = self.call("list_integrations", {"limit": 2, "cursor": third["next_cursor"]})
         self.assertEqual(
-            [i["integration_id"] for i in fourth["integrations"]][:2], ["max", "vk_ads"]
+            [i["integration_id"] for i in fourth["integrations"]][:2], ["audience", "max"]
         )
         # more integrations may follow as catalog grows
 
