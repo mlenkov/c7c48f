@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-AVAILABLE_ORDER = ("direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik")
+AVAILABLE_ORDER = ("direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik")
 
 DESCRIPTOR_FIELDS = (
     "code",
@@ -283,6 +283,7 @@ EXPECTED_DESCRIPTORS = {
 
 EXPECTED_INTEGRATIONS = (
     ("direct", "Yandex Direct", "Кампании, объявления, бюджеты и отчёты Директа", True),
+    ("direct2", "Yandex Direct (alt)", "Временный дубль Директа (другое OAuth-приложение)", True),
     ("metrica", "Yandex Metrica", "Счётчики, цели и отчёты Метрики", True),
     ("wordstat", "Yandex Wordstat", "Региональные данные Wordstat без аккаунта", False),
     ("callibri", "Callibri", "Звонки и лиды Callibri", True),
@@ -300,7 +301,8 @@ EXPECTED_INTEGRATIONS = (
 )
 
 EXPECTED_SOURCES = {
-    "direct": {"label": "Яндекс Директ", "category": "Рекламные системы", "letter": "Д", "cols": 1},
+        "direct": {"label": "Яндекс Директ", "category": "Рекламные системы", "letter": "Д", "cols": 1},
+    "direct2": {"label": "Яндекс Директ (доступ 2)", "category": "Рекламные системы", "letter": "Д2", "cols": 1},
     "metrica": {"label": "Яндекс Метрика", "category": "Аналитика и коллтрекинг", "letter": "М", "cols": 2},
     "wordstat": {"label": "Wordstat", "category": "SEO и семантика", "letter": "W", "cols": 3},
     "callibri": {"label": "Callibri", "category": "CRM и звонки", "letter": "C", "cols": 4},
@@ -315,7 +317,8 @@ EXPECTED_SOURCES = {
 }
 
 EXPECTED_SOURCE_SUMMARY = {
-    "direct": "Подключения, аккаунты, чтение Direct API/Reports и контролируемые изменения.",
+        "direct": "Подключения, аккаунты, чтение Direct API/Reports и контролируемые изменения.",
+    "direct2": "Временный дубль Яндекс Директа для подключения через другое OAuth-приложение.",
     "metrica": "Счётчики, отчёты и цели Метрики через API.",
     "wordstat": "Дерево регионов и фоновые запросы семантики.",
     "callibri": "Звонки, лиды и статистика Callibri.",
