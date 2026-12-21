@@ -59,6 +59,8 @@ def _parse_manifest(path: Path) -> IntegrationDescriptor:
 def _load_manifest_dir(directory: Path) -> dict[str, IntegrationDescriptor]:
     descriptors: dict[str, IntegrationDescriptor] = {}
     origins: dict[str, Path] = {}
+    if not directory.exists() or not directory.is_dir():
+        return descriptors
     for file in sorted(directory.glob(MANIFEST_GLOB)):
         descriptor = _parse_manifest(file)
         if descriptor.code in descriptors:

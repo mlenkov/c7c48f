@@ -113,10 +113,12 @@ class AllPluginsPortabilityTest(unittest.TestCase):
     def test_all_plugin_folders_have_no_forbidden_literals(self):
         forbidden = ("/srv/", "/etc/mais")
         for plugin_dir in sorted(PLUGINS_ROOT.iterdir()):
-            if not plugin_dir.is_dir():
+            if not plugin_dir.is_dir() or plugin_dir.name == "__pycache__":
                 continue
             for path in plugin_dir.rglob("*"):
-                if not path.is_file():
+                if "__pycache__" in path.parts or not path.is_file():
+                    continue
+                if path.suffix in (".pyc", ".pyo"):
                     continue
                 text = path.read_text(encoding="utf-8", errors="ignore")
                 for token in forbidden:

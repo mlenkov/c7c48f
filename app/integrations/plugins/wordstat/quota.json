@@ -1,0 +1,6 @@
+{
+  "source": "wordstat",
+  "env": "MAIS_MCP_DAILY_UNITS_WORDSTAT",
+  "default": 20,
+  "label": "Wordstat"
+}

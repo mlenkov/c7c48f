@@ -148,23 +148,87 @@ def _env_pair(source: str) -> tuple[str, str]:
     )
 
 
+def _settings_store():
+    from integrations import settings as integration_settings
+
+    return integration_settings
+
+
+def _read_nonsecret_settings(source: str) -> dict:
+    """Read non-secret oauth app config from integration_settings (SoT).
+
+    Returns only keys that are explicitly present.
+    """
+    store = _settings_store()
+    out: dict = {}
+    for key in ("client_id", "scopes", "enabled"):
+        value = store.get(source, key, default=None)
+        if value is not None:
+            out[key] = value
+    return out
+
+
+def _write_nonsecret_settings(
+    source: str,
+    *,
+    client_id: str,
+    scopes: str,
+    enabled: bool,
+    updated_by: str,
+) -> None:
+    store = _settings_store()
+    # Write as SoT for non-secret config.
+    store.set_setting(source, "client_id", client_id, updated_by=updated_by)
+    store.set_setting(source, "scopes", scopes, updated_by=updated_by)
+    store.set_setting(source, "enabled", bool(enabled), updated_by=updated_by)
+
+
+
+def _row_nonsecret(row) -> dict:
+    if row is None:
+        return {}
+    out: dict = {}
+    if row["client_id"] is not None and str(row["client_id"]) != "":
+        out["client_id"] = str(row["client_id"])
+    # scopes: allow explicit empty? No, treat empty as missing for fallback.
+    if row["scopes"]:
+        out["scopes"] = str(row["scopes"])
+    # enabled is always present in row schema; treat as explicit config.
+    out["enabled"] = bool(row["enabled"])
+    return out
+
 
 def get(source: str) -> dict:
     """Эффективное приложение источника.
 
-    Приоритет: строка реестра → env ``YANDEX_<SOURCE>_CLIENT_ID/SECRET`` → не настроено.
-    ``enabled=0`` — жёсткая блокировка без env-fallback. Наличие строки тоже
-    блокирует env: нечитаемый/отсутствующий ``secret_enc`` даёт ``origin="db"``
-    и ``configured=False``, а не подстановку env-пары.
+    Source of truth для non-secret config (client_id/scopes/enabled):
+    integration_settings DB > legacy oauth_apps row columns > env/defaults.
+    Secret (secret_enc) хранится только в oauth_apps (шифртекст) и никогда не
+    дублируется в integration_settings.
+
+    ``enabled=0`` — жёсткая блокировка без env-fallback. Наличие DB-конфига
+    (integration_settings или строка oauth_apps) блокирует env: нечитаемый/
+    отсутствующий ``secret_enc`` даёт ``origin="db"`` и ``configured=False``.
     """
     _require_source(source)
     row = db.query_one("SELECT * FROM oauth_apps WHERE source=?", (source,))
+    settings = _read_nonsecret_settings(source)
+    row_cfg = _row_nonsecret(row)
     default_scopes = _default_scopes(source)
 
-    if row is not None:
-        scopes = row["scopes"] or default_scopes
-        client_id = row["client_id"] or ""
-        if not row["enabled"]:
+    has_db_config = row is not None or bool(settings)
+    if has_db_config:
+        # Prefer integration_settings (SoT), then legacy oauth_apps row, then defaults.
+        client_id = str(settings.get("client_id", row_cfg.get("client_id", "")) or "")
+        scopes = str(settings.get("scopes", row_cfg.get("scopes", "")) or "") or default_scopes
+        if "enabled" in settings:
+            enabled = bool(settings["enabled"])
+        elif "enabled" in row_cfg:
+            enabled = bool(row_cfg["enabled"])
+        else:
+            enabled = True
+
+        if not enabled:
             return _app(
                 source,
                 client_id=client_id,
@@ -173,12 +237,14 @@ def get(source: str) -> dict:
                 enabled=False,
                 origin="disabled",
             )
+
         secret = ""
-        if row["secret_enc"]:
+        # Secret is only in oauth_apps secure storage path.
+        if row is not None and row["secret_enc"]:
             try:
                 secret = decrypt_value(resolve_key(), row["secret_enc"])
             except (ValueError, OSError):
-                # Ключ отсутствует/ротирован: строка авторитетна, env не подставляем.
+                # Key missing/rotated: DB config is authoritative, no env fallback.
                 secret = ""
         return _app(
             source,
@@ -199,7 +265,6 @@ def get(source: str) -> dict:
             enabled=True,
             origin="env",
         )
-
 
     return _app(
         source,
@@ -249,16 +314,11 @@ def save(
 ) -> dict:
     """Создать или обновить приложение источника.
 
-    Возвращает безопасное представление (`get` без `client_secret`).
-    ``secret=None`` (или пустая строка) сохраняет прежний шифртекст: админка
-    никогда не перерисовывает секрет, пустое поле означает «не менять». Для
-    включённого приложения нужен либо новый секрет, либо уже сохранённый —
-    иначе ``ValueError`` (нельзя включить приложение без секрета). Смена
-    ``client_id`` с пустым секретом тоже отклоняется: новый id нельзя молча
-    сочетать со старым секретом другого приложения.
-    ``scopes`` — строка или список; дубликаты удаляются с сохранением порядка.
-    Для включённого приложения обязателен scope ``login:info``: без него
-    callback не сможет сверить Яндекс-логин с владельцем сессии.
+    Source of truth для non-secret config: integration_settings (client_id,
+    scopes, enabled). Secret_enc хранится только в oauth_apps (шифртекст).
+
+    Для обратной совместимости non-secret поля также зеркалируются в oauth_apps.
+    ``secret=None`` (или пустая строка) сохраняет прежний шифртекст.
     """
     _require_source(source)
 
@@ -288,6 +348,11 @@ def save(
     )
     old_client_id = row["client_id"] if row is not None else ""
     old_secret_enc = row["secret_enc"] if row is not None else ""
+    # Also consider SoT client_id when checking secret reuse safety.
+    settings = _read_nonsecret_settings(source)
+    if settings.get("client_id"):
+        old_client_id = str(settings["client_id"])
+
     if secret:
         secret_enc = encrypt_value(resolve_key(), secret)
     else:
@@ -308,6 +373,19 @@ def save(
     if enabled and not secret_enc:
         raise ValueError("secret is required for an enabled application")
 
+    scopes_value = " ".join(parts)
+    now = _now()
+
+    # SoT for non-secret config.
+    _write_nonsecret_settings(
+        source,
+        client_id=client_id,
+        scopes=scopes_value,
+        enabled=enabled,
+        updated_by=updated_by,
+    )
+
+    # Secure storage path for secret_enc + compat mirror of non-secret fields.
     db.execute(
         "INSERT INTO oauth_apps(source,client_id,secret_enc,scopes,enabled,updated_at,updated_by)"
         " VALUES(?,?,?,?,?,?,?)"
@@ -319,9 +397,9 @@ def save(
             source,
             client_id,
             secret_enc,
-            " ".join(parts),
+            scopes_value,
             1 if enabled else 0,
-            _now(),
+            now,
             updated_by,
         ),
     )

@@ -1,5 +1,6 @@
 {% extends "layouts/cabinet.html" %}
 {% from "components/ui.html" import page_header, badge with context %}
+{% from "components/forms.html" import csrf with context %}
 {% block body %}
 {% call page_header("Плагины", "Установленные интеграции/плагины и их безопасная конфигурация (без секретов).", "ADMIN") %}
 <a class="btn btn-ghost mais-btn mais-btn-ghost" href="/admin/oauth-apps">OAuth-приложения</a>
@@ -66,9 +67,19 @@
           {% if not p.available %}<div class="form-hint">не в каталоге</div>{% endif %}
         </td>
         <td>
-          {% if p.oauth_flow %}
-            <div>oauth_flow: <code>{{ p.oauth_flow.value }}</code></div>
-            <div class="form-hint">источник: {{ p.oauth_flow.source }}</div>
+          {% if p.config_rows %}
+            {% for row in p.config_rows %}
+              <div><code>{{ row.key }}</code> = <code>{{ row.value }}</code></div>
+              <div class="form-hint">источник: {{ row.source }}{% if row.default is not none %} · default: {{ row.default }}{% endif %}{% if row.options %} · options: {{ row.options|join(", ") }}{% endif %}</div>
+              {% if row.source == "db" %}
+              <form method="post" action="/admin/plugins/{{ p.code }}/settings/{{ row.key }}/reset" class="inline-reset-form">
+                {{ csrf() }}
+                <button class="btn btn-ghost btn-sm mais-btn mais-btn-ghost mais-btn-sm" type="submit">Сбросить к default/env</button>
+              </form>
+              {% elif row.source == "env" %}
+              <div class="form-hint">переопределено env (read-only)</div>
+              {% endif %}
+            {% endfor %}
           {% else %}
             <span class="form-hint">—</span>
           {% endif %}

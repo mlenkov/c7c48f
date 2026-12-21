@@ -80,6 +80,7 @@ canonical backend из plugin folder.
 `metrica` — счётчики, цели и отчёты, `wordstat` — семантика без аккаунта,
 `callibri` — звонки и лиды, `disk` — файлы и документы, `audience` — сегменты,
 `max` — сообщения и чаты, `vk_ads` — read-only кампании/статистика/справочники.
+Действующий временный дубль: `direct2` (тот же Direct backend/actions, отдельный OAuth-app).
 Запланированные (stub, `available: false`, без действий): `appmetrica`, `mediametrica`,
 `webmaster`, `tovary`, `eda`, `market`, `spravochnik`.
 
@@ -171,5 +172,5 @@ OAuth web-flow (code-flow) — отдельная вариативность п�
 - `docs/PRIORITIES.md` — приоритеты и гейты P0–P4.
 - `docs/DECISIONS.md` — ADR D064–D072.
 - `docs/runbook.md` — эксплуатация и инциденты.
-- `docs/superpowers/specs/2026-12-09-integration-standard-design.md` — дизайн
+- `openspec/changes/integration-standard/design.md` — дизайн
   этого стандарта.

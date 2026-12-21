@@ -8,6 +8,16 @@ from tests.db_isolation import TemporaryDatabaseTest
 
 
 class IntegrationSettingsTest(TemporaryDatabaseTest, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        from integrations import settings
+        settings.clear_cache()
+
+    def tearDown(self):
+        from integrations import settings
+        settings.clear_cache()
+        super().tearDown()
+
     def test_set_get_list_roundtrip(self):
         from integrations import settings
 
@@ -49,6 +59,48 @@ class IntegrationSettingsTest(TemporaryDatabaseTest, unittest.TestCase):
         # stored as plain JSON string, not encrypted blob
         self.assertEqual(row["value"], '"web_redirect"')
 
+    def test_reset_setting_removes_db_override(self):
+        from integrations import settings
+
+        settings.set_setting("direct", "oauth_flow", "web_redirect", updated_by="admin")
+        self.assertEqual(settings.get("direct", "oauth_flow"), "web_redirect")
+        settings.reset_setting("direct", "oauth_flow")
+        self.assertIsNone(settings.get("direct", "oauth_flow"))
+        self.assertEqual(settings.list_settings("direct"), [])
+
+    def test_cache_is_used_and_clear_cache_invalidates(self):
+        from integrations import settings
+
+        settings.set("metrica", "oauth_flow", "code_flow", updated_by="admin")
+        self.assertEqual(settings.get("metrica", "oauth_flow"), "code_flow")
+
+        # Change DB underneath; cached value should still be returned.
+        db.execute(
+            "UPDATE integration_settings SET value=? WHERE plugin_code=? AND key=?",
+            ('"web_redirect"', "metrica", "oauth_flow"),
+        )
+        self.assertEqual(settings.get("metrica", "oauth_flow"), "code_flow")
+
+        settings.clear_cache()
+        self.assertEqual(settings.get("metrica", "oauth_flow"), "web_redirect")
+
+    def test_cache_ttl_expires(self):
+        from integrations import settings
+
+        settings.set("metrica", "oauth_flow", "code_flow", updated_by="admin")
+        self.assertEqual(settings.get("metrica", "oauth_flow"), "code_flow")
+
+        db.execute(
+            "UPDATE integration_settings SET value=? WHERE plugin_code=? AND key=?",
+            ('"web_redirect"', "metrica", "oauth_flow"),
+        )
+        # Force expiry without sleeping.
+        key = ("metrica", "oauth_flow")
+        ts, value = settings._cache[key]
+        settings._cache[key] = (ts - settings._CACHE_TTL_SECONDS - 1, value)
+
+        self.assertEqual(settings.get("metrica", "oauth_flow"), "web_redirect")
+
 
 class EffectiveOauthFlowTest(TemporaryDatabaseTest, unittest.TestCase):
     def setUp(self):
@@ -61,6 +113,11 @@ class EffectiveOauthFlowTest(TemporaryDatabaseTest, unittest.TestCase):
         super().setUp()
 
     def tearDown(self):
+        try:
+            from integrations import settings
+            settings.clear_cache()
+        except Exception:
+            pass
         super().tearDown()
         for key, value in self._old.items():
             if value is None:
@@ -114,3 +171,30 @@ class EffectiveOauthFlowTest(TemporaryDatabaseTest, unittest.TestCase):
         # explicit empty env means "no web redirect sources" (compat with old behavior)
         os.environ["MAIS_MCP_OAUTH_WEB_REDIRECT"] = ""
         self.assertFalse(oauth_apps.web_redirect("metrica"))
+
+    def test_effective_config_for_ui_exposes_source_default_options_and_reset(self):
+        from integrations import settings
+
+        rows = settings.effective_config_for_ui("metrica")
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["key"], "oauth_flow")
+        self.assertEqual(row["value"], "web_redirect")
+        self.assertEqual(row["source"], "default")
+        self.assertEqual(row["default"], "web_redirect")
+        self.assertEqual(row["options"], ["code_flow", "web_redirect"])
+
+        settings.set_setting("metrica", "oauth_flow", "code_flow", updated_by="admin")
+        rows2 = settings.effective_config_for_ui("metrica")
+        self.assertEqual(rows2[0]["value"], "code_flow")
+        self.assertEqual(rows2[0]["source"], "db")
+
+        settings.reset_setting("metrica", "oauth_flow")
+        rows3 = settings.effective_config_for_ui("metrica")
+        self.assertEqual(rows3[0]["value"], "web_redirect")
+        self.assertEqual(rows3[0]["source"], "default")
+
+    def test_effective_config_for_ui_empty_for_non_oauth_plugin(self):
+        from integrations import settings
+
+        self.assertEqual(settings.effective_config_for_ui("max"), [])

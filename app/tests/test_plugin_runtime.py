@@ -11,11 +11,11 @@ from integrations.manager import PluginManager, RepoConventionDiscovery
 from integrations.runtime import get_registry, init_registry, reset_registry
 
 
-MANIFESTS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "manifests"
+PLUGINS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
 
 
 def _real_manifest(code: str) -> dict:
-    return json.loads((MANIFESTS_DIR / f"{code}.json").read_text(encoding="utf-8"))
+    return json.loads((PLUGINS_DIR / code / "manifest.json").read_text(encoding="utf-8"))
 
 
 def _write_plugin(root: Path, code: str, *, base: str = "max") -> None:

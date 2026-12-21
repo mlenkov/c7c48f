@@ -1682,7 +1682,7 @@ demo-подключений стало падать с Direct-ошибкой `88
 
 ## ADR-01…ADR-11 (аудит 2026-12-16, финализировано)
 
-> Зафиксировано по плану `docs/superpowers/plans/2026-12-16-audit-remediation-plan.md`. Детали/гейты — в плане.
+> Зафиксировано по плану `openspec/changes/audit-remediation/plan.md` (источник истины; историческая копия могла существовать в `docs/superpowers/plans/`). Детали/гейты — в плане.
 
 | # | Решение | Статус |
 |---|---|---|
@@ -2022,7 +2022,7 @@ foreign login refusal, provider error без утечки токена). Callbac
 
 ## P1a Integration plugin core contract + manager + runtime (2026-12-19)
 
-**Контекст:** P1a плана `docs/superpowers/plans/2026-12-19-integration-plugin-architecture-plan.md` (spec `docs/superpowers/specs/2026-12-19-integration-plugin-architecture-design.md`). Цель — заложить ядро plugin-архитектуры интеграций без переключения потребителей.
+**Контекст:** P1a плана `openspec/changes/integration-plugin-architecture/plan.md` (design `openspec/changes/integration-plugin-architecture/design.md`). Цель — заложить ядро plugin-архитектуры интеграций без переключения потребителей.
 
 **Решение:**
 - `app/integrations/plugin.py`: `PluginInfo` (pydantic, frozen, extra=forbid; поля code/version/api_version/dependencies/requires/provides/manifest; без secret-полей), `Provider` Protocol (`read(action_id,args,*,context)`), `IntegrationPlugin` ABC (defaults: backend/units/oauth/initialize), `validate_manifest_dict` (wrapper над `IntegrationDescriptor.from_dict`, fail-closed с source) и `validate_plugin_info` (code/version согласование; version optional для back-compat).

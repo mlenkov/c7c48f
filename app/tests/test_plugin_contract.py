@@ -11,12 +11,12 @@ from pydantic import ValidationError
 from integrations.descriptor import IntegrationDescriptor
 from integrations.plugin import PluginInfo, validate_manifest_dict, validate_plugin_info
 
-MANIFESTS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "manifests"
+PLUGINS_DIR = Path(__file__).resolve().parents[1] / "integrations" / "plugins"
 
 
 def _valid_manifest_dict() -> dict:
     # Реальный манифест как база: так тест не зависит от выдуманной структуры.
-    return json.loads((MANIFESTS_DIR / "direct.json").read_text(encoding="utf-8"))
+    return json.loads((PLUGINS_DIR / "direct" / "manifest.json").read_text(encoding="utf-8"))
 
 
 class PluginInfoTest(unittest.TestCase):

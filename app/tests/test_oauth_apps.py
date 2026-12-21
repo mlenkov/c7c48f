@@ -26,6 +26,11 @@ class RegistryTest(TemporaryDatabaseTest, unittest.TestCase):
         super().setUp()
 
     def tearDown(self):
+        try:
+            from integrations import settings
+            settings.clear_cache()
+        except Exception:
+            pass
         super().tearDown()
         for key, value in self._old.items():
             if value is None:
@@ -207,3 +212,117 @@ class RegistryTest(TemporaryDatabaseTest, unittest.TestCase):
         )
         os.environ["YANDEX_PROVIDER_REDIRECT_URI"] = "https://override.test/cb"
         self.assertEqual(oauth_apps.callback_url(), "https://override.test/cb")
+
+
+class UnifiedSettingsSourceOfTruthTest(TemporaryDatabaseTest, unittest.TestCase):
+    def setUp(self):
+        self._old = {k: os.environ.get(k) for k in (
+            "MAIS_MCP_TOKEN_ENCRYPTION_KEY", "MAIS_MCP_PUBLIC_BASE",
+            "YANDEX_PROVIDER_REDIRECT_URI", "YANDEX_DIRECT_CLIENT_ID",
+            "YANDEX_DIRECT_CLIENT_SECRET", "YANDEX_METRICA_CLIENT_ID",
+            "YANDEX_METRICA_CLIENT_SECRET", "YANDEX_DISK_CLIENT_ID",
+            "YANDEX_DISK_CLIENT_SECRET", "YANDEX_AUDIENCE_CLIENT_ID",
+            "YANDEX_AUDIENCE_CLIENT_SECRET", "YANDEX_DIRECT_SCOPES",
+            "MAIS_MCP_OAUTH_WEB_REDIRECT")}
+        os.environ["MAIS_MCP_TOKEN_ENCRYPTION_KEY"] = generate_key()
+        for key in self._old:
+            if key != "MAIS_MCP_TOKEN_ENCRYPTION_KEY":
+                os.environ.pop(key, None)
+        super().setUp()
+
+    def tearDown(self):
+        try:
+            from integrations import settings
+            settings.clear_cache()
+        except Exception:
+            pass
+        super().tearDown()
+        for key, value in self._old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def test_save_writes_nonsecret_to_integration_settings(self):
+        from integrations import settings
+
+        oauth_apps.save("direct", client_id="cid-1", secret="s1", scopes="direct:api", enabled=True)
+        self.assertEqual(settings.get("direct", "client_id"), "cid-1")
+        self.assertEqual(settings.get("direct", "scopes"), "direct:api")
+        self.assertEqual(settings.get("direct", "enabled"), True)
+        # Secret must never be stored in integration_settings.
+        rows = db.query(
+            "SELECT key, value FROM integration_settings WHERE plugin_code=?",
+            ("direct",),
+        )
+        keys = {r["key"] for r in rows}
+        self.assertNotIn("client_secret", keys)
+        self.assertNotIn("secret", keys)
+        self.assertNotIn("secret_enc", keys)
+        dumped = " ".join(str(r["value"]) for r in rows)
+        self.assertNotIn("s1", dumped)
+
+    def test_get_prefers_integration_settings_over_legacy_row(self):
+        from integrations import settings
+
+        # Legacy row (as old versions wrote).
+        db.execute(
+            "INSERT INTO oauth_apps(source,client_id,secret_enc,scopes,enabled,updated_at,updated_by)"
+            " VALUES(?,?,?,?,?,?,?)",
+            ("metrica", "old-id", "", "metrika:read login:info", 1, "t", "u"),
+        )
+        # SoT in integration_settings overrides non-secret fields.
+        settings.set_setting("metrica", "client_id", "new-id", updated_by="admin")
+        settings.set_setting("metrica", "scopes", "metrika:read login:info", updated_by="admin")
+        settings.set_setting("metrica", "enabled", False, updated_by="admin")
+
+        app = oauth_apps.get("metrica")
+        self.assertEqual(app["client_id"], "new-id")
+        self.assertFalse(app["enabled"])
+        self.assertEqual(app["origin"], "disabled")
+
+    def test_legacy_row_without_integration_settings_still_works(self):
+        # Simulate pre-migration DB: only oauth_apps row exists.
+        oauth_apps.save("direct", client_id="cid", secret="sec", scopes="direct:api")
+        # Remove integration_settings rows to emulate legacy state.
+        db.execute("DELETE FROM integration_settings WHERE plugin_code=?", ("direct",))
+        from integrations import settings
+        settings.clear_cache()
+
+        app = oauth_apps.get("direct")
+        self.assertTrue(app["configured"])
+        self.assertEqual(app["client_id"], "cid")
+        self.assertEqual(app["client_secret"], "sec")
+        self.assertEqual(app["scopes"], "direct:api")
+        self.assertEqual(app["origin"], "db")
+
+    def test_disabled_in_integration_settings_blocks_env_fallback(self):
+        from integrations import settings
+
+        settings.set_setting("direct", "enabled", False, updated_by="admin")
+        settings.set_setting("direct", "client_id", "cid", updated_by="admin")
+        os.environ["YANDEX_DIRECT_CLIENT_ID"] = "env-id"
+        os.environ["YANDEX_DIRECT_CLIENT_SECRET"] = "env-secret"
+        app = oauth_apps.get("direct")
+        self.assertFalse(app["configured"])
+        self.assertEqual(app["origin"], "disabled")
+
+    def test_secret_stays_only_in_oauth_apps_table(self):
+        oauth_apps.save("metrica", client_id="cid", secret="super-secret",
+                        scopes="metrika:read login:info")
+        row = db.query_one("SELECT secret_enc FROM oauth_apps WHERE source='metrica'")
+        self.assertTrue(row["secret_enc"])
+        self.assertNotIn("super-secret", row["secret_enc"])
+        # no secret in integration_settings
+        rows = db.query("SELECT key, value FROM integration_settings WHERE plugin_code='metrica'")
+        self.assertTrue(any(r["key"] == "client_id" for r in rows))
+        self.assertFalse(any("secret" in r["key"].lower() for r in rows))
+        self.assertFalse(any("super-secret" in str(r["value"]) for r in rows))
+
+    def test_integration_settings_cannot_store_secret_keys(self):
+        from integrations import settings
+
+        with self.assertRaises(ValueError):
+            settings.set_setting("direct", "client_secret", "x")
+        with self.assertRaises(ValueError):
+            settings.set_setting("direct", "secret_enc", "x")

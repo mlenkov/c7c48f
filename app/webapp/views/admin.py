@@ -520,7 +520,14 @@ def oauth_apps_save(source: str):
             scopes = [*scopes, *extra.split()]
     secret = (request.form.get("secret") or "").strip() or None
     before = oauth_apps.get(source)
+    oauth_flow = (request.form.get("oauth_flow") or "").strip()
     try:
+        # Validate oauth_flow before persisting app config.
+        if oauth_flow:
+            if oauth_flow not in integration_settings.allowed_keys().get("oauth_flow", set()):
+                raise ValueError(
+                    f"Invalid value for oauth_flow: {oauth_flow!r} (allowed: code_flow, web_redirect)"
+                )
         after = oauth_apps.save(
             source,
             client_id=request.form.get("client_id", ""),
@@ -529,7 +536,6 @@ def oauth_apps_save(source: str):
             enabled=request.form.get("enabled") == "1",
             updated_by=current_owner() or "",
         )
-        oauth_flow = (request.form.get("oauth_flow") or "").strip()
         if oauth_flow:
             integration_settings.set(source, "oauth_flow", oauth_flow, updated_by=current_owner() or "")
     except ValueError as exc:
@@ -537,6 +543,8 @@ def oauth_apps_save(source: str):
             "/admin/oauth-apps?error=" + quote(_oauth_error(source, exc)), code=303
         )
     changes = _oauth_change_names(before, after, secret_set=bool(secret))
+    if oauth_flow:
+        changes.append("oauth_flow")
     outcome = f"{source}:{','.join(changes)}" if changes else source
     log_event("oauth_app_updated", owner=current_owner(), tool="admin", outcome=outcome)
     return redirect("/admin/oauth-apps?ok=1", code=303)
@@ -573,6 +581,7 @@ def _plugin_rows() -> list[dict]:
             status_tone = "neutral"
 
         oauth_flow = None
+        config_rows = integration_settings.effective_config_for_ui(code)
         if manifest.oauth:
             oauth_flow = integration_settings.effective_oauth_flow(code)
 
@@ -593,18 +602,37 @@ def _plugin_rows() -> list[dict]:
             "status_label": status_label,
             "status_tone": status_tone,
             "oauth_flow": oauth_flow,
+            "config_rows": config_rows,
             "config_highlights": integration_settings.effective_config(code),
             "source_path": str(plugin.path),
         })
     return rows
 
 
+@bp.post("/plugins/<code>/settings/<key>/reset")
+@admin_required
+def plugin_setting_reset(code: str, key: str):
+    from integrations import settings as integration_settings
+
+    try:
+        integration_settings.reset_setting(code, key)
+    except ValueError as exc:
+        return redirect("/admin/plugins?error=" + quote(str(exc)), code=303)
+    log_event("integration_setting_reset", owner=current_owner(), tool="admin", outcome=f"{code}:{key}")
+    return redirect("/admin/plugins?ok=1", code=303)
+
+
 @bp.get("/plugins")
 @admin_required
 def plugins():
+    flash = ""
+    if request.args.get("ok"):
+        flash = "Изменения сохранены."
+    elif request.args.get("error"):
+        flash = request.args["error"]
     response = make_response(cabinet(
         current_owner(), "admin-plugins", "Плагины", "admin/plugins.html",
-        plugins=_plugin_rows()))
+        plugins=_plugin_rows(), flash=flash))
     response.headers["Cache-Control"] = "no-store"
     return response
 
