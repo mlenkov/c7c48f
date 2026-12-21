@@ -1,0 +1,260 @@
+{
+  "action_id": "direct2.reports.submit",
+  "source": "direct2",
+  "version": "1",
+  "title": "Постановка отчёта Яндекс Директа",
+  "summary": "Поставить отчёт Директа в долговечную очередь.",
+  "aliases": [
+    "reports.submit",
+    "создай отчёт Direct",
+    "построй отчёт Директа",
+    "охват и частота медийной рекламы"
+  ],
+  "tags": [
+    "direct",
+    "reports",
+    "submit",
+    "async"
+  ],
+  "description": "Persist and enqueue a bounded native Yandex Direct ReportDefinition.",
+  "when_to_use": [
+    "Сформируй отчёт по кампаниям Директа"
+  ],
+  "when_not_to_use": [
+    "Не передавать dry_run и не использовать для изменений рекламных данных"
+  ],
+  "limits": [
+    "Формирование выполняется фоновым заданием; результат сначала queued/pending",
+    "API Яндекса временно ограничивает частоту Reports; Atlas выдерживает общую паузу для одного кабинета. Следуйте poll_after_seconds",
+    "Новый отчёт ждёт результата до 1 часа с момента постановки. Истёкший запрос освобождает слот и не запускается повторно автоматически",
+    "До 5 активных выгрузок на подключение, 25 на пользователя или владельца рабочей области и 200 на Atlas. При overload проверьте активные заявки этого подключения через direct.reports.get и повторите постановку через retry_after_seconds",
+    "При account_concurrency_limit можно продолжать работу с другими подключениями. Отказ по заполненности слотов не расходует тарифную квоту и не списывает баланс",
+    "При artifact_storage_unavailable reports.get возвращает сообщение: «Не удалось сохранить файл, повторите выгрузку позже.» Неудачная попытка сохраняется в истории; для повторной выгрузки создайте новый отчёт через reports.submit. Повтор reports.get со старым report_id читает прежнюю попытку",
+    "HTTP 400 без распознанного объяснения не разрешает повтор: сохранённый source_response показывает, отсутствует объяснение или его форма неизвестна",
+    "При status=failed и error.code=provider_forbidden Яндекс отказал пользователю подключения в доступе к API. Проверьте права и ограничения доступа в Яндекс Директе; исходная причина может быть в error.source_response. Повтор сохранённого отчёта не восстановит доступ"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Отчёт по кампаниям",
+      "input": {
+        "SelectionCriteria": {},
+        "FieldNames": [
+          "Date",
+          "CampaignId"
+        ],
+        "ReportName": "campaigns",
+        "ReportType": "CAMPAIGN_PERFORMANCE_REPORT",
+        "DateRangeType": "LAST_7_DAYS",
+        "Format": "TSV",
+        "IncludeVAT": "NO"
+      }
+    },
+    {
+      "title": "Охват и частота медийных кампаний",
+      "input": {
+        "SelectionCriteria": {},
+        "FieldNames": [
+          "CampaignId",
+          "Impressions",
+          "ImpressionReach",
+          "AvgImpressionFrequency"
+        ],
+        "ReportName": "display-reach",
+        "ReportType": "REACH_AND_FREQUENCY_PERFORMANCE_REPORT",
+        "DateRangeType": "LAST_7_DAYS",
+        "Format": "TSV",
+        "IncludeVAT": "NO"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "conflict",
+      "summary": "Ключ идемпотентности уже связан с другим запросом",
+      "retryable": false
+    },
+    {
+      "code": "invalid_input",
+      "summary": "ReportDefinition не прошёл проверку",
+      "retryable": false
+    }
+  ],
+  "usage_rules": {
+    "mode": "audit_only",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "reports_submit",
+    "action_id": "direct.reports.submit",
+    "live_method": "reports"
+  },
+  "input_schema": {
+    "additionalProperties": true,
+    "maxProperties": 64,
+    "minProperties": 7,
+    "properties": {
+      "AttributionModels": {
+        "items": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 4,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "DateRangeType": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "FieldNames": {
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+      },
+      "Format": {
+        "const": "TSV"
+      },
+      "Goals": {
+        "items": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 10,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "IncludeDiscount": {
+        "enum": [
+          "YES",
+          "NO"
+        ]
+      },
+      "IncludeSubscriptionDiscount": {
+        "enum": [
+          "YES",
+          "NO"
+        ]
+      },
+      "IncludeVAT": {
+        "enum": [
+          "YES",
+          "NO"
+        ]
+      },
+      "OrderBy": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "Field": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "SortOrder": {
+              "enum": [
+                "ASCENDING",
+                "DESCENDING"
+              ]
+            }
+          },
+          "required": [
+            "Field"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "Page": {
+        "additionalProperties": false,
+        "properties": {
+          "Limit": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "Offset": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "Limit"
+        ],
+        "type": "object"
+      },
+      "ReportName": {
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "ReportType": {
+        "maxLength": 128,
+        "minLength": 3,
+        "type": "string"
+      },
+      "SelectionCriteria": {
+        "additionalProperties": false,
+        "properties": {
+          "DateFrom": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "DateTo": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "Filter": {
+            "maxItems": 10000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "required": [
+      "SelectionCriteria",
+      "FieldNames",
+      "ReportName",
+      "ReportType",
+      "DateRangeType",
+      "Format",
+      "IncludeVAT"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.reports.submit)"
+  }
+}

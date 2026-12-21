@@ -23,6 +23,7 @@ MANIFEST_GLOB = "*.json"
 # Публичный порядок источников. Меняется только вместе с контрактом фасада.
 SOURCE_ORDER: tuple[str, ...] = (
     "direct",
+    "direct2",
     "metrica",
     "wordstat",
     "callibri",

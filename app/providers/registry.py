@@ -42,6 +42,7 @@ def _action_method() -> dict[str, str]:
 # модулей, которые подключаются отдельными задачами.
 _BACKENDS = {
     "direct": ("providers.yandex.direct", "DirectBackend"),
+    "direct2": ("providers.yandex.direct", "DirectBackend"),
     "metrica": ("providers.yandex.metrica", "MetricaBackend"),
     "wordstat": ("providers.yandex.wordstat", "WordstatBackend"),
     "webmaster": ("providers.yandex.webmaster", "WebmasterBackend"),

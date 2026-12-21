@@ -1,0 +1,126 @@
+{
+  "action_id": "direct2.clients.get",
+  "source": "direct2",
+  "version": "1",
+  "title": "Настройки клиента Яндекс Директа",
+  "summary": "Показать безопасные настройки клиента Директа.",
+  "aliases": [
+    "clients.get",
+    "клиент Директа",
+    "настройки клиента",
+    "данные клиента",
+    "параметры клиента",
+    "Yandex Direct client",
+    "Direct client",
+    "client settings",
+    "покажи настройки клиента в Директе",
+    "какие параметры у рекламного кабинета",
+    "show Yandex Direct client settings",
+    "get Direct client information"
+  ],
+  "tags": [
+    "direct",
+    "clients",
+    "read"
+  ],
+  "description": "Read safe settings for a Yandex Direct client. Knowledge describes the action but never grants account access.",
+  "when_to_use": [
+    "Покажи настройки клиента в Директе",
+    "Show Yandex Direct client settings",
+    "Проверить безопасные параметры рекламного кабинета"
+  ],
+  "when_not_to_use": [
+    "Не использовать для изменения клиента",
+    "Не использовать без выбранного connection_id при execute"
+  ],
+  "limits": [
+    "Знание не выдаёт доступ к аккаунту; доступ проверяется только при execute",
+    "Схема результата описывает объект, но не перечисляет все возможные поля",
+    "Фактический набор безопасных полей зависит от ответа Яндекс Директа",
+    "Проверенный отказ Директа 3000 означает запрет доступа, 8000 — неверные параметры; неизвестный код или неполная форма с числовым кодом не являются основанием для повтора",
+    "The open output schema may evolve with the provider's safe response"
+  ],
+  "risk": "none",
+  "requires_full_access": false,
+  "examples": [
+    {
+      "title": "Основные настройки клиента",
+      "input": {
+        "FieldNames": [
+          "Login",
+          "Currency"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": "forbidden",
+      "summary": "Нет доступа к выбранному аккаунту",
+      "retryable": false
+    },
+    {
+      "code": "provider_error",
+      "summary": "Direct временно недоступен",
+      "retryable": true
+    }
+  ],
+  "usage_rules": {
+    "mode": "tool_call",
+    "applies_only_to_execute": true
+  },
+  "confirmation_rules": {
+    "required_for_execute": false,
+    "mode": "none"
+  },
+  "permissions": {
+    "scope": "account",
+    "access_mode": "standard",
+    "connection_required_for_execute": true,
+    "knowledge_grants_access": false
+  },
+  "modes": [
+    "read"
+  ],
+  "requires_connection": true,
+  "provider": {
+    "adapter": "fixture",
+    "method": "generic_read",
+    "action_id": "direct.clients.get",
+    "live_method": "clients"
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "FieldNames": {
+        "items": {
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "use_operator_units": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "FieldNames"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "type": "object"
+  },
+  "confirmation": {
+    "required": false
+  },
+  "evidence_basis": {
+    "source": "https://atlas-mcp.ru/mcp",
+    "authority": "observed-response",
+    "status": "OBSERVED",
+    "retrieved_at": "2026-11-30T12:35:00Z",
+    "locator": "get_action_knowledge(direct.clients.get)"
+  }
+}
