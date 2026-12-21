@@ -339,7 +339,7 @@ class DescriptorRegistryTest(unittest.TestCase):
 
         self.assertEqual(
             set(registry.DESCRIPTORS),
-            {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"},
+            {"direct", "direct2", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"},
         )
         codes = tuple(d.code for d in registry.available())
         expected = list(AVAILABLE_ORDER)

@@ -16,7 +16,7 @@ class PluginRegistryCompatTest(unittest.TestCase):
         self.assertEqual(tuple(registry.DESCRIPTORS.keys()), SOURCE_ORDER)
         self.assertEqual(
             registry.oauth_sources(),
-            ("direct", "metrica", "disk", "audience", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik"),
+            ("direct", "direct2", "metrica", "disk", "audience", "appmetrica", "mediametrica", "webmaster", "tovary", "market", "spravochnik"),
         )
         self.assertEqual(registry.default_units(), 1)
 
