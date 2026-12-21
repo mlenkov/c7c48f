@@ -264,6 +264,21 @@ EXPECTED_DESCRIPTORS = {
         "default_units": 1,
         "available": True,
     },
+    "direct2": {
+        "code": "direct2",
+        "title": "Yandex Direct (alt)",
+        "label": "Яндекс Директ (доступ 2)",
+        "summary": "Временный дубль Директа (другое OAuth-приложение)",
+        "cabinet_summary": "Временный дубль Яндекс Директа для подключения через другое OAuth-приложение.",
+        "category": "Рекламные системы",
+        "letter": "Д2",
+        "cols": 1,
+        "requires_connection": True,
+        "oauth": True,
+        "default_scopes": ("direct:api",),
+        "default_units": 1,
+        "available": True,
+    },
 }
 
 EXPECTED_INTEGRATIONS = (
@@ -281,6 +296,7 @@ EXPECTED_INTEGRATIONS = (
     ("tovary", "Yandex Tovary", "Фиды Товаров (Merchants API, чтение)", True),
     ("market", "Yandex Market", "Кампании и товары Маркета (чтение)", True),
     ("spravochnik", "Yandex Business", "Организации Яндекс Бизнеса (чтение)", True),
+    ("direct2", "Yandex Direct (alt)", "Временный дубль Директа (другое OAuth-приложение)", True),
 )
 
 EXPECTED_SOURCES = {
