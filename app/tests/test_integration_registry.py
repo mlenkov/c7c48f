@@ -341,7 +341,11 @@ class DescriptorRegistryTest(unittest.TestCase):
             set(registry.DESCRIPTORS),
             {"direct", "metrica", "wordstat", "callibri", "disk", "audience", "max", "vk_ads", "appmetrica", "mediametrica", "webmaster", "tovary", "eda", "market", "spravochnik"},
         )
-        codes=tuple(d.code for d in registry.available()); expected=list(AVAILABLE_ORDER); expected.insert(1,'direct2') if 'direct2' in codes and 'direct2' not in expected else None; self.assertEqual(codes[:len(expected)], tuple(expected))
+        codes = tuple(d.code for d in registry.available())
+        expected = list(AVAILABLE_ORDER)
+        if "direct2" in codes and "direct2" not in expected:
+            expected.insert(1, "direct2")
+        self.assertEqual(codes[:len(expected)], tuple(expected))
 
     def test_descriptor_fields(self):
         from integrations import registry
