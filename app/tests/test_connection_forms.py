@@ -289,9 +289,10 @@ class ConnectionFormRenderingTest(unittest.TestCase):
 
         for code in ("direct", "metrica", "wordstat", "callibri"):
             auth = registry.get(code).auth
-            data = json.loads(
-                (registry.MANIFESTS_DIR / f"{code}.json").read_text(encoding="utf-8")
-            )["auth"]
+            manifest_path = registry.MANIFESTS_DIR / f"{code}.json"
+            if not manifest_path.is_file():
+                manifest_path = Path(__file__).resolve().parents[1] / "integrations" / "plugins" / code / "manifest.json"
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))["auth"]
             self.assertEqual(auth.kind, data["kind"])
             self.assertEqual(auth.connect_flow, data["connect_flow"])
             self.assertEqual([f.key for f in auth.fields],
