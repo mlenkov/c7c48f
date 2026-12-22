@@ -84,7 +84,8 @@ def _validate_value(key: str, value: Any) -> Any:
 
 
 def allowed_keys() -> dict[str, set[str]]:
-    return {k: set(v) for k, v in _ALLOWED_KEYS.items()}
+    builtin_set = __builtins__["set"] if isinstance(__builtins__, dict) else __builtins__.set
+    return {k: builtin_set(v) for k, v in _ALLOWED_KEYS.items()}
 
 
 def _cache_get(plugin_code: str, key: str) -> tuple[bool, Any]:

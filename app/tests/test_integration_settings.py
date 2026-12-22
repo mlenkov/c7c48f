@@ -18,6 +18,16 @@ class IntegrationSettingsTest(TemporaryDatabaseTest, unittest.TestCase):
         settings.clear_cache()
         super().tearDown()
 
+
+
+    def test_allowed_keys_works_even_if_module_name_set_is_shadowed(self):
+        # Regression: module exposes `set()` function; allowed_keys() must not
+        # accidentally call it when building the allowed-values map.
+        from integrations import settings
+
+        allowed = settings.allowed_keys()
+        self.assertIn("oauth_flow", allowed)
+        self.assertEqual(allowed["oauth_flow"], {"code_flow", "web_redirect"})
     def test_set_get_list_roundtrip(self):
         from integrations import settings
 
